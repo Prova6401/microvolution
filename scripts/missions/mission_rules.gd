@@ -42,3 +42,14 @@ static func seconds_left(cat: String, unix: float) -> int:
 		var d := day(unix)
 		return int((d + 7 - (d + 3) % 7) * 86400 - unix)
 	return -1
+
+
+## Conteggi della partita in corso non ancora registrati: servono solo a mostrare l'avanzamento.
+## I premi dipendono sempre dal valore ufficiale salvato.
+static var live := {}
+
+
+static func shown_progress(m: Dictionary, def: Dictionary) -> float:
+	var v := float(m.progress)
+	var extra := float(live.get(def.stat, 0.0))
+	return minf(maxf(v, extra) if def.get("mode", "") == "max" else v + extra, float(def.goal))

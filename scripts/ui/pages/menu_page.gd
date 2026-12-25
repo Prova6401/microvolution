@@ -75,7 +75,9 @@ static func dna_label(amount: int, sign: bool = false) -> Control:
 
 ## Messaggio per le sezioni che richiedono un account online.
 func online_needed(text: String) -> void:
-	var v := UI.vbox(UI.S4, [UI.empty_state("offline", text)])
+	var empty := UI.empty_state("offline", text)
+	empty.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var v := UI.vbox(UI.S4, [empty])
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	UI.expand(v, true)
 	var b := UI.button("GO_ONLINE", "globe", "primary", func() -> void: menu.open("profile", {"tab": "account"}))

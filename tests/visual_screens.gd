@@ -24,6 +24,8 @@ func _ready() -> void:
 			SettingsManager.write("touch", a.substr(6))
 		elif a.begins_with("lang="):
 			LocalizationManager.choose(a.substr(5))
+		elif a.begins_with("prefix="):
+			prefix = a.substr(7)
 		else:
 			wanted.append(a)
 	AccountManager.create_local("Nilo")
@@ -45,9 +47,12 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+var prefix := ""
+
+
 func snap(name: String, wait: float = 0.7) -> void:
 	await get_tree().create_timer(wait).timeout
-	get_viewport().get_texture().get_image().save_png("res://tests/output/%s.png" % name)
+	get_viewport().get_texture().get_image().save_png("res://tests/output/%s%s.png" % [prefix, name])
 
 
 func shot_editor(cat: String) -> void:
@@ -85,3 +90,69 @@ func shot_onboarding(id: String) -> void:
 func shot_boot(_a: String) -> void:
 	get_tree().root.add_child(load("res://scenes/boot/boot.tscn").instantiate())
 	await snap("boot", 3.0)
+
+
+## Partita reale offline: un pilota automatico insegue il cibo mentre si scattano le immagini.
+func shot_world(arg: String) -> void:
+	var parts := arg.split(",")
+	var biome := parts[0] if parts[0] != "" else "surface"
+	SceneManager._busy = false
+	var args := {"offline": {"biome": biome, "seed": 4242, "bots": 34}}
+	if parts.has("sandbox"):
+		args = {"sandbox": true, "blueprint": AccountManager.active_creature().blueprint}
+	if parts.has("tutorial"):
+		args["tutorial"] = true
+	SceneManager.go("world", args)
+	await get_tree().create_timer(1.2).timeout
+	var w: WorldScreen = SceneManager.current
+	var limit := Time.get_ticks_msec() + 25000
+	while (w._loading or w.client == null) and Time.get_ticks_msec() < limit:
+		await get_tree().process_frame
+	mark("mondo pronto")
+	if parts.has("start"):
+		await snap("world_%s_start" % biome, 1.0)
+	var me: SimCreature = NetworkManager.server.sessions.values()[0].creature
+	for m: float in ([10.0, 90.0, 420.0] if parts.has("sizes") else [60.0]):
+		me.mass = m
+		me.health = me.stats.max_health(m) * 0.8
+		var t := 0.0
+		while t < 3.2:
+			var best := INF
+			var at := Vector2.ZERO
+			for id: int in w.client.food_pos:
+				var d: float = w.client.food_pos[id].distance_squared_to(w.client.render_pos)
+				if d < best and d > 900.0:
+					best = d
+					at = w.client.food_pos[id]
+			w.controls.enabled = false
+			w.controls.set_process(false)
+			w.client.input_dir = (at - w.client.render_pos).normalized()
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		await snap("world_%s_%d" % [biome, int(m)], 0.01)
+	if parts.has("debug"):
+		w._act("debug")
+		await snap("world_debug", 1.0)
+	for p: String in ["map", "pause", "missions", "party"]:
+		if parts.has(p):
+			w.open_panel(p)
+			await snap("world_" + p, 0.7)
+			w.close_panel()
+	if parts.has("editor"):
+		me.motion.pos = NetworkManager.server.sim.world.chambers[0]
+		await snap("world_chamber", 1.6)
+		w._act("interact")
+		w.client.input_dir = Vector2.ZERO
+		await snap("world_docking", 1.4)
+		await snap("world_editor", 3.0)
+		(w._panel_root as CreatureEditor)._finish("")
+		await get_tree().create_timer(0.6).timeout
+	if parts.has("death"):
+		me.life.kills = 3
+		me.health = -9999.0
+		await snap("world_death", 3.4)
+	if parts.has("sandbox"):
+		await snap("world_sandbox", 0.1)
+	if parts.has("tutorial"):
+		await snap("world_tutorial", 0.1)
+	await NetworkManager.stop()

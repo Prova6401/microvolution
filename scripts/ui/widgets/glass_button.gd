@@ -131,6 +131,9 @@ func _process(delta: float) -> void:
 			moved = true
 			if key != "on" or toggle_mode:
 				material.set_shader_parameter({"hover": "hover", "press": "press", "focus": "focus", "on": "active_mix"}[key], _state[key])
+			if key == "on" and kind == "ghost":
+				material.set_shader_parameter("tint", Color(0.05, 0.2, 0.27, 0.1).lerp(Color(0.08, 0.46, 0.5, 0.75), _state.on))
+				material.set_shader_parameter("edge", 0.35 + 0.65 * _state.on)
 	if moved and not UI.reduced_motion():
 		pivot_offset = size * 0.5
 		scale = Vector2.ONE * (1.0 - 0.025 * _state.press)

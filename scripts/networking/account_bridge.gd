@@ -20,6 +20,11 @@ func fetch_creature(_account: String, _creature_id: String) -> Dictionary:
 	return {"ok": false, "error": "ERR_CREATURE"}
 
 
+## Segnalazione di un giocatore incontrato in partita.
+func report(_account: String, _target: String, _reason: String) -> void:
+	pass
+
+
 func notify_leave(_account: String) -> void:
 	pass
 

@@ -25,6 +25,7 @@ var last_flags := 0
 var input_budget := 60.0
 var req_budget := 8.0
 var violations := 0
+var reported := {}                ## account già segnalati in questa sessione
 
 var snap_seq := 0
 var ack_snap := Protocol.NO_BASE

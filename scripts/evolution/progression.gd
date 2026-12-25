@@ -30,6 +30,10 @@ static func level_progress(total_xp: int) -> Array:
 	return [left, xp_for_level(level)]
 
 
+static func creature_level(creature_xp: int) -> int:
+	return mini(level_from_xp(creature_xp), int(Catalog.balance.progression.creature_max_level))
+
+
 static func complexity_limit(level: int) -> int:
 	var p: Dictionary = Catalog.balance.progression
 	return mini(int(p.complexity_base + p.complexity_per_level * (level - 1)), int(p.complexity_max))

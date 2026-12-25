@@ -47,6 +47,10 @@ func commit(account: String, id: String, payload: Dictionary) -> Dictionary:
 	return await _link.internal("/internal/match/commit", body)
 
 
+func report(account: String, target: String, reason: String) -> void:
+	_link.internal("/internal/report", {"account": account, "target": target, "reason": reason, "server": _server_id})
+
+
 func notify_leave(account: String) -> void:
 	_link.internal("/internal/presence/leave", {"account": account, "server": _server_id})
 

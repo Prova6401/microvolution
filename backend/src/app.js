@@ -162,6 +162,7 @@ export function createApp(options = {}) {
       const a = db.get('SELECT dna, xp FROM accounts WHERE id = ?', b.account);
       return { applied, dna: a.dna, xp: a.xp, level: levelFromXp(a.xp) };
     },
+    'POST /internal/report': (b) => { if (db.get('SELECT 1 FROM accounts WHERE id = ?', String(b.target))) db.run('INSERT INTO reports (reporter, target, reason, created_at) VALUES (?,?,?,?)', String(b.account), String(b.target), String(b.reason ?? '').slice(0, 200), clock()); return {}; },
     'POST /internal/presence/leave': (b) => { soc.setInGame(String(b.account), ''); return {}; },
   };
 

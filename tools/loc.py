@@ -36,7 +36,7 @@ def expected():
             keys |= {"SET_ACT_" + k.upper() for k in re.findall(r'"([a-z_0-9]+)": \[-?(?:KEY|MOUSE)', src)}
     for f in glob.glob(os.path.join(ROOT, "backend", "src", "*.js")):
         keys |= set(re.findall(r"'(ERR_[A-Z_]+)'", open(f, encoding="utf-8").read()))
-    return keys - {"MV_", } - {k for k in keys if k.startswith("MV_") or k.startswith("_")}
+    return keys - {"MV_", } - {k for k in keys if k.startswith("MV_") or k.startswith("_") or k.endswith("_")}
 
 if __name__ == "__main__":
     rows = load()

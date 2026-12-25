@@ -162,7 +162,8 @@ func biome_blend(p: Vector2) -> Array:
 		elif d < d2:
 			d2 = d
 			b = s.biome
-	return [a, b, clampf(0.5 - (d2 - d1) / 700.0, 0.0, 0.5)]
+	var k := clampf(0.5 - (d2 - d1) / 700.0, 0.0, 0.5)
+	return [[a, 1.0 - k], [b, k]]
 
 
 ## Corrente ambientale: rotore di una funzione di flusso, quindi senza accumuli artificiali.

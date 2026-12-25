@@ -50,6 +50,7 @@ func _ready() -> void:
 		InputMap.add_action(action, 0.4)
 		_bind(action)
 	_apply_window()
+	apply_scale.call_deferred()
 
 
 func read(key: String) -> Variant:
@@ -74,6 +75,8 @@ func write(key: String, value: Variant) -> void:
 		_resolved_quality = "custom"
 	if key in ["fps_cap", "vsync", "window"]:
 		_apply_window()
+	if key in ["quality", "render_scale", "touch"]:
+		apply_scale()
 	changed.emit(key)
 	if not _dirty:
 		_dirty = true
@@ -118,6 +121,17 @@ func _apply_window() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if values.vsync else DisplayServer.VSYNC_DISABLED)
 	if OS.has_feature("pc") and not OS.get_cmdline_args().has("--resolution"):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if values.window == "fullscreen" else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## Risoluzione interna ridotta per i dispositivi deboli e interfaccia più grande con il tocco.
+func apply_scale() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var root := get_tree().root
+	var s := clampf(float(values.render_scale), 0.5, 1.0)
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if s > 0.99 else Window.CONTENT_SCALE_MODE_VIEWPORT
+	root.content_scale_size = Vector2i(Vector2(1600, 900) * s)
+	root.content_scale_factor = s * (1.25 if uses_touch() else 1.0)
 
 
 func uses_touch() -> bool:

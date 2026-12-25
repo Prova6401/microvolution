@@ -285,7 +285,9 @@ func _consume(c: SimCreature, id: int, def: Dictionary, eff: float) -> void:
 
 
 func add_mass(c: SimCreature, amount: float) -> void:
+	var cap := c.stats.max_health(c.mass)
 	c.mass += amount / (1.0 + c.mass / Catalog.num("mass/gain_falloff"))
+	c.health *= c.stats.max_health(c.mass) / cap      # crescere non fa perdere vita in proporzione
 
 
 # --- ricompense ---------------------------------------------------------------
@@ -579,7 +581,7 @@ func _die(c: SimCreature, cause: String) -> void:
 	var worth := c.mass * Catalog.num("mass/remains_fraction") / (pieces * float(Catalog.foods.remains.mass))
 	for i in pieces:
 		add_food(world.resolve(c.pos() + Vector2.from_angle(rng.randf() * TAU) * c.radius() * rng.randf_range(0.1, 1.3), 10.0), "remains", clampf(worth, 0.4, 12.0))
-	out.append({"t": "death", "id": c.id, "p": c.pos(), "by": killer.id if killer else 0, "name": c.name, "killer": killer.name if killer else "", "cause": cause})
+	out.append({"t": "death", "id": c.id, "p": c.pos(), "by": killer.id if killer else 0, "name": c.name, "killer": ("boss" if killer.kind == SimCreature.Kind.BOSS else killer.name) if killer else "", "cause": cause})
 	if c.kind == SimCreature.Kind.PLAYER:
 		players -= 1
 		c.count_max("best_life_s", time - c.born)

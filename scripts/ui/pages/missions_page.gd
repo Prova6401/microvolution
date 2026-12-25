@@ -1,8 +1,8 @@
 extends MenuPage
 ## Missioni e obiettivi, con premi riscuotibili.
 
-const CATS := ["intro", "daily", "weekly", "biome", "evolution", "permanent", "group"]
-const ICONS := {"intro": "info", "daily": "clock", "weekly": "clock", "biome": "map", "evolution": "evolution", "permanent": "star", "group": "party"}
+const CATS := ["intro", "daily", "weekly", "biome", "evolution", "permanent", "party"]
+const ICONS := {"intro": "info", "daily": "clock", "weekly": "clock", "biome": "map", "evolution": "evolution", "permanent": "star", "party": "party"}
 
 static var tab := "missions"
 
@@ -42,11 +42,12 @@ func _sorted(list: Array, defs: Dictionary) -> Array:
 func _entry(m: Dictionary, def: Dictionary, prefix: String, kind: String, icon_name: String) -> Control:
 	var goal := float(def.goal)
 	var done: bool = m.progress >= goal
+	var shown := MissionRules.shown_progress(m, def)
 	var right := []
 	if not m.claimed:
-		var bar := Meter.make(m.progress / goal, UI.DNA if done else UI.ACCENT, 7)
+		var bar := Meter.make(shown / goal, UI.DNA if done else UI.ACCENT, 7)
 		bar.custom_minimum_size.x = 130
-		var count := UI.label("%s / %s" % [LocalizationManager.number(floorf(m.progress)), LocalizationManager.number(goal)], "small", UI.MUTED)
+		var count := UI.label("%s / %s" % [LocalizationManager.number(floorf(shown)), LocalizationManager.number(goal)], "small", UI.MUTED)
 		count.custom_minimum_size.x = 96
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		right = [bar, count, MenuPage.dna_label(int(def.dna), true), UI.label("+%d XP" % int(def.xp), "small", UI.ACCENT_2)]

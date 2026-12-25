@@ -92,6 +92,7 @@ func _tab_video(v: VBoxContainer) -> void:
 		_pick(v, "q_glass", [[0, "0"], [1, "1"], [2, "2"]])
 		_slide(v, "q_creatures", 0.0, 1.0)
 		_slide(v, "q_flora", 0.0, 1.3)
+		_slide(v, "render_scale", 0.5, 1.0, 0.05, true)
 	if OS.has_feature("pc"):
 		_pick(v, "window", [["windowed", "WIN_WINDOW"], ["fullscreen", "WIN_FULL"]])
 	_toggle(v, "vsync")
@@ -101,7 +102,7 @@ func _tab_video(v: VBoxContainer) -> void:
 
 func _tab_controls(v: VBoxContainer) -> void:
 	_pick(v, "move_mode", [["cursor", "MOVE_CURSOR"], ["keys", "MOVE_KEYS"]], "SET_MOVE_HINT")
-	_slide(v, "zoom", 0.7, 1.4)
+	_slide(v, "zoom", 0.7, 1.2)
 	_slide(v, "deadzone", 0.05, 0.5)
 	_toggle(v, "vibration")
 	v.add_child(UI.separator())

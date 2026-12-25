@@ -262,6 +262,12 @@ func _request(s: Session, msg: Dictionary) -> void:
 				for o: Session in sessions.values():
 					if o.party == s.party:
 						_event(o, {"t": "ping", "k": kind, "x": p.x, "y": p.y, "from": s.display, "id": c.id if c else 0})
+		"report":
+			for o: Session in sessions.values():
+				if o != s and o.creature and o.creature.id == int(msg.get("id", 0)) and not s.reported.has(o.account) and s.reported.size() < 5:
+					s.reported[o.account] = true
+					bridge.report(s.account, o.account, "in-game")
+					log_line.emit("segnalazione da=%s verso=%s" % [s.account, o.account])
 		"info":
 			s.known.erase(int(msg.get("id", 0)))
 		"leave":

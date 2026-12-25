@@ -79,9 +79,9 @@ func _info(v: VBoxContainer, size_now: int) -> void:
 		var on := n == size_now
 		v.add_child(UI.hbox(UI.S3, [UI.icon("friends", 20, UI.ACCENT if on else UI.FAINT), UI.expand(UI.label(tr("PARTY_SIZE") % n, "body", UI.TEXT if on else UI.MUTED)), UI.label("+%d%% XP" % roundi(float(Catalog.balance.party.xp_bonus[str(n)]) * 100.0), "body", UI.ACCENT_2 if on else UI.MUTED)]))
 	v.add_child(UI.separator())
-	v.add_child(UI.label("MCAT_GROUP", "heading"))
+	v.add_child(UI.label("MCAT_PARTY", "heading"))
 	for m: Dictionary in AccountManager.profile.missions:
-		if Catalog.missions.has(m.id) and Catalog.missions[m.id].cat == "group":
+		if Catalog.missions.has(m.id) and Catalog.missions[m.id].cat == "party":
 			var goal := float(Catalog.missions[m.id].goal)
 			v.add_child(UI.label("MISSION_" + str(m.id).to_upper(), "small", UI.TEXT, true))
 			v.add_child(Meter.make(m.progress / goal, UI.ACCENT, 6))

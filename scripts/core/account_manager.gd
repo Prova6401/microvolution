@@ -192,6 +192,8 @@ func _set_profile(p: Dictionary, p_mode: Mode) -> void:
 	var had := not profile.is_empty()
 	for c: Dictionary in p.creatures:
 		c.blueprint = Blueprint.sanitize(c.blueprint)
+		c["level"] = Progression.creature_level(int(c.get("xp", 0)))
+		c["version"] = maxi(int(c.get("versions", 1)), 1)
 	profile = p
 	mode = p_mode
 	profile_changed.emit()

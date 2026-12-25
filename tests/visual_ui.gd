@@ -3,6 +3,7 @@ extends Control
 
 func _ready() -> void:
 	for q: String in ["high", "low"]:
+		SettingsManager.persist = false
 		SettingsManager.write("quality", q)
 		UI.clear(self)
 		_build()

@@ -152,12 +152,12 @@ func _ignore(node: Node) -> void:
 
 
 func _build_top() -> Control:
-	var bar := UI.hbox(UI.S3)
+	var bar := UI.hbox(UI.S2 if compact else UI.S3)
 	bar.add_child(UI.icon_button("back", tr("BACK"), _leave))
 	_name = UI.field(tr("ED_NAME"))
 	_name.text = model.bp.name
 	_name.max_length = 20
-	_name.custom_minimum_size.x = 210
+	_name.custom_minimum_size.x = 150 if compact else 210
 	_name.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_name.text_changed.connect(func(t: String) -> void: model.edit(func() -> void: model.bp.name = t, "name", true))
 	_name.focus_exited.connect(func() -> void: _name.text = model.bp.name)
@@ -169,7 +169,7 @@ func _build_top() -> Control:
 	_cost = UI.label("", "small", UI.MUTED)
 	_cx_label = UI.label("", "small", UI.TEXT)
 	_cx_meter = Meter.make(0, UI.ACCENT, 8)
-	_cx_meter.custom_minimum_size.x = 120
+	_cx_meter.custom_minimum_size.x = 70 if compact else 120
 	info.add_child(UI.hbox(UI.S3, [UI.icon("dna", 22, UI.DNA), _dna, _cost, UI.gap(4), UI.icon("layers", 20, UI.MUTED), _cx_meter, _cx_label]))
 	info.tooltip_text = tr("ED_COMPLEXITY_HINT")
 	bar.add_child(info)

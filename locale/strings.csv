@@ -35,7 +35,7 @@ ACC_LOGOUT_GUEST,Attenzione: senza registrazione non potrai più recuperare ques
 ACC_LOGOUT_TEXT,Potrai rientrare con nome utente e password.,You can sign back in with your username and password.
 ACC_NEW_PASSWORD,Nuova password,New password
 ACC_PASSWORD,Password,Password
-ACC_PASSWORD_HINT,"Almeno 10 caratteri. Il gioco salva solo un'impronta protetta, mai la password.","At least 10 characters. The game stores only a protected hash, never the password."
+ACC_PASSWORD_HINT,"Almeno 8 caratteri. Il gioco salva solo un'impronta protetta, mai la password.","At least 8 characters. The game stores only a protected hash, never the password."
 ACC_RECOVERY_TEXT,Conservalo in un posto sicuro: è l'unico modo per rientrare se dimentichi la password. Non verrà più mostrato.,Keep it somewhere safe: it is the only way back in if you forget your password. It won't be shown again.
 ACC_RECOVERY_TITLE,Il tuo codice di recupero,Your recovery code
 ACC_RECOVER_GO,Cambia password,Change password
@@ -64,10 +64,14 @@ ACTIVE,Attiva,Active
 AVATAR,Avatar,Avatar
 BACK,Indietro,Back
 BACKEND_URL,Indirizzo del servizio online (invio per salvare),Online service address (Enter to save)
+BACK_EDITOR,Torna all'editor,Back to editor
+BANNER_EVOLVED,Evoluzione completata,Evolution complete
+BANNER_TIER,Nuovo stadio di crescita,New growth stage
 BIOME_ABYSS,Abisso,Abyss
 BIOME_ABYSS_D,"Buio quasi totale, prede rare e predatori silenziosi.","Near-total darkness, rare prey and silent predators."
 BIOME_FOREST,Foresta di alghe,Algae Forest
 BIOME_FOREST_D,"Rifugi fitti, ideali per nascondersi e tendere agguati.","Dense shelters, ideal for hiding and ambushing."
+BIOME_FRESH,Bioma scoperto,Biome discovered
 BIOME_REEF,Barriera corallina,Coral Reef
 BIOME_REEF_D,"Passaggi stretti, colori e molta concorrenza.","Narrow passages, colors and fierce competition."
 BIOME_SEDIMENT,Distesa di sedimenti,Sediment Plains
@@ -83,6 +87,7 @@ BLOCK_TITLE,Bloccare %s?,Block %s?
 BOARDS_EMPTY,Ancora nessun risultato,No results yet
 BOARDS_OFFLINE,Le classifiche richiedono un account online,Leaderboards need an online account
 BOOT_SKIP,Premi per saltare,Press to skip
+BOSS_NAME,Grande predatore,Great predator
 BPSHAPE_BEAN,Fagiolo,Bean
 BPSHAPE_CLUB,Clava,Club
 BPSHAPE_DROP,Goccia,Drop
@@ -123,6 +128,7 @@ CAT_SUPPORT,Metabolismo,Metabolism
 CHANGE,Cambia,Change
 CLAIM,Riscuoti,Claim
 CLAIMED,Premio riscosso,Reward claimed
+CLOSE,Chiudi,Close
 COLORS_BO,Blu e arancio,Blue and orange
 COLORS_DEFAULT,Verde e rosso,Green and red
 COLOR_APP,Arti,Limbs
@@ -142,6 +148,12 @@ CREATURE_DUPLICATED,Specie duplicata,Species duplicated
 CREATURE_NEW,Nuova specie,New species
 CREDITS_TEXT,"Realizzato con Godot Engine (licenza MIT). Carattere Open Sans (SIL Open Font License). Grafica, icone, musica ed effetti generati proceduralmente per questo gioco.","Made with Godot Engine (MIT license). Open Sans typeface (SIL Open Font License). Art, icons, music and effects generated procedurally for this game."
 CREDITS_TITLE,Microvolution · Crono Games Studio,Microvolution · Crono Games Studio
+DEATH_BY,Sconfitto da %s,Defeated by %s
+DEATH_COMBAT,Sconfitto in combattimento,Defeated in combat
+DEATH_HAZARD,L'ambiente era troppo ostile per la tua creatura.,The environment was too hostile for your creature.
+DEATH_STARVATION,L'energia si è esaurita: resta vicino al cibo.,You ran out of energy: stay close to food.
+DEATH_TITLE,Il ciclo ricomincia,The cycle begins again
+DEATH_VOLATILE,Partita di allenamento: DNA ed esperienza non vengono salvati.,Training match: DNA and experience are not saved.
 DELETE,Elimina,Delete
 DELETE_TEXT,La creatura e la sua storia andranno perse. Le parti sbloccate restano tue.,The creature and its history will be lost. Unlocked parts stay yours.
 DELETE_TITLE,Eliminare %s?,Delete %s?
@@ -156,8 +168,20 @@ DIFF_NORMAL,Normale,Normal
 DIFF_WILD,Selvaggia,Wild
 DNA_MISSING,Ti mancano %d DNA,You need %d more DNA
 DNA_TIP,"DNA: serve per sbloccare parti, motivi e specializzazioni","DNA: unlocks parts, patterns and specializations"
+DOCK_CANCELLED,Attivazione interrotta,Activation interrupted
+DONE,Fatto,Done
+DONE_EDIT,Fatto,Done
 DUPLICATE,Duplica,Duplicate
+D_BIOMES,Biomi visitati,Biomes visited
+D_EVENTS,Eventi vissuti,Events joined
+D_FOOD,Risorse mangiate,Resources eaten
+D_KILLS,Sconfitti,Defeated
+D_MASS,Massa massima,Peak mass
+D_MISSIONS,Missioni completate,Missions completed
+D_PARTY,XP dal party,Party XP
+D_TIME,Sopravvivenza,Survival
 EDIT,Modifica,Edit
+EDIT_CREATURE,Modifica creatura,Edit creature
 ED_ACTIONS,Azioni,Actions
 ED_ADD_NODE,Aggiungi punto,Add point
 ED_ALPHA,Opacità,Opacity
@@ -273,7 +297,7 @@ ERR_NO_SERVER,Nessun server disponibile al momento,No server available right now
 ERR_ONLINE_ONLY,Serve un account online,You need an online account
 ERR_PARTY_CODE,Codice party non valido,Invalid party code
 ERR_PARTY_FULL,Il party è pieno,The party is full
-ERR_PASSWORD,La password deve avere almeno 10 caratteri,The password needs at least 10 characters
+ERR_PASSWORD,La password deve avere almeno 8 caratteri,The password needs at least 8 characters
 ERR_PRIVACY,Questo giocatore non accetta richieste,This player doesn't accept requests
 ERR_QUERY,Scrivi un codice o un nome,Type a code or a name
 ERR_RATE,Troppe richieste: attendi un momento,Too many requests: wait a moment
@@ -294,13 +318,22 @@ ERR_USERNAME,"Usa da 3 a 16 lettere, numeri o spazi","Use 3 to 16 letters, numbe
 ERR_USERNAME_TAKEN,Nome già in uso,Name already taken
 ERR_VERSION,Aggiorna il gioco per entrare,Update the game to join
 EVENT_BLOOM,Fioritura di alghe,Algae bloom
+EVENT_BLOOM_D,Una distesa di alghe da raccogliere,A field of algae to harvest
 EVENT_CURRENT,Corrente impetuosa,Raging current
+EVENT_CURRENT_D,Lasciati trasportare o nuota controcorrente,Ride it or swim against it
 EVENT_ERUPTION,Eruzione,Eruption
+EVENT_ERUPTION_D,"Minerali preziosi, acqua bollente","Precious minerals, boiling water"
 EVENT_GLOW,Notte luminosa,Glowing drift
+EVENT_GLOW_D,Nettare luminoso nelle vicinanze,Glowing nectar nearby
+EVENT_HERE,sei nell'area,you are here
 EVENT_MIGRATION,Migrazione,Migration
+EVENT_MIGRATION_D,Un branco attraversa l'ecosistema,A herd is crossing the ecosystem
 EVENT_MURK,Acque torbide,Murky waters
+EVENT_MURK_D,La visibilità è ridotta,Visibility is reduced
 EVENT_PREDATOR,Predatore antico,Ancient predator
+EVENT_PREDATOR_D,Sconfiggilo in gruppo per una grande ricompensa,Take it down together for a big reward
 EVENT_RARE,DNA alla deriva,Drifting DNA
+EVENT_RARE_D,Eliche di DNA alla deriva,DNA helices adrift
 FILTER_AFFORD,Acquistabili,Affordable
 FILTER_ALL,Tutte,All
 FILTER_OWNED,Sbloccate,Unlocked
@@ -336,11 +369,15 @@ GRAD_RADIAL,Dal centro,From center
 HISTORY,Storia evolutiva,Evolutionary history
 HISTORY_OPEN,Apri nell'editor,Open in the editor
 HISTORY_TEXT,Apri una generazione passata per riportarla in vita nell'editor.,Open a past generation to bring it back in the editor.
+HUD_BOARD,Classifica,Leaderboard
 INVITE_SENT,Invito inviato,Invite sent
 JOIN,Entra,Join
 JOY_DYNAMIC,Sotto il dito,Under finger
 JOY_FIXED,Fisso,Fixed
 KILLS_N,%d vittorie,%d kills
+LEAVE_MATCH,Abbandona partita,Leave match
+LEAVE_TEXT,DNA ed esperienza raccolti finora restano tuoi. La massa di questa vita andrà persa.,DNA and experience earned so far are yours to keep. The mass of this life will be lost.
+LEAVE_TITLE,Lasciare la partita?,Leave the match?
 LEDGER_EMPTY,Nessun movimento,No entries
 LEDGER_GRANT,DNA iniziale,Starting DNA
 LEDGER_LEVEL,Livello raggiunto,Level reached
@@ -350,8 +387,16 @@ LEDGER_TEXT,"Ogni DNA guadagnato o speso, dal più recente.","Every DNA earned o
 LEVEL_FROM,dal liv. %d,from lv. %d
 LEVEL_LONG,Livello %d,Level %d
 LEVEL_SHORT,Liv. %d,Lv. %d
-MASS_N,Massa %s,Mass %s
+LEVEL_UP,Livello %d,Level %d
+LEVEL_UP_D,Complessità massima aumentata,Complexity limit increased
+LOADING_ONLINE,Ricerca del server migliore,Finding the best server
+LOADING_WORLD,L'ecosistema si sta formando,The ecosystem is taking shape
+MAP_CHAMBER,Camera Evolutiva,Evolution Chamber
+MAP_EVENT,Evento,Event
+MAP_WAYPOINT,Destinazione,Waypoint
+MASS_N,Massa %d,Mass %d
 MATCHES_EMPTY,Ancora nessuna partita,No matches yet
+MATCH_PLAYERS,Giocatori in classifica,Players on the leaderboard
 MATERIAL_ABYSSAL,Abissale,Abyssal
 MATERIAL_CHITIN,Chitina,Chitin
 MATERIAL_GELATIN,Gelatina,Gelatin
@@ -369,9 +414,11 @@ MCAT_DAILY,Giornaliere,Daily
 MCAT_EVOLUTION,Evoluzione,Evolution
 MCAT_GROUP,Missioni di gruppo,Group missions
 MCAT_INTRO,Primi passi,First steps
+MCAT_PARTY,Missioni di gruppo,Group missions
 MCAT_PERMANENT,Traguardi,Milestones
 MCAT_WEEKLY,Settimanali,Weekly
 MEMBER_SINCE,Dal %s,Since %s
+MENU,Menu,Menu
 MISSION_B_ABYSS,Sopravvivi 3 minuti nell'Abisso,Survive 3 minutes in the Abyss
 MISSION_B_FOREST,Sopravvivi 4 minuti nella Foresta di alghe,Survive 4 minutes in the Algae Forest
 MISSION_B_REEF,Sopravvivi 4 minuti nella Barriera,Survive 4 minutes in the Coral Reef
@@ -418,6 +465,7 @@ MODE_SANDBOX,Sandbox,Sandbox
 MODE_SANDBOX_D,"Prova la creatura liberamente, senza ricompense","Try your creature freely, no rewards"
 MOVE_CURSOR,Segui il cursore,Follow cursor
 MOVE_KEYS,Tasti direzione,Direction keys
+MUTE,Silenzia i messaggi rapidi,Mute quick messages
 NAME_CHANGED,Nome aggiornato,Name updated
 NAV_CREATURES,Creature,Creatures
 NAV_EVOLUTION,Evoluzione,Evolution
@@ -472,6 +520,7 @@ PALETTE_LAGOON,Laguna,Lagoon
 PALETTE_MOSS,Muschio,Moss
 PALETTE_PEARL,Perla,Pearl
 PARTY_BONUS,Bonus XP cooperativo,Co-op XP bonus
+PARTY_BONUS_NOW,Bonus XP di gruppo: +%d%%,Party XP bonus: +%d%%
 PARTY_BONUS_TEXT,Vale solo se siete vicini e attivi. Tra membri del party non ci si può ferire.,Only applies while you are close and active. Party members can't hurt each other.
 PARTY_CODE,Codice party,Party code
 PARTY_CREATE,Crea un party,Create a party
@@ -485,11 +534,14 @@ PARTY_KICK,Espelli,Kick
 PARTY_LEADER_TEXT,Vuoi raggiungere il party nello stesso server?,Do you want to join your party on the same server?
 PARTY_LEADER_TITLE,Il leader è in partita,Your leader is in a match
 PARTY_LEAVE,Lascia,Leave
+PARTY_MATE_INFO,Massa %d · distanza %d,Mass %d · distance %d
 PARTY_MEMBERS,Membri (%d / %d),Members (%d / %d)
+PARTY_NOBODY,Nessun compagno in questa partita.,No party members in this match.
 PARTY_NOT_READY,Qualcuno non è pronto,Someone isn't ready
 PARTY_NOT_READY_TEXT,Puoi iniziare comunque: gli altri potranno raggiungerti.,You can start anyway: the others can join you.
 PARTY_NO_FRIENDS,Nessun amico online da invitare,No online friends to invite
 PARTY_OFFLINE,Il party richiede un account online,Parties need an online account
+PARTY_ONLINE_ONLY,I party funzionano nelle partite online. Creane uno dal menu principale.,Parties work in online matches. Create one from the main menu.
 PARTY_PLAY,Gioca insieme,Play together
 PARTY_PROMOTE,Nomina leader,Make leader
 PARTY_SIZE,%d membri,%d members
@@ -587,7 +639,19 @@ PAT_ROT,Rotazione,Rotation
 PAT_SCALE,Scala,Scale
 PAT_SEED,Variazione,Seed
 PAT_WARP,Deformazione,Warp
+PAUSE_OFFLINE,La partita è ferma.,The match is paused.
+PAUSE_ONLINE,Online il mondo continua: la tua creatura resta ferma ma vulnerabile.,Online the world keeps moving: your creature stands still but can be hurt.
+PAUSE_TITLE,Pausa,Paused
+PING_ATTACK,Attacchiamo,Attack
+PING_DANGER,Pericolo,Danger
+PING_DONE,Obiettivo raggiunto,Objective complete
+PING_EVOLVE,Evoluzione,Evolution
+PING_FOLLOW,Seguimi,Follow me
+PING_FOOD,Cibo qui,Food here
+PING_HELP,Aiuto,Help
 PING_HINT,Latenza misurata nella tua ultima partita su questo server,Latency measured in your last match on this server
+PING_MARK,Segnale,Marker
+PING_RETREAT,Ritirata,Retreat
 PLEASE_WAIT,Un momento…,One moment…
 PRESENCE_EDITOR,Nell'editor,In the editor
 PRESENCE_GAME,In partita,In game
@@ -600,6 +664,9 @@ PRIV_HIDDEN,Appari offline agli amici,Appear offline to friends
 PRIV_NO_INVITES,Non ricevere inviti al party,Don't receive party invites
 PRIV_NO_JOIN,Nascondi il server in cui giochi,Hide the server you are playing on
 PRIV_NO_REQUESTS,Non ricevere richieste di amicizia,Don't receive friend requests
+PROMPT_CHAMBER,Entra nella Camera Evolutiva,Enter the Evolution Chamber
+PROMPT_DOCKED,Apri l'editor,Open the editor
+PROMPT_DOCKING,Attivazione %d%%: resta nella camera,Activating %d%%: stay inside
 PSTAT_ALGAE_EATEN,Alghe mangiate,Algae eaten
 PSTAT_BEST_LIFE_S,Vita più lunga,Longest life
 PSTAT_DISTANCE,Distanza,Distance
@@ -623,20 +690,36 @@ Q_HIGH,Alta,High
 Q_LOW,Bassa,Low
 Q_MEDIUM,Media,Medium
 Q_ULTRA,Ultra,Ultra
+RANK_N,%dº posto,Rank %d
 READY,Pronto,Ready
 READY_SET,Sono pronto,I'm ready
+RECONNECTING,Connessione instabile: nuovo tentativo,Unstable connection: retrying
 REJECT,Rifiuta,Decline
 RENAME,Rinomina,Rename
 RENEWS_IN,Si rinnovano tra %s,Renew in %s
+REPORT,Segnala,Report
+REPORT_SENT,Segnalazione inviata,Report sent
+REPORT_TEXT,Vuoi segnalare %s? La segnalazione viene registrata sul server per la revisione.,Report %s? The report is stored on the server for review.
 REQUESTS_IN,Richieste ricevute,Received requests
 REQUESTS_OUT,Richieste inviate,Sent requests
 REQUEST_SENT,Richiesta inviata,Request sent
+RESPAWN,Rientra,Respawn
+RESPAWN_PARTY,Rientra con il party,Respawn with party
+RESUME,Riprendi,Resume
 RETRY,Riprova,Retry
 SAVED,Salvato,Saved
+SBX_BOT,Aggiungi un bot,Add a bot
+SBX_CLEAR,Rimuovi le creature,Remove creatures
+SBX_DUMMY,Bersaglio di prova,Training target
+SBX_EVENT,Avvia un evento,Start an event
+SBX_FOOD,Genera cibo,Spawn food
+SBX_HEAL,Cura completa,Full heal
 SCOPE_GLOBAL,Tutti,Everyone
 SEARCH,Cerca,Search
 SERVER_BOTS,%d bot,%d bots
+SERVER_CLOSING,Il server sta per chiudere: i progressi sono al sicuro.,The server is about to close: your progress is safe.
 SERVER_FRIENDS,Amici qui: %s,Friends here: %s
+SESSION_FAILED,Partita non disponibile,Match unavailable
 SET_ACCESS,Accessibilità,Accessibility
 SET_ACTIVE,Usa questa,Use this one
 SET_ACT_ABILITY_1,Abilità 1,Ability 1
@@ -687,6 +770,7 @@ SET_Q_WATER,Acqua,Water
 SET_REDUCED_GLOW,Riduci i bagliori,Reduce glow
 SET_REDUCED_MOTION,Riduci i movimenti,Reduce motion
 SET_REDUCED_PARTICLES,Riduci le particelle,Reduce particles
+SET_RENDER_SCALE,Risoluzione interna,Internal resolution
 SET_RESET,Ripristina questa sezione,Reset this section
 SET_SHAKE,Vibrazione della camera,Camera shake
 SET_SHOW_FPS,Mostra i fotogrammi al secondo,Show frames per second
@@ -778,8 +862,39 @@ TIER_DOMINANT,Dominante,Dominant
 TIER_GIANT,Gigante,Giant
 TIER_MICRO,Micro,Micro
 TIER_SMALL,Piccolo,Small
+TIP_1,Le Camere Evolutive sono segnate sulla minimappa: lì puoi cambiare corpo senza perdere la massa.,Evolution Chambers are marked on the minimap: change your body there without losing mass.
+TIP_2,I piccoli si nascondono tra le alghe: i predatori faticano a vederli.,Small creatures can hide among the algae: predators struggle to see them.
+TIP_3,Le spine difendono solo il lato su cui sono montate.,Spikes only protect the side they are mounted on.
+TIP_4,Una creatura grande è più lenta e consuma di più.,A bigger creature is slower and burns more energy.
+TIP_5,Le nicchie rocciose nascoste sono accessibili solo finché sei piccolo.,Hidden rock niches are only reachable while you are small.
+TIP_6,Gli eventi segnati in arancione offrono DNA extra a chi partecipa.,Events marked in orange give extra DNA to participants.
+TIP_7,Nel party gli attacchi non feriscono i compagni e l'esperienza aumenta.,In a party you cannot hurt teammates and you gain more experience.
+TIP_8,Le parti sbloccate restano tue: puoi riusarle in ogni creatura.,Unlocked parts are yours forever: reuse them in any creature.
 TOAST_INVITE,%s ti invita nel party,%s invites you to a party
 TOAST_REQUEST,%s vuole diventare tuo amico,%s wants to be your friend
+TOUCH_EDIT,Disponi i comandi touch,Arrange touch controls
+TOUCH_RESET,Ripristina posizioni,Reset positions
+TUTS_BITE,Mordi,Bite
+TUTS_BITE_D,Avvicinati a una piccola creatura e premi %s per morderla due volte.,Get close to a small creature and press %s to bite it twice.
+TUTS_BITE_D_TOUCH,Avvicinati a una piccola creatura e premi il pulsante del morso due volte.%s,Get close to a small creature and tap the bite button twice.%s
+TUTS_CHAMBER,Camera Evolutiva,Evolution Chamber
+TUTS_CHAMBER_D,"Segui l'indicatore fino alla camera, poi premi %s e resta fermo qualche istante.","Follow the marker to the chamber, then press %s and stay still for a moment."
+TUTS_CHAMBER_D_TOUCH,"Segui l'indicatore fino alla camera, poi tocca il messaggio in basso e resta fermo.%s","Follow the marker to the chamber, then tap the prompt below and stay still.%s"
+TUTS_EAT,Mangia,Eat
+TUTS_EAT_D,Passa sopra il cibo indicato per assorbirlo: aumenta la massa e ricarica l'energia.,Swim over the marked food to absorb it: it adds mass and restores energy.
+TUTS_END,Ora tocca a te,Your turn now
+TUTS_END_D,"Esplora i biomi, completa le missioni e crea la tua specie. Puoi continuare questa partita.","Explore the biomes, complete missions and create your species. You can keep playing this match."
+TUTS_EVOLVE,Evolvi,Evolve
+TUTS_EVOLVE_D,"Modifica la creatura e conferma l'evoluzione, oppure esci quando vuoi.","Change your creature and confirm the evolution, or leave whenever you like."
+TUTS_GROW,Cresci,Grow
+TUTS_GROW_D,Continua a mangiare fino a massa 15.,Keep eating until you reach mass 15.
+TUTS_MOVE,Nuota,Swim
+TUTS_MOVE_D,Muovi il cursore: la creatura lo segue. In alternativa usa WASD.,Move the cursor and your creature follows. You can also use WASD.
+TUTS_MOVE_D_PAD,Muovi la levetta sinistra per nuotare.,Move the left stick to swim.
+TUTS_MOVE_D_TOUCH,Trascina il dito sul lato sinistro dello schermo per nuotare.,Drag your finger on the left side of the screen to swim.
+TUTS_SPRINT,Scatta,Sprint
+TUTS_SPRINT_D,Tieni premuto %s mentre nuoti. Lo scatto consuma energia.,Hold %s while swimming. Sprinting burns energy.
+TUTS_SPRINT_D_TOUCH,Tieni premuto il pulsante di scatto mentre nuoti. Consuma energia.%s,Hold the sprint button while swimming. It burns energy.%s
 TUT_SHORT,Tutorial di due minuti,Two-minute tutorial
 TUT_SKIP,Salta,Skip
 TUT_START,Inizia il tutorial,Start tutorial
@@ -787,6 +902,16 @@ TUT_TEXT,"Un breve tutorial ti insegna a muoverti, mangiare, attaccare ed evolve
 TUT_TITLE,Prima immersione,First dive
 UNBLOCK,Sblocca,Unblock
 UNLOCKED,Sbloccato,Unlocked
+WHEEL_HINT,Scegli un messaggio,Choose a message
+WHEEL_NEEDS_PARTY,I messaggi rapidi servono a comunicare con il party.,Quick messages let you talk to your party.
 WIN_FULL,Schermo intero,Fullscreen
 WIN_WINDOW,Finestra,Windowed
 XP_PROGRESS,%s / %s XP per il prossimo livello,%s / %s XP to next level
+ZONE_CONTESTED,Zona contesa,Contested zone
+ZONE_CONTESTED_D,"Risorse preziose, molti rivali","Precious resources, many rivals"
+ZONE_HIDDEN,Nicchia nascosta,Hidden niche
+ZONE_HIDDEN_D,Solo i piccoli possono entrare,Only small creatures can get in
+ZONE_RICH,Zona fertile,Fertile zone
+ZONE_RICH_D,Il cibo qui ricresce in fretta,Food regrows quickly here
+ZOOM_IN,Ingrandisci,Zoom in
+ZOOM_OUT,Riduci,Zoom out

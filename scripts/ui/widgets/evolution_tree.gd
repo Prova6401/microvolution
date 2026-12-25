@@ -238,7 +238,7 @@ func _draw_node(n: Dictionary) -> void:
 	draw_texture_rect(UI.icon_texture("lock" if locked else n.icon), Rect2(p - Vector2(15, 15), Vector2(30, 30)), false, Color(UI.TEXT if has else c.lightened(0.3), (0.45 if locked else 1.0) * a))
 	if zoom > 0.52 or n.item == selected:
 		var text := tr(title(n.item))
-		var f := UI.font("semibold")
+		var f := UI.font("medium")
 		var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		draw_string_outline(f, p + Vector2(-w * 0.5, NODE_R + 22.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 5, Color(UI.DEEP, 0.85 * a))
 		draw_string(f, p + Vector2(-w * 0.5, NODE_R + 22.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(UI.TEXT if has else UI.MUTED, a))
