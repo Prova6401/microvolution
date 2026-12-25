@@ -42,15 +42,33 @@ var bound := 1.0
 var mouth_offset := Vector2.ZERO
 
 
+# Le leggi di potenza della massa vengono chieste decine di volte per tick con lo stesso valore:
+# si ricalcolano solo quando la massa (o l'area) cambia.
+var _for_mass := -1.0
+var _for_area := -1.0
+var _radius := 0.0
+var _scale := 0.0
+
+
 func radius(mass: float) -> float:
+	if mass != _for_mass or area != _for_area:
+		_refresh(mass)
+	return _radius
+
+
+func _refresh(mass: float) -> void:
 	var m: Dictionary = Catalog.balance.mass
-	return float(m.radius_base) * pow(maxf(mass, 1.0) / float(m.radius_mass), float(m.radius_exponent))
+	_radius = float(m.radius_base) * pow(maxf(mass, 1.0) / float(m.radius_mass), float(m.radius_exponent))
+	_scale = sqrt(PI * _radius * _radius / area)
+	_for_mass = mass
+	_for_area = area
 
 
 ## Scala visiva: l'area del corpo dipende solo dalla massa, mai dalla forma disegnata.
 func body_scale(mass: float) -> float:
-	var r := radius(mass)
-	return sqrt(PI * r * r / area)
+	if mass != _for_mass or area != _for_area:
+		_refresh(mass)
+	return _scale
 
 
 func max_speed(mass: float) -> float:

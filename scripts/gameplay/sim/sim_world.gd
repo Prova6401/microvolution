@@ -21,6 +21,7 @@ var rewards_enabled := true
 var friendly_fire := false
 var difficulty := 1.0
 var players := 0
+var timings := PackedInt32Array()      ## microsecondi dell'ultimo tick: IA, moto, cibo, contatti, vita
 var ai_time_us := 0                     ## tempo IA dell'ultimo tick (debug)
 var view_range := 1500.0
 
@@ -248,11 +249,15 @@ func _feed(c: SimCreature) -> void:
 	var mouth := c.pos() + (c.stats.mouth_offset * scale).rotated(c.motion.angle)
 	var reach := c.radius() * 0.5 * c.stats.filter_radius * (1.0 + c.stats.reach * 0.6) + 9.0
 	var ate := 0
-	for id in foods.ids_near(mouth, reach + 14.0):
-		var def: Dictionary = Catalog.foods[Catalog.food_ids[foods.type[id]]]
-		var r := reach + float(def.radius)
-		if foods.pos[id].distance_squared_to(mouth) > r * r:
+	var far2 := (reach + Catalog.food_reach) * (reach + Catalog.food_reach)
+	for id in foods.ids_near(mouth, reach + Catalog.food_reach):
+		var d2 := foods.pos[id].distance_squared_to(mouth)
+		if d2 > far2:
 			continue
+		var r := reach + Catalog.food_radius[foods.type[id]]
+		if d2 > r * r:
+			continue
+		var def: Dictionary = Catalog.foods[Catalog.food_ids[foods.type[id]]]
 		var eff := food_efficiency(c, def.kind)
 		if eff < 0.05:
 			continue
@@ -263,7 +268,11 @@ func _feed(c: SimCreature) -> void:
 
 
 static func food_efficiency(c: SimCreature, kind: String) -> float:
-	return 1.0 if kind == "any" else float(c.stats.diet.get(kind, 0.0))
+	return food_efficiency_of(c.stats, kind)
+
+
+static func food_efficiency_of(stats: CreatureStats, kind: String) -> float:
+	return 1.0 if kind == "any" else float(stats.diet.get(kind, 0.0))
 
 
 func _consume(c: SimCreature, id: int, def: Dictionary, eff: float) -> void:
@@ -650,6 +659,7 @@ func tick(dt: float) -> void:
 				c.far = _far_from(watchers, c.motion.pos)
 			c.brain.update(self, c, dt)
 	ai_time_us = Time.get_ticks_usec() - t0
+	var t1 := Time.get_ticks_usec()
 	for c: SimCreature in list:
 		if c.brain:
 			# LOD di simulazione: gli organismi lontani avanzano a un terzo della frequenza.
@@ -657,15 +667,23 @@ func tick(dt: float) -> void:
 				_move(c, dt)
 			elif (tick_count + c.id) % 3 == 0:
 				_move(c, dt * 3.0)
+	var t2 := Time.get_ticks_usec()
 	for c: SimCreature in list:
 		if c.alive and not c.docked and (not c.far or (tick_count + c.id) % 3 == 0):
 			_feed(c)
+	var t3 := Time.get_ticks_usec()
 	for c: SimCreature in list:
 		if c.alive and not c.far:
 			_contacts(c)
+	var t4 := Time.get_ticks_usec()
 	for c: SimCreature in list:
 		if c.alive:
-			_vitals(c, dt)
+			if not c.far:
+				_vitals(c, dt)
+			elif (tick_count + c.id) % 3 == 0:
+				_vitals(c, dt * 3.0)
+	var t5 := Time.get_ticks_usec()
+	timings = PackedInt32Array([ai_time_us, t2 - t1, t3 - t2, t4 - t3, t5 - t4])
 	_update_clouds()
 	events.update(dt)
 	for i in 8:

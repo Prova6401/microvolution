@@ -363,6 +363,8 @@ func _act(id: String) -> void:
 	if client == null or not _ready_world:
 		return
 	if id == "debug":
+		if not OS.is_debug_build():
+			return      # strumento di sviluppo, assente nelle versioni pubbliche
 		_debug.visible = not _debug.visible
 		_debug.position = Vector2(size.x - _debug.custom_minimum_size.x - 20, size.y - 312)
 		_debug.size = _debug.custom_minimum_size

@@ -1,0 +1,26 @@
+# Avvio: copiare .env.example in .env, compilarlo, poi `docker compose -f deploy/docker-compose.yml up --build`
+services:
+  backend:
+    build: { context: .., dockerfile: deploy/backend.Dockerfile }
+    environment:
+      MV_SERVER_SECRET: ${MV_SERVER_SECRET:?imposta MV_SERVER_SECRET in .env}
+      MV_CORS_ORIGIN: ${MV_CORS_ORIGIN:-*}
+      MV_TRUST_PROXY: ${MV_TRUST_PROXY:-0}
+    volumes: [ "db:/var/lib/microvolution" ]
+    ports: [ "24570:24570" ]
+    restart: unless-stopped
+  ecosystem-1:
+    build: { context: .., dockerfile: deploy/server.Dockerfile }
+    depends_on: { backend: { condition: service_healthy } }
+    environment:
+      MV_SERVER_SECRET: ${MV_SERVER_SECRET}
+      MV_BACKEND_URL: http://backend:24570
+      MV_SERVER_ID: eco-1
+      MV_NAME: ${MV_NAME:-Ecosistema 1}
+      MV_REGION: ${MV_REGION:-eu}
+      MV_PUBLIC_ENET: enet://${MV_PUBLIC_HOST:-127.0.0.1}:24560
+      MV_PUBLIC_WS: ${MV_PUBLIC_WS:-ws://127.0.0.1:24561}
+    ports: [ "24560:24560/udp", "24561:24561" ]
+    restart: unless-stopped
+volumes:
+  db:

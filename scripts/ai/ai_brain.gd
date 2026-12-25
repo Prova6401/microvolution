@@ -24,6 +24,7 @@ var _wander := 0.0
 var _side := 1.0
 var _hurt_by := 0
 var _hurt_time := -100.0
+var _push := Vector2.ZERO    ## ultima correzione di evitamento
 var _stuck := 0
 var _last_pos := Vector2.ZERO
 var _blocked := {}          ## bersagli irraggiungibili -> scadenza
@@ -258,7 +259,9 @@ func _steer(sim: SimWorld, c: SimCreature, dt: float) -> void:
 				_next_think = minf(_next_think, sim.time + 0.1)
 	_wander += (sim.rng.randf() - 0.5) * 3.0 * dt
 	var dir := want.normalized() + Vector2.from_angle(_wander) * (0.12 if goal != Goal.EXPLORE else 0.3)
-	dir += _avoid(sim, c, dir)
+	if c.far or (sim.tick_count + c.id) % 2 == 0:
+		_push = _avoid(sim, c, dir)
+	dir += _push
 	c.dir = dir.normalized() * throttle if throttle > 0.0 else Vector2.ZERO
 	c.want_sprint = sprint
 

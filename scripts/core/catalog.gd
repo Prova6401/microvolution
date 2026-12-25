@@ -18,6 +18,8 @@ static var events: Dictionary = {}
 static var achievements: Dictionary = {}
 static var tree: Dictionary = {}
 static var shop: Dictionary = {}
+static var food_radius := PackedFloat32Array()   ## per indice di tipo
+static var food_reach := 0.0
 
 const CATEGORIES: PackedStringArray = ["mouth", "eye", "propulsion", "defense", "attack", "sensory", "support", "deco"]
 
@@ -27,6 +29,7 @@ static func _static_init() -> void:
 
 
 static func load_all() -> void:
+	_nums.clear()
 	balance = _read("balance")
 	parts.clear()
 	var raw := _read("parts")
@@ -34,6 +37,11 @@ static func load_all() -> void:
 		parts[id] = PartDef.from_dict(id, raw[id])
 	foods = _read("foods")
 	food_ids = PackedStringArray(foods.keys())
+	food_radius.clear()
+	food_reach = 0.0
+	for id in food_ids:
+		food_radius.append(float(foods[id].radius))
+		food_reach = maxf(food_reach, food_radius[-1])
 	biomes = _read("biomes")
 	biome_ids = PackedStringArray(biomes.keys())
 	var looks := _read("looks")
@@ -61,8 +69,14 @@ static func _read(file: String) -> Dictionary:
 	return parsed
 
 
+static var _nums := {}                 ## percorsi già risolti: num() è chiamata migliaia di volte al secondo
+
+
 ## Lettura di un valore di bilanciamento con percorso "sezione/chiave".
 static func num(path: String, fallback: float = 0.0) -> float:
+	var known: Variant = _nums.get(path)
+	if known != null:
+		return known
 	var node: Variant = balance
 	for key in path.split("/"):
 		if node is Dictionary and (node as Dictionary).has(key):
@@ -70,6 +84,7 @@ static func num(path: String, fallback: float = 0.0) -> float:
 		else:
 			push_warning("Bilanciamento mancante: %s" % path)
 			return fallback
+	_nums[path] = float(node)
 	return float(node)
 
 

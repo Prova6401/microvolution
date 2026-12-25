@@ -15,6 +15,7 @@ func _init() -> void:
 		p.brain = AiBrain.new(sim.rng, AiBrain.Mode.BOT, 1.0)
 		ps.append(p)
 	var worst := 0
+	var parts := [0, 0, 0, 0, 0]
 	var total := 0
 	var samples := PackedInt32Array()
 	var deaths := 0
@@ -24,6 +25,8 @@ func _init() -> void:
 		sim.tick(0.05)
 		var us := Time.get_ticks_usec() - a
 		samples.append(us)
+		for k in 5:
+			parts[k] += sim.timings[k]
 		total += us
 		worst = maxi(worst, us)
 		for e in sim.out:
@@ -34,6 +37,7 @@ func _init() -> void:
 		sim.foods.flush()
 	samples.sort()
 	print("tick medio %.2f ms, p95 %.2f ms, p99 %.2f ms, max %.2f ms (budget 50 ms)" % [total / 1000.0 / samples.size(), samples[int(samples.size() * 0.95)] / 1000.0, samples[int(samples.size() * 0.99)] / 1000.0, worst / 1000.0])
+	print("per fase (ms): IA %.2f  moto %.2f  cibo %.2f  contatti %.2f  vita %.2f" % parts.map(func(v: int) -> float: return v / 1000.0 / samples.size()))
 	print("morti %d %s, creature %d, cibo %d, eventi attivi %d" % [deaths, causes, sim.creatures.size(), sim.foods.count, sim.events.active.size()])
 	for p in ps.slice(0, 6):
 		print("  %s vivo=%s massa=%.1f max=%.1f dna=%.0f xp=%.0f cibo=%d kill=%d vita=%.0fs" % [p.name, p.alive, p.mass, p.life.max_mass, p.life.dna, p.life.xp, p.life.food, p.life.kills, sim.time - p.born])

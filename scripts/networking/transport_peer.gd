@@ -5,6 +5,7 @@ extends Transport
 
 var _peer: MultiplayerPeer
 var _server := false
+var _open := {}                        ## solo server: peer ancora collegati
 
 
 static func listen_enet(port: int, max_clients: int) -> TransportPeer:
@@ -39,8 +40,12 @@ static func _wrap(p: MultiplayerPeer, server: bool) -> TransportPeer:
 	var t := TransportPeer.new()
 	t._peer = p
 	t._server = server
-	p.peer_connected.connect(func(id: int) -> void: t.joined.append(id))
-	p.peer_disconnected.connect(func(id: int) -> void: t.left.append(id))
+	p.peer_connected.connect(func(id: int) -> void:
+		t._open[id] = true
+		t.joined.append(id))
+	p.peer_disconnected.connect(func(id: int) -> void:
+		t._open.erase(id)
+		t.left.append(id))
 	return t
 
 
@@ -56,6 +61,11 @@ func poll() -> void:
 func send(peer: int, data: PackedByteArray, reliable: bool) -> void:
 	if _peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 		return
+	if _server:
+		if not _open.has(peer):
+			return
+		if _peer is ENetMultiplayerPeer and _peer.get_peer(peer).get_state() != ENetPacketPeer.STATE_CONNECTED:
+			return      # si sta scollegando: la notifica arriverà al prossimo poll
 	_peer.set_target_peer(peer if _server else MultiplayerPeer.TARGET_PEER_SERVER)
 	_peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE
 	_peer.put_packet(data)

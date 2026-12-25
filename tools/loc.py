@@ -29,7 +29,7 @@ def expected():
         src = open(f, encoding="utf-8").read()
         keys |= {k for k in re.findall(r'"([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9])"', src)}
         if "scripts" + os.sep + "ui" in f or "view" in f or f.endswith("scene_manager.gd"):
-            keys |= set(re.findall(r'"([A-Z]{2,})"', src)) - {"MICROVOLUTION", "GET", "POST", "PNG"}
+            keys |= set(re.findall(r'"([A-Z]{2,})"', src)) - {"MICROVOLUTION", "GET", "POST", "PNG", "LT", "RT"}
         if f.endswith("settings_page.gd"):
             keys |= {"SET_" + k.upper() for k in re.findall(r'_(?:line|toggle|slide|pick)\(v, "([a-z_]+)"', src)} | {"SET_VOL_" + k for k in ("MASTER", "MUSIC", "AMBIENCE", "SFX", "UI")} | {"SET_SHOW_" + k for k in ("NAMES", "MINIMAP", "TIPS", "FPS")}
         if f.endswith("settings_manager.gd"):

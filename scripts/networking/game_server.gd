@@ -111,6 +111,12 @@ func _suspect(s: Session, why: String) -> void:
 		transport.kick(s.peer)
 
 
+## I campi numerici arrivano dal client: qualunque altro tipo vale il valore predefinito.
+static func _num(msg: Dictionary, key: String, fallback: float) -> float:
+	var v: Variant = msg.get(key)
+	return clampf(v, -1e9, 1e9) if v is float or v is int else fallback
+
+
 func _read_input(s: Session, data: PackedByteArray) -> void:
 	if data.size() < 4 or data.size() != 4 + data[3] * 5 or data[3] > 4:
 		_suspect(s, "input malformato")
@@ -137,7 +143,7 @@ func _read_input(s: Session, data: PackedByteArray) -> void:
 func _hello(s: Session, msg: Dictionary) -> void:
 	if s.phase != Session.Phase.NEW:
 		return
-	if int(msg.get("v", 0)) != Protocol.VERSION:
+	if roundi(_num(msg, "v", 0)) != Protocol.VERSION:
 		_reject(s, "ERR_VERSION")
 		return
 	var resume := str(msg.get("resume", ""))
@@ -258,18 +264,18 @@ func _request(s: Session, msg: Dictionary) -> void:
 		"ping":
 			var kind := str(msg.get("k", "")).left(12)
 			if kind in ["follow", "danger", "food", "help", "retreat", "attack", "evolve", "done", "mark"] and s.party != "":
-				var p := Vector2(float(msg.get("x", 0)), float(msg.get("y", 0))).limit_length(sim.world.radius)
+				var p := Vector2(_num(msg, "x", 0), _num(msg, "y", 0)).limit_length(sim.world.radius)
 				for o: Session in sessions.values():
 					if o.party == s.party:
 						_event(o, {"t": "ping", "k": kind, "x": p.x, "y": p.y, "from": s.display, "id": c.id if c else 0})
 		"report":
 			for o: Session in sessions.values():
-				if o != s and o.creature and o.creature.id == int(msg.get("id", 0)) and not s.reported.has(o.account) and s.reported.size() < 5:
+				if o != s and o.creature and o.creature.id == roundi(_num(msg, "id", 0)) and not s.reported.has(o.account) and s.reported.size() < 5:
 					s.reported[o.account] = true
 					bridge.report(s.account, o.account, "in-game")
 					log_line.emit("segnalazione da=%s verso=%s" % [s.account, o.account])
 		"info":
-			s.known.erase(int(msg.get("id", 0)))
+			s.known.erase(roundi(_num(msg, "id", 0)))
 		"leave":
 			_end_session(s)
 			sessions.erase(s.peer)
@@ -290,14 +296,14 @@ func _dev(s: Session, msg: Dictionary) -> void:
 		return
 	var ahead := c.pos() + Vector2.from_angle(c.motion.angle) * (c.radius() + 260.0)
 	match str(msg.get("cmd", "")):
-		"mass": c.mass = clampf(float(msg.get("v", 10)), 6.0, 2500.0)
+		"mass": c.mass = clampf(_num(msg, "v", 10), 6.0, 2500.0)
 		"heal":
 			c.health = c.stats.max_health(c.mass)
 			c.energy = c.stats.max_energy()
 		"food":
 			for i in 40:
 				sim.add_food(sim.world.resolve(ahead + Vector2(sim.rng.randfn(), sim.rng.randfn()) * 130.0, 10.0), str(msg.get("v", "algae")))
-		"bot": sim.spawn_custom(CreatureGenerator.random(sim.rng.randi(), 10, str(msg.get("v", ""))), c.mass * float(msg.get("m", 1.0)), ahead, SimCreature.Kind.BOT, AiBrain.Mode.BOT)
+		"bot": sim.spawn_custom(CreatureGenerator.random(sim.rng.randi(), 10, str(msg.get("v", ""))), c.mass * _num(msg, "m", 1.0), ahead, SimCreature.Kind.BOT, AiBrain.Mode.BOT)
 		"dummy": sim.spawn_custom(CreatureGenerator.random(sim.rng.randi(), 5, "tank"), c.mass * 1.5, ahead, SimCreature.Kind.BOT, AiBrain.Mode.DUMMY)
 		"event":
 			if Catalog.events.types.has(str(msg.get("v", ""))):
@@ -306,7 +312,7 @@ func _dev(s: Session, msg: Dictionary) -> void:
 			for o: SimCreature in sim.creatures.values():
 				if o.kind != SimCreature.Kind.PLAYER:
 					sim.remove_creature(o.id)
-		"tp": c.motion.pos = sim.world.resolve(Vector2(float(msg.get("x", 0)), float(msg.get("y", 0))), c.radius())
+		"tp": c.motion.pos = sim.world.resolve(Vector2(_num(msg, "x", 0), _num(msg, "y", 0)), c.radius())
 
 
 # --- fine sessione e ricompense -------------------------------------------------

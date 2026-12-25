@@ -1,0 +1,384 @@
+extends Node
+## Test unitari headless: ogni funzione t_* è un gruppo indipendente.
+## Scrive anche tests/output/parity.json, confrontato poi con le regole JavaScript del backend.
+
+var passed := 0
+var failed := 0
+var group := ""
+
+
+func ok(text: String, cond: bool, info: Variant = "") -> void:
+	if cond:
+		passed += 1
+	else:
+		failed += 1
+		print("FAIL %s: %s  %s" % [group, text, info])
+
+
+func _ready() -> void:
+	LocalAccount.testing_path = "user://test_unit_profile.json"
+	var wanted := OS.get_cmdline_user_args()
+	for m: Dictionary in get_method_list():
+		if str(m.name).begins_with("t_") and (wanted.is_empty() or wanted.has(m.name)):
+			group = m.name.substr(2)
+			var before := failed
+			var t := Time.get_ticks_msec()
+			var finished: Variant = call(m.name)
+			ok("gruppo completato", finished == true)      # un errore di script interrompe la funzione
+			print("%s %s (%d ms)" % ["PASS" if failed == before else "FAIL", group, Time.get_ticks_msec() - t])
+	for p: String in [LocalAccount.testing_path, LocalAccount.testing_path + ".bak"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	print("UNIT: %d verifiche, %d fallite" % [passed + failed, failed])
+	get_tree().quit(1 if failed else 0)
+
+
+# --- blueprint ---------------------------------------------------------------------------
+
+func t_blueprint_serialization() -> bool:
+	for i in 60:
+		var bp := Blueprint.sanitize(CreatureGenerator.random(i, 1 + i % 30))
+		var back: Dictionary = JSON.parse_string(JSON.stringify(bp))
+		ok("salva e ricarica senza differenze", JSON.stringify(Blueprint.sanitize(back)) == JSON.stringify(bp), i)
+		ok("ripulire due volte non cambia nulla", JSON.stringify(Blueprint.sanitize(bp)) == JSON.stringify(bp), i)
+		var copy := Blueprint.from_text(Blueprint.to_text(bp))
+		ok("esporta e importa", not copy.is_empty() and copy.id != bp.id and copy.parts.size() == bp.parts.size(), i)
+	return true
+
+
+func t_blueprint_migration() -> bool:
+	var old := {"v": 1, "name": "Antica", "widths": [8, 20, 26, 14], "gap": 24, "parts": [{"id": "mouth_filter", "t": 1.0, "s": 0.0, "mirror": false}, {"id": "flagellum", "t": 0.0, "s": 0.0, "mirror": true}], "colors": ["#112233", "#445566"], "diet": "herb"}
+	var bp := Blueprint.sanitize(old)
+	ok("schema aggiornato", bp.v == Blueprint.SCHEMA)
+	ok("corpo convertito", bp.body.nodes.size() == 4 and is_equal_approx(bp.body.nodes[2].w, 26.0), bp.body)
+	ok("colori convertiti", str(bp.colors.p) == "#112233", bp.colors)
+	ok("l'originale non è stato modificato", old.has("widths"))
+	ok("parti note conservate", bp.parts.size() == old.parts.filter(func(p: Dictionary) -> bool: return Catalog.part(p.id) != null).size())
+	return true
+
+
+func t_blueprint_hostile_input() -> bool:
+	var junk: Array = [{}, {"parts": "x"}, {"parts": [1, null, {"id": 5}, {"id": "non_esiste"}]}, {"body": []}, {"body": {"nodes": [null, "a", {"w": INF}, {"w": NAN, "g": -1e30}]}},
+		{"colors": {"p": "javascript:"}}, {"name": "<b>[url]\n\u202e" + "x".repeat(900)}, {"v": 999}, {"v": "x"}, {"pattern": 4, "material": [], "diet": {}, "spec": null}]
+	for j: Dictionary in junk:
+		var bp := Blueprint.sanitize(j)
+		ok("nodi regolari", bp.body.nodes.size() >= int(Catalog.balance.blueprint.min_nodes) and bp.body.nodes.all(func(n: Dictionary) -> bool: return is_finite(n.w) and is_finite(n.g)), j)
+		ok("nome pulito", str(bp.name).length() <= 20 and not str(bp.name).contains("<") and not str(bp.name).contains("["), bp.name)
+		StatsCalculator.compute(bp)
+	for text: String in ["", "{", "[]", "{\"format\":\"altro\"}", "x".repeat(200000)]:
+		ok("testo non valido rifiutato", Blueprint.from_text(text).is_empty())
+	return true
+
+
+func t_ownership() -> bool:
+	var bp := Blueprint.default_creature("A")
+	var starter := {}
+	for i: String in Catalog.starter_items():
+		starter[i] = true
+	ok("creatura iniziale valida a livello 1", Blueprint.validate(bp, starter, 1) == "", Blueprint.validate(bp, starter, 1))
+	var paid := bp.duplicate(true)
+	paid.parts.append(Blueprint.new_part("spike_short", 0.5, 0.0))
+	ok("parte non posseduta rifiutata", Blueprint.validate(Blueprint.sanitize(paid), starter, 1) == "ERR_BP_OWNED")
+	var high := bp.duplicate(true)
+	var late: String = Catalog.parts.keys().filter(func(k: String) -> bool: return Catalog.part(k).level >= 8)[0]
+	high.parts.append(Blueprint.new_part(late, 0.5, 0.0))
+	starter[late] = true
+	ok("parte di livello superiore rifiutata", Blueprint.validate(Blueprint.sanitize(high), starter, 1) == "ERR_BP_LEVEL")
+	var blind := bp.duplicate(true)
+	blind.parts = blind.parts.filter(func(p: Dictionary) -> bool: return Catalog.part(p.id).category != "mouth")
+	ok("serve una bocca", Blueprint.validate(Blueprint.sanitize(blind), starter, 1) == "ERR_BP_MOUTH")
+	return true
+
+
+# --- statistiche --------------------------------------------------------------------------
+
+func t_stats() -> bool:
+	var base := Blueprint.default_creature("A")
+	var a := StatsCalculator.compute(base)
+	ok("calcolo ripetibile", JSON.stringify(StatsCalculator.summary(a)) == JSON.stringify(StatsCalculator.summary(StatsCalculator.compute(base))))
+	# Rendimenti decrescenti: la seconda coppia di pinne aiuta meno della prima.
+	var fin: String = Catalog.parts.keys().filter(func(k: String) -> bool: return Catalog.part(k).category == "propulsion" and Catalog.part(k).level <= 3)[1]
+	var speeds := []
+	for n in 6:
+		var d := base.duplicate(true)
+		for i in n:
+			d.parts.append(Blueprint.new_part(fin, 0.2 + 0.1 * i, 0.9, Blueprint.SYM_BILATERAL))
+		var st := StatsCalculator.compute(Blueprint.sanitize(d))
+		speeds.append(st.speed)
+		ok("valori finiti", is_finite(st.speed) and is_finite(st.accel) and st.max_health(10.0) > 0.0)
+	ok("nessuna crescita illimitata", speeds[5] - speeds[4] < maxf(speeds[1] - speeds[0], 0.02) + 0.001, speeds)
+	# Compromesso: la corazza rallenta.
+	var tank := base.duplicate(true)
+	for i in 4:
+		tank.parts.append(Blueprint.new_part("armor_plate", 0.25 + 0.15 * i, 0.5, Blueprint.SYM_BILATERAL))
+	var t := StatsCalculator.compute(Blueprint.sanitize(tank))
+	ok("la corazza protegge ma rallenta", t.speed < a.speed or t.accel < a.accel, "%.2f/%.2f" % [a.speed, t.speed])
+	# Crescendo si diventa più resistenti e meno agili.
+	ok("massa: più vita, meno agilità", a.max_health(200.0) > a.max_health(10.0) and a.turn_rate(200.0) < a.turn_rate(10.0))
+	return true
+
+
+# --- economia locale -----------------------------------------------------------------------
+
+func t_local_economy() -> bool:
+	var acc := LocalAccount.new()
+	acc.create("Nilo")
+	ok("2000 DNA iniziali", acc.d.dna == 2000)
+	ok("il bonus non si ripete", not acc.record(2000, "grant", "signup", "signup:" + acc.d.id) and acc.d.dna == 2000)
+	ok("acquisto riuscito", acc.buy(["spike_short"]).ok)
+	var after: int = acc.d.dna
+	ok("prezzo scalato", after == 2000 - int(Catalog.item_info("spike_short").cost), after)
+	acc.buy(["spike_short"])
+	ok("una parte posseduta non si paga due volte", acc.d.dna == after)
+	ok("oggetto inesistente", acc.buy(["bacchetta"]).error == "ERR_ITEM")
+	var late: String = Catalog.parts.keys().filter(func(k: String) -> bool: return Catalog.part(k).level >= 8)[0]
+	ok("livello insufficiente", acc.buy([late]).error == "ERR_LEVEL")
+	acc.d.dna = 1
+	var dear: String = Catalog.parts.keys().filter(func(k: String) -> bool: return Catalog.part(k).level <= 1 and int(Catalog.item_info(k).cost) > 1 and k != "spike_short")[0]
+	ok("DNA insufficiente, nulla cambia", acc.buy([dear]).error == "ERR_DNA" and acc.d.dna == 1 and not acc.owned().has(dear))
+	# Ricompense di partita consegnate due volte: contano una.
+	var pay := {"dna": 30, "xp": 50, "counters": {"kills": 2.0, "max_mass": 44.0}, "discoveries": ["surface"], "creature": ""}
+	acc.commit("m1:1", pay)
+	var once := [acc.d.dna, acc.d.xp]
+	acc.commit("m1:1", pay)
+	ok("ricompensa idempotente", once == [acc.d.dna, acc.d.xp], once)
+	acc.commit("m1:2", pay)
+	ok("scoperta del bioma premiata una volta", acc.d.dna == once[0] + 30, acc.d.dna)
+	# Il registro torna sempre con il saldo.
+	var sum := 0
+	for e: Dictionary in acc.d.ledger:
+		sum += e.amount
+	ok("registro coerente con i movimenti", sum == acc.d.dna + (after - 1), "%d / %d" % [sum, acc.d.dna])
+	ok("ricaricamento dal disco", LocalAccount.new().load_from_disk())
+	return true
+
+
+func t_local_corruption() -> bool:
+	var acc := LocalAccount.new()
+	acc.create("Nilo")
+	acc.save_to_disk()
+	var f := FileAccess.open(acc.path, FileAccess.WRITE)
+	f.store_string("{\"dna\": 20")
+	f.close()
+	var again := LocalAccount.new()
+	ok("profilo rovinato: si usa la copia di riserva", again.load_from_disk() and again.d.dna == 2000)
+	return true
+
+
+func t_missions_and_levels() -> bool:
+	var now := 1_800_000_000.0
+	ok("4 missioni giornaliere diverse", MissionRules.daily(now).size() == 4)
+	ok("rotazione giornaliera", MissionRules.daily(now) != MissionRules.daily(now + 86400.0))
+	ok("periodo settimanale", MissionRules.period("weekly", now) != MissionRules.period("weekly", now + 7 * 86400.0))
+	for lv in range(1, 100):
+		ok("XP crescenti", Progression.xp_for_level(lv + 1) > Progression.xp_for_level(lv), lv)
+	ok("livello massimo 100", Progression.level_from_xp(2_000_000_000) == 100, Progression.level_from_xp(2_000_000_000))
+	var acc := LocalAccount.new()
+	acc.create("Nilo")
+	var id: String = MissionRules.active(Time.get_unix_time_from_system())[0]
+	ok("missione non completata non riscattabile", acc.claim("mission", id).error == "ERR_MISSION_PROGRESS")
+	acc.bump(Catalog.missions[id].stat, 1e9)
+	ok("missione riscattata una sola volta", acc.claim("mission", id).ok and acc.claim("mission", id).error == "ERR_MISSION_CLAIMED")
+	return true
+
+
+# --- mondo e simulazione --------------------------------------------------------------------
+
+func _sim(extra: Dictionary = {}) -> SimWorld:
+	var cfg := {"seed": 7, "bots": 0, "fauna": 0}
+	cfg.merge(extra, true)
+	return SimWorld.new(cfg)
+
+
+func _run(sim: SimWorld, seconds: float) -> Array:
+	var events := []
+	for i in int(seconds * 20.0):
+		sim.tick(0.05)
+		events.append_array(sim.out)
+		sim.out.clear()
+		sim.foods.flush()
+	return events
+
+
+func t_world_generation() -> bool:
+	for biome: String in Catalog.biomes:
+		var w := WorldDef.generate(99, biome, 5200.0)
+		var x := WorldDef.generate(99, biome, 5200.0)
+		ok("stesso seme, stesso mondo", w.rocks.size() == x.rocks.size() and w.chambers == x.chambers and str(w.rocks[3]) == str(x.rocks[3]), biome)
+		ok("bioma principale al centro", w.biome_at(Vector2.ZERO) == biome, w.biome_at(Vector2.ZERO))
+		ok("camere evolutive presenti e libere da rocce", w.chambers.size() >= 3 and Array(w.chambers).all(func(c: Vector2) -> bool: return w.resolve(c, 40.0).distance_to(c) < 1.0), biome)
+		ok("acqua calma nelle camere", Array(w.chambers).all(func(c: Vector2) -> bool: return w.current_at(c, 5.0).length() < 0.01), biome)
+		ok("dentro i confini", w.resolve(Vector2(99999, 0), 20.0).length() <= w.radius)
+	return true
+
+
+func t_feeding_and_growth() -> bool:
+	var sim := _sim()
+	var c := sim.add_player("a", "A", Blueprint.default_creature("A"), 1)
+	var kind: String = "algae" if Catalog.foods.has("algae") else Catalog.food_ids[0]
+	for i in 12:
+		sim.add_food(c.pos() + Vector2.from_angle(c.motion.angle) * (20.0 + i * 3.0), kind)
+	c.dir = Vector2.from_angle(c.motion.angle)
+	var events := _run(sim, 2.0)
+	ok("mangiando si cresce", c.mass > 10.0 and c.life.food > 0, "massa %.1f, cibo %d" % [c.mass, c.life.food])
+	ok("mangiando si guadagnano DNA e XP", c.life.xp > 0.0 and c.life.dna >= 0.0)
+	c.mass = 24.9
+	sim.add_mass(c, 60.0)
+	events = _run(sim, 0.2)
+	ok("passaggio di stadio annunciato", events.any(func(e: Dictionary) -> bool: return e.t == "tier"), Progression.tier_of(c.mass))
+	sim.dispose()
+	return true
+
+
+func t_starvation_and_death() -> bool:
+	var sim := _sim()
+	var c := sim.add_player("a", "A", Blueprint.default_creature("A"), 1)
+	c.protect_until = 0.0
+	c.health = -1000.0
+	var events := _run(sim, 0.1)
+	ok("morte segnalata", not c.alive and events.any(func(e: Dictionary) -> bool: return e.t == "death"))
+	sim.dispose()
+	return true
+
+
+func t_party_bonus() -> bool:
+	for n in range(1, 6):
+		var sim := _sim()
+		var list: Array[SimCreature] = []
+		for i in n:
+			list.append(sim.add_player("p%d" % i, "P", Blueprint.default_creature("P"), 1, "GRUPPO"))
+		for c in list:
+			c.motion.pos = Vector2(i_offset(c.id), 0)
+			c.last_activity = 0.0
+		sim.time = 1.0
+		sim.gain_xp(list[0], 100.0)
+		var want := 100.0 * (1.0 + float(Catalog.balance.party.xp_bonus[str(n)]))
+		ok("bonus con %d membri" % n, is_equal_approx(list[0].life.xp, want), list[0].life.xp)
+		if n > 1:
+			sim.time = 500.0
+			list[0].last_activity = 500.0
+			list[0].life.xp = 0.0
+			sim.gain_xp(list[0], 100.0)
+			ok("compagni inattivi: nessun bonus", is_equal_approx(list[0].life.xp, 100.0), list[0].life.xp)
+			ok("nessun fuoco amico", not sim.hostile(list[0], list[1]))
+			list[0].protect_until = 0.0
+			list[1].protect_until = 0.0
+			ok("nessun danno tra compagni", sim.hostile(list[0], list[1]) == false)
+		sim.dispose()
+	return true
+
+
+func i_offset(id: int) -> float:
+	return float(id % 5) * 60.0
+
+
+func t_evolution_chamber() -> bool:
+	var sim := _sim()
+	var c := sim.add_player("a", "A", Blueprint.default_creature("A"), 1)
+	c.motion.pos = Vector2.ZERO if sim.world.chamber_at(Vector2.ZERO) < 0 else Vector2(2000, 0)
+	ok("fuori dalla camera non si evolve", sim.begin_dock(c) == "ERR_DOCK_ZONE")
+	c.motion.pos = sim.world.chambers[0]
+	c.motion.vel = Vector2.ZERO
+	sim.time = 100.0
+	c.last_combat = 97.0
+	ok("non è una fuga dal combattimento", sim.begin_dock(c) == "ERR_DOCK_COMBAT")
+	c.last_combat = 0.0
+	ok("attivazione accettata", sim.begin_dock(c) == "")
+	_run(sim, 1.0)
+	ok("non è istantanea", not c.docked)
+	_run(sim, 2.0)
+	ok("attracco completato", c.docked)
+	var enemy := sim.add_player("b", "B", Blueprint.default_creature("B"), 1)
+	enemy.protect_until = 0.0
+	ok("intoccabile durante l'evoluzione", not sim.hostile(enemy, c))
+	var mass := c.mass
+	var bp := Blueprint.default_creature("Nuova")
+	bp.parts.append(Blueprint.new_part("spike_short", 0.5, 0.0))
+	sim.evolve(c, Blueprint.sanitize(bp))
+	ok("nuova forma, stessa massa", c.blueprint.parts.size() == bp.parts.size() and is_equal_approx(c.mass, mass))
+	sim.dispose()
+	return true
+
+
+func t_ecosystem_stability() -> bool:
+	var sim := _sim({"bots": 20, "fauna": 30, "seed": 3})
+	var p := sim.add_player("a", "A", Blueprint.default_creature("A"), 1)
+	var start := sim.creatures.size()
+	for step in 6:
+		_run(sim, 5.0)
+		for c: SimCreature in sim.creatures.values():
+			ok("posizioni e valori finiti", c.motion.pos.is_finite() and is_finite(c.mass) and is_finite(c.health) and c.motion.pos.length() <= sim.world.radius + 1.0)
+	ok("popolazione mantenuta", absf(sim.creatures.size() - start) <= start * 0.35, "%d → %d" % [start, sim.creatures.size()])
+	ok("cibo presente", sim.foods.count > 100, sim.foods.count)
+	sim.dispose()
+	return true
+
+
+# --- rete ----------------------------------------------------------------------------------
+
+func t_snapshot_codec() -> bool:
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var history := {}
+	var base := {}
+	var base_seq := Protocol.NO_BASE
+	for seq in range(1, 80):
+		var now := {}
+		for id in range(1, 30):
+			if r.randf() < 0.85:
+				var q := PackedInt32Array()
+				q.resize(Protocol.Q_SIZE)
+				for i in 8:
+					q[i] = r.randi_range(0, 65535 if i in [0, 1, 4] else 255)
+				if base.has(id) and r.randf() < 0.6:
+					q = base[id]
+				now[id] = q
+		var me := [7, 1.5, -2.5, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 3, [0.1, 0.0, 2.0, 25.0]]
+		var data := SnapshotCodec.encode(seq, base_seq, 12.5, 9, me, now, base)
+		var got := SnapshotCodec.decode(data, history)
+		ok("delta ricostruito esattamente", got.state.size() == now.size() and now.keys().all(func(id: int) -> bool: return got.state[id] == now[id]), seq)
+		history[seq] = got.state
+		if r.randf() < 0.7:
+			base = now
+			base_seq = seq
+	ok("base mancante riconosciuta", SnapshotCodec.decode(SnapshotCodec.encode(90, 1234, 1.0, 0, [], {}, {}), {}).is_empty())
+	return true
+
+
+func t_motion_prediction() -> bool:
+	# Lo stesso codice di moto con gli stessi comandi dà lo stesso risultato: è la base della predizione.
+	var w := WorldDef.generate(11, "surface", 5200.0)
+	var st := StatsCalculator.compute(Blueprint.default_creature("A"))
+	var a := Motion.State.new()
+	var b := Motion.State.new()
+	for i in 600:
+		var d := Vector2.from_angle(i * 0.03)
+		Motion.step(a, d, i % 50 < 10, st, 14.0, 1.0, w, i * 0.05, 0.05)
+		Motion.step(b, d, i % 50 < 10, st, 14.0, 1.0, w, i * 0.05, 0.05)
+	ok("moto deterministico", a.pos == b.pos and a.angle == b.angle)
+	ok("velocità entro il massimo", a.vel.length() <= st.max_speed(14.0) * Catalog.num("motion/sprint_mult") * 1.05)
+	return true
+
+
+# --- parità con il backend --------------------------------------------------------------------
+
+func t_parity_export() -> bool:
+	var out := {"creatures": [], "levels": [], "missions": [], "starter": Array(Catalog.starter_items())}
+	var starter := {}
+	for i: String in out.starter:
+		starter[i] = true
+	for i in 240:
+		var level := 1 + i % 40
+		var bp := Blueprint.sanitize(CreatureGenerator.random(i * 13 + 1, level + (i % 3) * 6))
+		var all := {}
+		for item in Blueprint.required_items(bp):
+			all[item] = true
+		out.creatures.append({"bp": bp, "level": level, "complexity": Blueprint.complexity(bp), "items": Array(Blueprint.required_items(bp)), "owned": Blueprint.validate(bp, all, level), "starter": Blueprint.validate(bp, starter, level)})
+	for xp in range(0, 400000, 1777):
+		var l := Progression.level_from_xp(xp)
+		out.levels.append([xp, l, Progression.complexity_limit(l), Progression.cosmetic_limit(l), Progression.creature_slots(l), Progression.level_up_dna(l)])
+	for d in 40:
+		var t := 1_790_000_000.0 + d * 86400.0 * 1.37
+		out.missions.append([t, Array(MissionRules.daily(t)), MissionRules.period("daily", t), MissionRules.period("weekly", t)])
+	FileAccess.open("res://tests/output/parity.json", FileAccess.WRITE).store_string(JSON.stringify(out))
+	return true

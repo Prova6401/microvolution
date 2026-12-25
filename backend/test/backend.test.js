@@ -105,6 +105,15 @@ test('economia e account', async (t) => {
     assert.equal((await u.post('/v1/missions/claim', { id: 'p_giant' })).error, 'ERR_MISSION_PROGRESS');
   });
 
+  await t.test('segnalazioni dal server di gioco registrate, mai dal client', async () => {
+    const [x, y] = [await user('Segnala'), await user('Segnalato')];
+    const body = { account: x.id, target: y.id, reason: 'in-game', server: 's' };
+    assert.equal((await x.post('/internal/report', body)).status, 403);
+    assert.equal((await internal('/internal/report', body)).ok, true);
+    assert.equal((await internal('/internal/report', { ...body, target: 'nessuno' })).ok, true);
+    assert.equal(app.db.get('SELECT COUNT(*) n FROM reports WHERE target = ?', y.id).n, 1);
+  });
+
   await t.test('salire di livello premia una volta per livello', async () => {
     const u = await user('Level');
     app.eco.addXp(u.id, xpForLevel(1) + xpForLevel(2));

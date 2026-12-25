@@ -73,6 +73,8 @@ func _process(delta: float) -> bool:
 					goal = Vector2(m.x, m.y)
 		for id: int in client.food_pos:
 			var d: float = client.food_pos[id].distance_to(client.render_pos)
+			if client.my_stats and SimWorld.food_efficiency_of(client.my_stats, Catalog.foods[Catalog.food_ids[client.food_type[id]]].kind) < 0.05:
+				continue
 			if d < best and d < (180.0 if a.has("meet") else 700.0):
 				best = d
 				goal = client.food_pos[id]

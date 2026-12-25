@@ -1,0 +1,11 @@
+.git
+.godot
+backend/data
+backend/test
+tests
+tools
+assets
+scripts
+scenes
+**/*.db*
+.env
