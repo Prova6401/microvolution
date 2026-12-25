@@ -1,0 +1,29 @@
+class_name AccountBridge
+extends RefCounted
+## Confine tra server di gioco e dati persistenti. Tutti i metodi sono asincroni (await).
+## Il server non accetta mai blueprint, saldo o livello dichiarati dal client: li chiede qui.
+
+
+## Restituisce {ok, error, account, name, level, blueprint, party, discovered}.
+func authenticate(_hello: Dictionary) -> Dictionary:
+	return {"ok": false, "error": "ERR_AUTH"}
+
+
+## Consolida ricompense e statistiche. id è unico: ripetere la chiamata non raddoppia nulla.
+## Restituisce {ok, level, dna, ...}.
+func commit(_account: String, _id: String, _payload: Dictionary) -> Dictionary:
+	return {"ok": true}
+
+
+## Restituisce {ok, error, blueprint, level} per una creatura salvata dell'account.
+func fetch_creature(_account: String, _creature_id: String) -> Dictionary:
+	return {"ok": false, "error": "ERR_CREATURE"}
+
+
+func notify_leave(_account: String) -> void:
+	pass
+
+
+## true se le ricompense vengono davvero salvate.
+func persistent() -> bool:
+	return false

@@ -1,0 +1,567 @@
+class_name GameClient
+extends Node
+## Client di gioco: handshake, input, predizione del proprio organismo, riconciliazione
+## e interpolazione delle entità remote. Nessun rendering: la vista legge da qui.
+
+signal welcomed(info: Dictionary)
+signal rejected(error: String)
+signal connection_lost
+signal reconnecting
+signal creature_known(id: int)
+signal creature_gone(id: int)
+signal food_added(id: int)
+signal food_removed(id: int, eater: int)
+signal game_event(e: Dictionary)
+signal board_changed(data: Dictionary)
+signal party_changed(list: Array)
+
+enum Phase { IDLE, CONNECTING, HANDSHAKE, PLAYING, DEAD, RECONNECTING }
+
+class Entity:
+	var id := 0
+	var name := ""
+	var kind := 0
+	var level := 1
+	var mate := false
+	var blueprint: Dictionary = {}
+	var stats: CreatureStats
+	var version := -1
+	var samples: Array[Array] = []    ## [tempo, pos, angolo, velocità]
+	var pos := Vector2.ZERO
+	var angle := 0.0
+	var speed := 0.0
+	var mass := 10.0
+	var health := 1.0
+	var flags := 0
+
+var phase := Phase.IDLE
+var world: WorldDef
+var my_id := 0
+var entities := {}                   ## id -> Entity
+var food_pos := {}                   ## id -> Vector2
+var food_type := {}
+var food_value := {}
+var board := {}
+var party: Array = []
+var events := {}                     ## id -> info evento attivo
+var persistent := false
+var mode := ""
+var ping_ms := 0.0
+var snapshots := 0
+var corrections := 0.0
+var bytes_in_rate := 0.0
+
+# Stato proprio.
+var me := Motion.State.new()
+var my_stats: CreatureStats
+var my_mass := 10.0
+var my_health := 1.0
+var my_energy := 100.0
+var my_dna := 0.0
+var my_xp := 0.0
+var my_speed_mult := 1.0
+var my_cooldowns := [0.0, 0.0, 0.0, 0.0]
+var render_pos := Vector2.ZERO
+var render_angle := 0.0
+
+# Input impostato dalla vista.
+var input_dir := Vector2.ZERO
+var input_sprint := false
+var frozen := false
+
+var _transport: Transport
+var _url := ""
+var _hello := {}
+var _token := ""
+var _dt := 0.05
+var _acc := 0.0
+var _seq := 0
+var _pending: Array[Array] = []       ## [seq, dir, flag]
+var _action_flags := 0
+var _history := {}
+var _last_snap := Protocol.NO_BASE
+var _time_offset := -INF
+var _err := Vector2.ZERO
+var _err_angle := 0.0
+var _food_cells := {}
+var _heartbeat := 0.0
+var _since_recv := 0.0
+var _connect_timer := 0.0
+var _retries := 0
+var _last_bytes := 0
+var _rate_timer := 0.0
+
+
+func start_local(transport: Transport, hello: Dictionary) -> void:
+	_transport = transport
+	_hello = hello
+	_hello["v"] = Protocol.VERSION
+	phase = Phase.CONNECTING
+
+
+func start_url(url: String, hello: Dictionary, lag: Dictionary = {}) -> bool:
+	_url = url
+	_hello = hello
+	_hello["v"] = Protocol.VERSION
+	_connect_timer = 0.0
+	var t: Transport = TransportPeer.connect_url(url)
+	if t == null:
+		rejected.emit("ERR_CONNECT")
+		return false
+	_transport = t if lag.is_empty() else TransportLag.new(t, lag.get("latency", 0), lag.get("jitter", 0), lag.get("loss", 0))
+	phase = Phase.CONNECTING
+	return true
+
+
+func stop() -> void:
+	if _transport and phase in [Phase.PLAYING, Phase.DEAD]:
+		request({"r": "leave"})
+		_transport.poll()
+	if _transport:
+		_transport.close()
+	_transport = null
+	phase = Phase.IDLE
+
+
+func request(msg: Dictionary) -> void:
+	if _transport:
+		_transport.send(1, Protocol.pack_json(Protocol.REQ, msg), true)
+
+
+func attack() -> void:
+	_action_flags |= Protocol.IN_ATTACK
+
+
+func ability(slot: int) -> void:
+	if slot >= 0 and slot < 3:
+		_action_flags |= Protocol.IN_ABILITY << slot
+
+
+func server_time() -> float:
+	return Time.get_ticks_msec() * 0.001 + _time_offset if _time_offset > -INF else 0.0
+
+
+func _process(delta: float) -> void:
+	if _transport == null:
+		return
+	_transport.poll()
+	var packets := _transport.inbox.duplicate()
+	_transport.inbox.clear()
+	_since_recv += delta
+	for packet in packets:
+		_since_recv = 0.0
+		_receive(packet[1])
+		if _transport == null:
+			return
+	_connection(delta)
+	if _transport == null or world == null:
+		return
+	if phase == Phase.PLAYING:
+		_acc = minf(_acc + delta, 0.25)
+		while _acc >= _dt:
+			_acc -= _dt
+			_input_tick()
+		_render_self(delta)
+	elif phase == Phase.DEAD:
+		_acc += delta
+		if _acc >= _dt * 2.0:
+			_acc = 0.0
+			_send_inputs()
+	_interpolate()
+	_rate_timer += delta
+	if _rate_timer >= 1.0:
+		bytes_in_rate = (_transport.bytes_in - _last_bytes) / _rate_timer
+		_last_bytes = _transport.bytes_in
+		_rate_timer = 0.0
+
+
+func _connection(delta: float) -> void:
+	var st := _transport.status()
+	if phase == Phase.CONNECTING or phase == Phase.RECONNECTING:
+		_connect_timer += delta
+		if st == 1 and not _hello.get("_sent", false):
+			var msg := _hello.duplicate()
+			msg.erase("_sent")
+			if _token != "":
+				msg["resume"] = _token
+			_hello["_sent"] = true
+			_transport.send(1, Protocol.pack_json(Protocol.HELLO, msg), true)
+		elif st == 2 or _connect_timer > 6.0:
+			_retry()
+		return
+	if st == 2 or (_since_recv > 5.0 and _url != ""):
+		_begin_reconnect()
+		return
+	_heartbeat += delta
+	if _heartbeat >= Catalog.num("net/heartbeat_s"):
+		_heartbeat = 0.0
+		var b := PackedByteArray([Protocol.PING])
+		b.resize(9)
+		b.encode_u32(1, Time.get_ticks_msec() & 0xFFFFFFFF)
+		b.encode_u32(5, int(ping_ms))
+		_transport.send(1, b, false)
+
+
+func _begin_reconnect() -> void:
+	if _url == "" or _token == "":
+		_transport = null
+		phase = Phase.IDLE
+		connection_lost.emit()
+		return
+	reconnecting.emit()
+	_retries = 0
+	_reopen()
+
+
+func _reopen() -> void:
+	_transport.close()
+	_hello.erase("_sent")
+	_since_recv = 0.0
+	_connect_timer = 0.0
+	_transport = TransportPeer.connect_url(_url)
+	phase = Phase.RECONNECTING
+	if _transport == null:
+		phase = Phase.IDLE
+		connection_lost.emit()
+
+
+func _retry() -> void:
+	_retries += 1
+	if phase == Phase.CONNECTING or _retries > 4:
+		_transport.close()
+		_transport = null
+		var first := phase == Phase.CONNECTING
+		phase = Phase.IDLE
+		if first:
+			rejected.emit("ERR_CONNECT")
+		else:
+			connection_lost.emit()
+		return
+	_reopen()
+
+
+## Solo test: interrompe il canale senza avvisare il server.
+func debug_drop() -> void:
+	_transport.close()
+
+
+# --- ricezione ------------------------------------------------------------------
+
+func _receive(data: PackedByteArray) -> void:
+	if data.is_empty():
+		return
+	match data[0]:
+		Protocol.WELCOME: _on_welcome(Protocol.unpack_json(data))
+		Protocol.SNAP: _on_snapshot(data)
+		Protocol.INFO: _on_info(Protocol.unpack_json(data))
+		Protocol.FOOD: _on_food(data)
+		Protocol.EVENT:
+			for e: Dictionary in Protocol.unpack_json(data):
+				_on_event(e)
+		Protocol.PONG:
+			var rtt := float((Time.get_ticks_msec() - data.decode_u32(1)) & 0xFFFFFFFF)
+			ping_ms = rtt if ping_ms == 0.0 else lerpf(ping_ms, rtt, 0.25)
+		Protocol.BOARD:
+			board = Protocol.unpack_json(data)
+			board_changed.emit(board)
+		Protocol.PARTY:
+			party = Protocol.unpack_json(data)
+			party_changed.emit(party)
+		Protocol.REJECT:
+			var msg: Dictionary = Protocol.unpack_json(data)
+			_token = ""
+			_transport.close()
+			_transport = null
+			phase = Phase.IDLE
+			rejected.emit(str(msg.get("error", "ERR_CONNECT")))
+
+
+func _on_welcome(w: Dictionary) -> void:
+	_dt = 1.0 / float(w.tick)
+	my_id = int(w.id)
+	_token = w.token
+	persistent = w.persistent
+	mode = w.mode
+	if world == null or world.seed_value != int(w.seed):
+		world = WorldDef.generate(int(w.seed), w.biome, float(w.radius))
+	if w.resumed:
+		_seq = int(w.seq)
+	for id: int in entities.keys():
+		creature_gone.emit(id)
+	entities.clear()
+	for id: int in food_pos.keys():
+		food_removed.emit(id, 0)
+	food_pos.clear()
+	food_type.clear()
+	food_value.clear()
+	_food_cells.clear()
+	_history.clear()
+	_last_snap = Protocol.NO_BASE
+	_pending.clear()
+	_time_offset = float(w.time) - Time.get_ticks_msec() * 0.001
+	events.clear()
+	for e: Dictionary in w.events:
+		events[int(e.id)] = e
+	phase = Phase.PLAYING if w.alive else Phase.DEAD
+	welcomed.emit(w)
+
+
+func _on_snapshot(data: PackedByteArray) -> void:
+	if world == null or phase == Phase.CONNECTING or phase == Phase.RECONNECTING:
+		return     # gli snapshot non affidabili possono precedere il messaggio di benvenuto
+	var snap := SnapshotCodec.decode(data, _history)
+	if snap.is_empty():
+		_last_snap = Protocol.NO_BASE     # base persa: chiedi uno snapshot completo
+		return
+	var seq: int = snap.seq
+	if _last_snap != Protocol.NO_BASE and ((seq - _last_snap + 0xFFFF) % 0xFFFF) > 0x7FFF:
+		return
+	_last_snap = seq
+	_history[seq] = snap.state
+	if _history.size() > 60:
+		for old: int in _history.keys():
+			if ((seq - old + 0xFFFF) % 0xFFFF) > 45:
+				_history.erase(old)
+	snapshots += 1
+	var offset: float = snap.time - Time.get_ticks_msec() * 0.001
+	_time_offset = offset if absf(offset - _time_offset) > 0.5 else lerpf(_time_offset, offset, 0.06)
+
+	var state: Dictionary = snap.state
+	for id: int in entities.keys():
+		if not state.has(id):
+			entities.erase(id)
+			creature_gone.emit(id)
+	for id: int in state:
+		var q: PackedInt32Array = state[id]
+		var e: Entity = entities.get(id)
+		if e == null:
+			e = Entity.new()
+			e.id = id
+			entities[id] = e
+			if _infos.has(id):
+				_apply_info(e, _infos[id])
+				_infos.erase(id)
+		var p := Protocol.dequantize_pos(q, world.radius)
+		e.samples.append([snap.time, p, q[2] / 256.0 * TAU, q[3] / 0.35])
+		if e.samples.size() > 12:
+			e.samples.pop_front()
+		e.mass = Protocol.dequantize_mass(q[4])
+		e.health = q[5] / 255.0
+		e.flags = q[6]
+	if snap.self.size() > 0:
+		_reconcile(snap.self, snap.ack)
+
+
+var _infos := {}
+
+
+func _on_info(d: Dictionary) -> void:
+	var e: Entity = entities.get(int(d.id))
+	if e:
+		_apply_info(e, d)
+	else:
+		_infos[int(d.id)] = d
+		if _infos.size() > 64:
+			_infos.erase(_infos.keys()[0])
+
+
+func _apply_info(e: Entity, d: Dictionary) -> void:
+	e.name = d.n
+	e.kind = int(d.k)
+	e.level = int(d.l)
+	e.mate = d.p
+	e.blueprint = Blueprint.sanitize(d.b)
+	e.stats = StatsCalculator.compute(e.blueprint)
+	e.version = int(d.v)
+	if e.id == my_id:
+		my_stats = e.stats
+	creature_known.emit(e.id)
+
+
+func _on_event(e: Dictionary) -> void:
+	match e.t:
+		"event":
+			if e.on:
+				events[int(e.e.id)] = e.e
+			else:
+				events.erase(int(e.e.id))
+			if e.e.type == "current":
+				world.event_flow_radius = float(e.e.r) if e.on else 0.0
+				world.event_flow = Vector2(e.e.get("fx", 0), e.e.get("fy", 0))
+				world.event_flow_pos = Vector2(e.e.x, e.e.y)
+		"dead":
+			phase = Phase.DEAD
+			_pending.clear()
+		"respawned":
+			my_id = int(e.id)
+			phase = Phase.PLAYING
+			_pending.clear()
+			_err = Vector2.ZERO
+			if entities.has(my_id) and entities[my_id].stats:
+				my_stats = entities[my_id].stats
+	game_event.emit(e)
+
+
+func _on_food(data: PackedByteArray) -> void:
+	var b := StreamPeerBuffer.new()
+	b.data_array = data
+	b.get_u8()
+	for i in b.get_u16():
+		var cell := Vector2i(b.get_16(), b.get_16())
+		_food_cells[cell] = {}
+		for k in b.get_u16():
+			_read_food(b)
+	for i in b.get_u16():
+		var cell := Vector2i(b.get_16(), b.get_16())
+		for id: int in _food_cells.get(cell, {}).keys():
+			_erase_food(id, 0)
+		_food_cells.erase(cell)
+	for i in b.get_u16():
+		_read_food(b)
+	for i in b.get_u16():
+		var id := b.get_u16()
+		_erase_food(id, b.get_u16())
+
+
+func _read_food(b: StreamPeerBuffer) -> void:
+	var id := b.get_u16()
+	var k := 0.25 if world.radius < 8000.0 else 1.0
+	var p := Vector2(b.get_16() * k, b.get_16() * k)
+	if food_pos.has(id):
+		_erase_food(id, 0)
+	food_pos[id] = p
+	food_type[id] = b.get_u8()
+	food_value[id] = b.get_u8() / 16.0
+	var cell := FoodField.cell_of(p)
+	if not _food_cells.has(cell):
+		_food_cells[cell] = {}
+	_food_cells[cell][id] = true
+	food_added.emit(id)
+
+
+func _erase_food(id: int, eater: int) -> void:
+	if not food_pos.has(id):
+		return
+	var cell := FoodField.cell_of(food_pos[id])
+	if _food_cells.has(cell):
+		_food_cells[cell].erase(id)
+	food_removed.emit(id, eater)
+	food_pos.erase(id)
+	food_type.erase(id)
+	food_value.erase(id)
+
+
+# --- predizione -------------------------------------------------------------------
+
+func _input_tick() -> void:
+	_seq = (_seq + 1) & 0xFFFF
+	var flags := _action_flags | (Protocol.IN_SPRINT if input_sprint else 0)
+	_action_flags = 0
+	# Stessa quantizzazione vista dal server, altrimenti la predizione diverge.
+	var dir := Vector2.ZERO if frozen else input_dir.limit_length(1.0)
+	var qx := clampi(roundi(dir.x * 127.0), -127, 127)
+	var qy := clampi(roundi(dir.y * 127.0), -127, 127)
+	var cmd := [_seq, Vector2(qx, qy) / 127.0, flags, qx, qy]
+	_pending.append(cmd)
+	if _pending.size() > 60:
+		_pending.pop_front()
+	_send_inputs()
+	if my_stats:
+		_predict(me, cmd, server_time())
+
+
+func _send_inputs() -> void:
+	var n := mini(_pending.size(), 3)
+	var b := PackedByteArray([Protocol.INPUT])
+	b.resize(4 + n * 5)
+	b.encode_u16(1, _last_snap)
+	b[3] = n
+	for i in n:
+		var cmd: Array = _pending[_pending.size() - n + i]
+		b.encode_u16(4 + i * 5, cmd[0])
+		b.encode_s8(6 + i * 5, cmd[3])
+		b.encode_s8(7 + i * 5, cmd[4])
+		b[8 + i * 5] = cmd[2]
+	_transport.send(1, b, false)
+
+
+func _predict(state: Motion.State, cmd: Array, time: float) -> void:
+	var sprint: bool = cmd[2] & Protocol.IN_SPRINT != 0 and my_energy > 3.0 and (cmd[1] as Vector2).length() > 0.1
+	Motion.step(state, cmd[1], sprint, my_stats, my_mass, my_speed_mult, world, time, _dt)
+
+
+func _reconcile(s: Array, ack: int) -> void:
+	my_id = s[0]
+	my_mass = s[6]
+	my_health = s[7]
+	my_energy = s[8]
+	my_dna = s[9]
+	my_xp = s[10]
+	my_speed_mult = s[11] / 200.0
+	my_cooldowns = s[12]
+	var old_pos := me.pos
+	var old_angle := me.angle
+	me.pos = Vector2(s[1], s[2])
+	me.vel = Vector2(s[3], s[4])
+	me.angle = s[5]
+	while not _pending.is_empty() and ((ack - _pending[0][0]) & 0xFFFF) < 0x7FFF:
+		_pending.pop_front()
+	if my_stats == null:
+		render_pos = me.pos
+		return
+	var t := server_time()
+	for i in _pending.size():
+		_predict(me, _pending[i], t - (_pending.size() - i) * _dt)
+	var diff := old_pos - me.pos
+	if diff.length() < 260.0:
+		corrections = lerpf(corrections, diff.length(), 0.05)
+	if diff.length() > 260.0:
+		_err = Vector2.ZERO
+		_err_angle = 0.0
+	else:
+		_err += diff
+		_err_angle += angle_difference(me.angle, old_angle)
+
+
+## Posizione mostrata: stato previsto estrapolato di una frazione di tick, più l'errore residuo che svanisce.
+func _render_self(delta: float) -> void:
+	_err *= exp(-9.0 * delta)
+	_err_angle *= exp(-9.0 * delta)
+	if my_stats == null:
+		return
+	var view := me.duplicate()
+	var sprint := input_sprint and my_energy > 3.0 and input_dir.length() > 0.1
+	Motion.step(view, Vector2.ZERO if frozen else input_dir.limit_length(1.0), sprint, my_stats, my_mass, my_speed_mult, world, server_time(), _acc)
+	render_pos = view.pos + _err
+	render_angle = view.angle + _err_angle
+
+
+func _interpolate() -> void:
+	var t := server_time() - Catalog.num("net/interp_delay_ms") * 0.001
+	for id: int in entities:
+		var e: Entity = entities[id]
+		if id == my_id and phase == Phase.PLAYING:
+			e.pos = render_pos
+			e.angle = render_angle
+			e.speed = me.vel.length()
+			continue
+		var s := e.samples
+		if s.is_empty():
+			continue
+		while s.size() > 2 and s[1][0] <= t:
+			s.pop_front()
+		if s.size() == 1 or t <= s[0][0]:
+			e.pos = s[0][1]
+			e.angle = s[0][2]
+			e.speed = s[0][3]
+		elif t < s[1][0]:
+			var u: float = (t - s[0][0]) / maxf(s[1][0] - s[0][0], 0.001)
+			e.pos = (s[0][1] as Vector2).lerp(s[1][1], u)
+			e.angle = lerp_angle(s[0][2], s[1][2], u)
+			e.speed = lerpf(s[0][3], s[1][3], u)
+		else:
+			# Estrapolazione breve se gli aggiornamenti tardano.
+			var ahead := minf(t - s[1][0], 0.12)
+			e.pos = s[1][1] + Vector2.from_angle(s[1][2]) * float(s[1][3]) * ahead
+			e.angle = lerp_angle(e.angle, s[1][2], 0.3)
+			e.speed = s[1][3]

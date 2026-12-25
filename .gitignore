@@ -1,0 +1,13 @@
+.godot/
+builds/*
+!builds/.gdignore
+*.tmp
+*.log
+.env
+backend/data/
+node_modules/
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+tests/output/

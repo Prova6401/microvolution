@@ -1,0 +1,42 @@
+{
+  "patterns": {
+    "none":       {"i":0,  "lvl":1, "cost":0},
+    "spotted":    {"i":1,  "lvl":1, "cost":0},
+    "striped":    {"i":2,  "lvl":1, "cost":0},
+    "marbled":    {"i":3,  "lvl":2, "cost":80},
+    "dotted":     {"i":4,  "lvl":1, "cost":0},
+    "cellular":   {"i":5,  "lvl":2, "cost":80},
+    "reticular":  {"i":6,  "lvl":3, "cost":100},
+    "segmented":  {"i":7,  "lvl":1, "cost":40},
+    "wavy":       {"i":8,  "lvl":2, "cost":80},
+    "camo":       {"i":9,  "lvl":4, "cost":120},
+    "veins":      {"i":10, "lvl":4, "cost":120},
+    "radial":     {"i":11, "lvl":3, "cost":100},
+    "asymmetric": {"i":12, "lvl":5, "cost":140},
+    "scales":     {"i":13, "lvl":5, "cost":140},
+    "rings":      {"i":14, "lvl":3, "cost":100},
+    "chevrons":   {"i":15, "lvl":6, "cost":160},
+    "labyrinth":  {"i":16, "lvl":8, "cost":200},
+    "constellation":{"i":17,"lvl":10,"cost":240}
+  },
+  "materials": {
+    "membrane":   {"i":0, "lvl":1, "cost":0,   "alpha":0.80, "gloss":0.55, "iri":0.10, "sss":0.7},
+    "gelatin":    {"i":1, "lvl":1, "cost":0,   "alpha":0.58, "gloss":0.75, "iri":0.15, "sss":1.0},
+    "velvet":     {"i":2, "lvl":2, "cost":60,  "alpha":0.96, "gloss":0.10, "iri":0.0,  "sss":0.35},
+    "chitin":     {"i":3, "lvl":3, "cost":120, "alpha":1.0,  "gloss":0.95, "iri":0.25, "sss":0.1},
+    "pearl":      {"i":4, "lvl":5, "cost":180, "alpha":0.97, "gloss":0.8,  "iri":0.75, "sss":0.3},
+    "glass":      {"i":5, "lvl":7, "cost":220, "alpha":0.40, "gloss":1.0,  "iri":0.35, "sss":0.9},
+    "abyssal":    {"i":6, "lvl":9, "cost":260, "alpha":0.92, "gloss":0.4,  "iri":0.2,  "sss":0.2},
+    "opal":       {"i":7, "lvl":12,"cost":320, "alpha":0.85, "gloss":0.85, "iri":1.0,  "sss":0.6}
+  },
+  "palettes": {
+    "lagoon":  ["#1fb8b0", "#0a5f86", "#c9fff2", "#4fe0c8", "#0d2b3a", "#9ff5ff", "#5ffff0"],
+    "coral":   ["#ff8a7a", "#b8325f", "#ffe0b0", "#ffb08a", "#3a1020", "#ffc9d8", "#ff7ab0"],
+    "moss":    ["#7fcf5a", "#1f6b4a", "#eaffb0", "#a6e06a", "#12301c", "#d0ffa8", "#b8ff6a"],
+    "dusk":    ["#8b6cf0", "#2d2a7a", "#ffc4f0", "#b69cff", "#160f38", "#d9c8ff", "#c080ff"],
+    "ember":   ["#ff9b3d", "#8f2415", "#ffe58a", "#ffc061", "#2c0c06", "#ffd3a0", "#ff8b2e"],
+    "pearl":   ["#e6f3f2", "#7fb0bd", "#ffd8e6", "#c4e2e6", "#1f3a48", "#ffffff", "#bff4ff"],
+    "ink":     ["#23406e", "#0b1428", "#58e0ff", "#3b67a0", "#05080f", "#6aa8ff", "#33d6ff"],
+    "bloom":   ["#f58ad0", "#6a2f9c", "#fff2a0", "#ffb3e0", "#240c34", "#ffd1f3", "#ff8ae8"]
+  }
+}

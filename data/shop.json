@@ -1,0 +1,8 @@
+{
+"dna_packs": [
+  {"id":"dna_500","dna":500,"sku":"com.cronogames.microvolution.dna500"},
+  {"id":"dna_1500","dna":1500,"sku":"com.cronogames.microvolution.dna1500"},
+  {"id":"dna_4000","dna":4000,"sku":"com.cronogames.microvolution.dna4000"},
+  {"id":"dna_10000","dna":10000,"sku":"com.cronogames.microvolution.dna10000"}
+]
+}

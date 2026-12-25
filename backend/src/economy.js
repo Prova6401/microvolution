@@ -1,0 +1,153 @@
+// Registro centralizzato del DNA. Nessun altro modulo modifica accounts.dna o accounts.xp.
+import { randomUUID } from 'node:crypto';
+import { balance, missions, achievements, biomes } from './data.js';
+import { levelFromXp, levelUpDna, itemInfo, starterItems, missionPeriod, activeMissions } from './rules.js';
+
+export class GameError extends Error {
+  constructor(code, status = 400) { super(code); this.code = code; this.status = status; }
+}
+
+export function economy(db, clock = Date.now) {
+  // Registra una transazione. Se la chiave idem esiste già non succede nulla e restituisce null.
+  function record(account, amount, type, reason, idem, purchaseRef = null) {
+    if (!Number.isSafeInteger(amount)) throw new GameError('ERR_AMOUNT');
+    return db.tx(() => {
+      if (db.get('SELECT 1 FROM ledger WHERE idem = ?', idem)) return null;
+      const row = db.get('SELECT dna FROM accounts WHERE id = ?', account);
+      if (!row) throw new GameError('ERR_ACCOUNT', 404);
+      const after = row.dna + amount;
+      if (after < 0) throw new GameError('ERR_DNA', 402);
+      const entry = { id: randomUUID(), account_id: account, amount, type, reason, created_at: clock(), balance_before: row.dna, balance_after: after, purchase_ref: purchaseRef, idem };
+      db.run('INSERT INTO ledger VALUES (?,?,?,?,?,?,?,?,?,?)', ...Object.values(entry));
+      db.run('UPDATE accounts SET dna = ? WHERE id = ?', after, account);
+      return entry;
+    });
+  }
+
+  function addXp(account, amount) {
+    if (!(amount > 0)) return;
+    const { xp } = db.get('SELECT xp FROM accounts WHERE id = ?', account);
+    const before = levelFromXp(xp);
+    const after = levelFromXp(xp + amount);
+    db.run('UPDATE accounts SET xp = xp + ? WHERE id = ?', amount, account);
+    for (let l = before + 1; l <= after; l++) record(account, levelUpDna(l), 'level', 'level:' + l, `level:${account}:${l}`);
+  }
+
+  function signupGrant(account) {
+    db.tx(() => {
+      record(account, balance.economy.starting_dna, 'grant', 'signup', 'signup:' + account);
+      for (const item of starterItems()) db.run('INSERT OR IGNORE INTO inventory VALUES (?,?,?)', account, item, clock());
+    });
+  }
+
+  const owned = (account) => new Set(db.all('SELECT item FROM inventory WHERE account_id = ?', account).map((r) => r.item));
+  const level = (account) => levelFromXp(db.get('SELECT xp FROM accounts WHERE id = ?', account)?.xp ?? 0);
+
+  // Acquisto atomico: o tutti gli elementi richiesti, o nessuno.
+  function buy(account, items) {
+    if (!Array.isArray(items) || items.length < 1 || items.length > 64 || items.some((i) => typeof i !== 'string')) throw new GameError('ERR_ITEM');
+    return db.tx(() => {
+      const have = owned(account);
+      const lvl = level(account);
+      for (const item of new Set(items)) {
+        if (have.has(item)) continue;
+        const info = itemInfo(item);
+        if (!info) throw new GameError('ERR_ITEM');
+        if (info.level > lvl) throw new GameError('ERR_LEVEL', 403);
+        record(account, -info.cost, 'purchase', item, `item:${account}:${item}`);
+        db.run('INSERT INTO inventory VALUES (?,?,?)', account, item, clock());
+        bump(account, item.startsWith('spec:') ? 'specializations' : 'parts_unlocked', 1);
+      }
+    });
+  }
+
+  const MAX_STATS = new Set(['max_mass', 'best_life_s']);
+  const KNOWN = new Set([...Object.values(missions), ...Object.values(achievements)].map((m) => m.stat));
+  for (const b of Object.keys(biomes)) KNOWN.add(`biome_${b}_s`);
+
+  // Aggiorna statistica totale e tutte le missioni che la osservano.
+  function bump(account, stat, value) {
+    if (!KNOWN.has(stat) || !Number.isFinite(value) || value <= 0) return;
+    const max = MAX_STATS.has(stat);
+    db.run(`INSERT INTO stats VALUES (?,?,?) ON CONFLICT DO UPDATE SET value = ${max ? 'MAX(value, excluded.value)' : 'value + excluded.value'}`, account, stat, value);
+    const now = clock();
+    for (const id of activeMissions(now)) {
+      const m = missions[id];
+      if (m.stat !== stat) continue;
+      db.run(`INSERT INTO mission_progress (account_id, mission, period, progress) VALUES (?,?,?,?) ON CONFLICT DO UPDATE SET progress = ${max ? 'MAX(progress, excluded.progress)' : 'progress + excluded.progress'}`,
+        account, id, missionPeriod(m.cat, now), value);
+    }
+  }
+
+  function missionList(account) {
+    const now = clock();
+    return activeMissions(now).map((id) => {
+      const m = missions[id];
+      const row = db.get('SELECT progress, claimed FROM mission_progress WHERE account_id = ? AND mission = ? AND period = ?', account, id, missionPeriod(m.cat, now));
+      return { id, progress: Math.min(row?.progress ?? 0, m.goal), claimed: !!row?.claimed };
+    });
+  }
+
+  function claimMission(account, id) {
+    return db.tx(() => {
+      const now = clock();
+      if (typeof id !== 'string' || !Object.hasOwn(missions, id) || !activeMissions(now).includes(id)) throw new GameError('ERR_MISSION', 404);
+      const m = missions[id];
+      const period = missionPeriod(m.cat, now);
+      const row = db.get('SELECT progress, claimed FROM mission_progress WHERE account_id = ? AND mission = ? AND period = ?', account, id, period);
+      if (!row || row.progress < m.goal) throw new GameError('ERR_MISSION_PROGRESS', 409);
+      if (row.claimed) throw new GameError('ERR_MISSION_CLAIMED', 409);
+      db.run('UPDATE mission_progress SET claimed = 1 WHERE account_id = ? AND mission = ? AND period = ?', account, id, period);
+      record(account, m.dna, 'mission', id, `mission:${account}:${id}:${period}`);
+      addXp(account, m.xp);
+    });
+  }
+
+  function achievementList(account) {
+    return Object.keys(achievements).map((id) => {
+      const a = achievements[id];
+      const v = db.get('SELECT value FROM stats WHERE account_id = ? AND stat = ?', account, a.stat)?.value ?? 0;
+      return { id, progress: Math.min(v, a.goal), claimed: !!db.get('SELECT 1 FROM ledger WHERE idem = ?', `achievement:${account}:${id}`) };
+    });
+  }
+
+  function claimAchievement(account, id) {
+    return db.tx(() => {
+      if (typeof id !== 'string' || !Object.hasOwn(achievements, id)) throw new GameError('ERR_MISSION', 404);
+      const a = achievementList(account).find((x) => x.id === id);
+      if (a.progress < achievements[id].goal) throw new GameError('ERR_MISSION_PROGRESS', 409);
+      if (!record(account, achievements[id].dna, 'achievement', id, `achievement:${account}:${id}`)) throw new GameError('ERR_MISSION_CLAIMED', 409);
+      addXp(account, achievements[id].xp);
+    });
+  }
+
+  // Consolidamento ricompense dal server di gioco. Lo stesso id non viene mai applicato due volte.
+  function commitMatch(b) {
+    const E = balance.economy;
+    const okInt = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+    if (typeof b.id !== 'string' || b.id.length > 120 || !okInt(b.dna, E.max_commit_dna) || !okInt(b.xp, E.max_commit_xp)) throw new GameError('ERR_COMMIT');
+    return db.tx(() => {
+      if (!db.get('SELECT 1 FROM accounts WHERE id = ?', b.account)) throw new GameError('ERR_ACCOUNT', 404);
+      if (db.get('SELECT 1 FROM commits WHERE id = ?', b.id)) return false;
+      db.run('INSERT INTO commits VALUES (?,?,?,?)', b.id, b.account, String(b.server ?? ''), clock());
+      if (b.dna > 0) record(b.account, b.dna, 'match', 'gameplay', 'match:' + b.id);
+      for (const [stat, v] of Object.entries(b.counters ?? {})) bump(b.account, stat, Number(v));
+      for (const biome of b.discoveries ?? []) {
+        if (Object.hasOwn(biomes, biome) && record(b.account, E.biome_discovery_dna, 'discovery', biome, `discover:${b.account}:${biome}`)) addXp(b.account, E.biome_discovery_xp);
+      }
+      addXp(b.account, b.xp);
+      const c = b.counters ?? {};
+      if (b.creature) db.run('UPDATE creatures SET xp = xp + ?, play_seconds = play_seconds + ?, best_mass = MAX(best_mass, ?) WHERE id = ? AND account_id = ?',
+        Math.round(b.xp * balance.progression.creature_xp_share), Math.round(Number(c.survival_s) || 0), Number(c.max_mass) || 0, b.creature, b.account);
+      const key = b.id.split(':').slice(0, 2).join(':');
+      db.run(`INSERT INTO matches (account_id, server_id, match_key, started_at, updated_at, dna, xp, max_mass, kills) VALUES (?,?,?,?,?,?,?,?,?)
+        ON CONFLICT DO UPDATE SET updated_at = excluded.updated_at, dna = dna + excluded.dna, xp = xp + excluded.xp, max_mass = MAX(max_mass, excluded.max_mass), kills = kills + excluded.kills`,
+        b.account, String(b.server ?? ''), key, clock(), clock(), b.dna, b.xp, Number(c.max_mass) || 0, Math.round(Number(c.kills) || 0));
+      return true;
+    });
+  }
+
+  const discovered = (account) => db.all("SELECT reason FROM ledger WHERE account_id = ? AND type = 'discovery'", account).map((r) => r.reason);
+
+  return { record, addXp, signupGrant, owned, level, buy, bump, missionList, claimMission, achievementList, claimAchievement, commitMatch, discovered };
+}

@@ -1,0 +1,50 @@
+{
+  "surface": {
+    "level": 1, "difficulty": 1, "status": "complete",
+    "deep": "#04304a", "mid": "#0b6f86", "light": "#5fe3dc", "fog": "#0d5b72", "accent": "#a8fff0", "flora": ["#2fae76", "#58d38a", "#a5e86b"], "rock": "#1d5262",
+    "caustics": 1.0, "rays": 1.0, "visibility": 1.0, "light_level": 1.0, "particles": 1.0,
+    "current": 26.0, "hazard": 0.0, "ambient": "surface",
+    "food": { "algae": 0.46, "plankton": 0.36, "spore": 0.09, "detritus": 0.05, "nectar": 0.022, "helix": 0.012 }, "density": 1.0,
+    "plants": 1.0, "rocks": 0.7, "events": ["bloom", "migration", "current", "rare", "predator"]
+  },
+  "forest": {
+    "level": 1, "difficulty": 2, "status": "complete",
+    "deep": "#03261f", "mid": "#0c5a45", "light": "#7fe39a", "fog": "#0b4637", "accent": "#d6ff9e", "flora": ["#1f8a52", "#3fbf6e", "#8fdc4f"], "rock": "#234a3a",
+    "caustics": 0.45, "rays": 0.8, "visibility": 0.86, "light_level": 0.75, "particles": 1.2,
+    "current": 12.0, "hazard": 0.0, "ambient": "forest",
+    "food": { "algae": 0.58, "spore": 0.2, "plankton": 0.12, "detritus": 0.07, "nectar": 0.02, "helix": 0.01 }, "density": 1.25,
+    "plants": 2.6, "rocks": 1.0, "events": ["bloom", "migration", "predator", "rare"]
+  },
+  "sediment": {
+    "level": 3, "difficulty": 2, "status": "basic",
+    "deep": "#21170f", "mid": "#5b4229", "light": "#d6ab6a", "fog": "#4a3622", "accent": "#ffdf9e", "flora": ["#8d7a3e", "#a8934c", "#6f8a4a"], "rock": "#4d3a28",
+    "caustics": 0.25, "rays": 0.35, "visibility": 0.72, "light_level": 0.5, "particles": 1.5,
+    "current": 18.0, "hazard": 0.0, "ambient": "sediment",
+    "food": { "detritus": 0.62, "mineral": 0.12, "algae": 0.12, "remains": 0.08, "nectar": 0.03, "helix": 0.02 }, "density": 0.95,
+    "plants": 0.6, "rocks": 1.5, "events": ["rare", "murk", "migration", "current"]
+  },
+  "volcanic": {
+    "level": 8, "difficulty": 4, "status": "basic",
+    "deep": "#1d0808", "mid": "#6a1f12", "light": "#ff8a3c", "fog": "#4f170f", "accent": "#ffd06b", "flora": ["#9c3b2a", "#c65a2e", "#e08a3a"], "rock": "#35160f",
+    "caustics": 0.15, "rays": 0.25, "visibility": 0.8, "light_level": 0.4, "particles": 1.6,
+    "current": 34.0, "hazard": 1.6, "ambient": "volcanic",
+    "food": { "mineral": 0.6, "detritus": 0.18, "remains": 0.12, "nectar": 0.05, "helix": 0.05 }, "density": 0.8,
+    "plants": 0.35, "rocks": 1.7, "events": ["eruption", "rare", "predator"]
+  },
+  "abyss": {
+    "level": 12, "difficulty": 5, "status": "basic",
+    "deep": "#02030c", "mid": "#0a1036", "light": "#5a4be0", "fog": "#070b26", "accent": "#b08cff", "flora": ["#3a2f9c", "#5b46d0", "#2f7ac8"], "rock": "#10143a",
+    "caustics": 0.0, "rays": 0.05, "visibility": 0.58, "light_level": 0.08, "particles": 1.1,
+    "current": 10.0, "hazard": 0.5, "ambient": "abyss",
+    "food": { "detritus": 0.45, "remains": 0.25, "plankton": 0.12, "nectar": 0.1, "helix": 0.08 }, "density": 0.65,
+    "plants": 0.7, "rocks": 1.2, "events": ["glow", "predator", "rare"]
+  },
+  "reef": {
+    "level": 5, "difficulty": 3, "status": "basic",
+    "deep": "#1a1040", "mid": "#33509c", "light": "#7be0ff", "fog": "#2b3a80", "accent": "#ff9fd0", "flora": ["#ff7aa8", "#ffb35c", "#8f7bff"], "rock": "#4a3470",
+    "caustics": 0.8, "rays": 0.7, "visibility": 0.95, "light_level": 0.85, "particles": 1.0,
+    "current": 20.0, "hazard": 0.0, "ambient": "reef",
+    "food": { "plankton": 0.4, "algae": 0.28, "spore": 0.1, "remains": 0.08, "detritus": 0.06, "nectar": 0.05, "helix": 0.03 }, "density": 1.2,
+    "plants": 1.7, "rocks": 1.6, "events": ["glow", "bloom", "migration", "rare", "predator"]
+  }
+}

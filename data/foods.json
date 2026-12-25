@@ -1,0 +1,10 @@
+{
+"algae": {"kind": "plant", "mass": 0.55, "energy": 5, "dna": 1, "xp": 1, "radius": 7, "rare": false, "color": "#6fe07a", "stat": "algae_eaten"},
+"plankton": {"kind": "plant", "mass": 0.38, "energy": 4, "dna": 1, "xp": 1, "radius": 5, "rare": false, "color": "#8ff5d2", "stat": "plankton_eaten"},
+"spore": {"kind": "plant", "mass": 0.9, "energy": 8, "dna": 2, "xp": 2, "radius": 9, "rare": false, "color": "#c8f27a", "stat": "algae_eaten"},
+"detritus": {"kind": "detritus", "mass": 0.6, "energy": 5, "dna": 1, "xp": 1, "radius": 8, "rare": false, "color": "#c79a6b", "stat": "detritus_eaten"},
+"remains": {"kind": "meat", "mass": 1.6, "energy": 11, "dna": 2, "xp": 3, "radius": 10, "rare": false, "color": "#ff9d8a", "stat": "meat_eaten"},
+"mineral": {"kind": "mineral", "mass": 0.5, "energy": 16, "dna": 2, "xp": 2, "radius": 8, "rare": false, "color": "#ffb45c", "stat": "minerals_eaten"},
+"nectar": {"kind": "any", "mass": 3.2, "energy": 26, "dna": 8, "xp": 12, "radius": 13, "rare": true, "color": "#c9a2ff", "stat": "rare_eaten"},
+"helix": {"kind": "any", "mass": 1.0, "energy": 12, "dna": 14, "xp": 20, "radius": 13, "rare": true, "color": "#7ae9ff", "stat": "rare_eaten"}
+}

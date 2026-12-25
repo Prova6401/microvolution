@@ -1,0 +1,86 @@
+class_name CreatureStats
+extends RefCounted
+## Statistiche derivate da un blueprint. Moltiplicatori indipendenti dalla massa + funzioni di scala.
+
+var speed := 1.0
+var accel := 1.0
+var agility := 1.0
+var stability := 0.0
+var health := 1.0
+var energy := 1.0
+var regen := 1.0
+var upkeep := 1.0
+var damage := 1.0
+var defense := 0.0
+var reflect := 0.0
+var vision := 1.0
+var dark_vision := 0.0
+var fov := 0.0
+var sense := 0.0
+var resist := 0.0
+var camo := 0.0
+var support := 0.0
+var reach := 0.0
+var slow := 0.0
+var drain := 0.0
+var diet := {"plant": 0.0, "meat": 0.0, "detritus": 0.0, "mineral": 0.0}
+var filter_radius := 1.0
+var light_energy := 0.0
+var light_mass := 0.0
+var vent_energy := 0.0
+var vent_mass := 0.0
+var aura_heal := 0.0
+var complexity := 0
+var abilities := PackedStringArray()
+var sector_defense := PackedFloat32Array()   ## 8 settori attorno al corpo (0 = fronte)
+var sector_reflect := PackedFloat32Array()
+var weapons: Array[Dictionary] = []          ## {pos, dir, dmg, reach} in spazio corpo
+var area := 1.0
+var hit_centers := PackedVector2Array()
+var hit_radii := PackedFloat32Array()
+var bound := 1.0
+var mouth_offset := Vector2.ZERO
+
+
+func radius(mass: float) -> float:
+	var m: Dictionary = Catalog.balance.mass
+	return float(m.radius_base) * pow(maxf(mass, 1.0) / float(m.radius_mass), float(m.radius_exponent))
+
+
+## Scala visiva: l'area del corpo dipende solo dalla massa, mai dalla forma disegnata.
+func body_scale(mass: float) -> float:
+	var r := radius(mass)
+	return sqrt(PI * r * r / area)
+
+
+func max_speed(mass: float) -> float:
+	var m: Dictionary = Catalog.balance.motion
+	return float(m.base_speed) * speed / pow(maxf(mass, 1.0) / 10.0, float(m.speed_mass_exponent))
+
+
+func turn_rate(mass: float) -> float:
+	var m: Dictionary = Catalog.balance.motion
+	return float(m.base_turn) * agility / pow(maxf(mass, 1.0) / 10.0, float(m.turn_mass_exponent))
+
+
+func max_health(mass: float) -> float:
+	var v: Dictionary = Catalog.balance.vitals
+	return (float(v.health_base) + float(v.health_mass) * pow(mass, float(v.health_mass_exponent))) * health
+
+
+func max_energy() -> float:
+	return float(Catalog.balance.vitals.energy_base) * energy
+
+
+func upkeep_per_s(mass: float) -> float:
+	var v: Dictionary = Catalog.balance.vitals
+	return (float(v.upkeep_base) + float(v.upkeep_mass) * pow(mass, float(v.upkeep_mass_exponent))) * upkeep
+
+
+func attack_power(mass: float) -> float:
+	return damage * pow(maxf(mass, 1.0) / 10.0, float(Catalog.balance.combat.damage_mass_exponent))
+
+
+func perception(light: float = 1.0) -> float:
+	var dark := clampf(1.0 - light, 0.0, 1.0)
+	return 430.0 * vision * lerpf(1.0, clampf(0.55 + dark_vision, 0.35, 1.15), dark) + 260.0 * sense

@@ -1,0 +1,302 @@
+class_name AiBrain
+extends RefCounted
+## Utility AI. Ogni organismo decide a intervalli irregolari usando solo ciò che può percepire:
+## raggio e campo visivo derivano dalle sue statistiche, mimetismo e vegetazione lo ingannano.
+
+enum Mode { BOT, FAUNA, GUARDIAN, BOSS, DUMMY }
+enum Goal { EXPLORE, FEED, FLEE, HUNT, REST, MIGRATE, DEFEND, GROUP }
+
+var mode := Mode.BOT
+var goal := Goal.EXPLORE
+var home := Vector2.ZERO
+var target_id := 0
+var target_pos := Vector2.ZERO
+var aggression := 0.5
+var curiosity := 0.5
+var prudence := 0.5
+var territorial := 0.0
+var cooperation := 0.3
+var skill := 1.0
+
+var _next_think := 0.0
+var _goal_until := 0.0
+var _wander := 0.0
+var _side := 1.0
+var _hurt_by := 0
+var _hurt_time := -100.0
+var _stuck := 0
+var _last_pos := Vector2.ZERO
+var _blocked := {}          ## bersagli irraggiungibili -> scadenza
+
+
+func _init(rng: RandomNumberGenerator, p_mode: Mode, difficulty: float) -> void:
+	mode = p_mode
+	aggression = rng.randf_range(0.2, 1.0)
+	curiosity = rng.randf()
+	prudence = rng.randf_range(0.2, 1.0)
+	territorial = rng.randf() if rng.randf() < 0.3 else 0.0
+	cooperation = rng.randf()
+	skill = clampf(rng.randf_range(0.6, 1.0) * difficulty, 0.35, 1.4)
+	_wander = rng.randf() * TAU
+	_side = 1.0 if rng.randf() < 0.5 else -1.0
+	match mode:
+		Mode.FAUNA:
+			aggression = 0.05
+			skill = 0.6
+		Mode.GUARDIAN, Mode.BOSS:
+			aggression = 1.0
+			territorial = 1.0
+			prudence = 0.0
+
+
+func on_hurt(by: int, time: float) -> void:
+	_hurt_by = by
+	_hurt_time = time
+	_next_think = minf(_next_think, time + 0.12)
+
+
+func update(sim: SimWorld, c: SimCreature, dt: float) -> void:
+	if mode == Mode.DUMMY:
+		c.dir = Vector2.ZERO
+		return
+	if sim.time >= _next_think:
+		var base := 0.55 / skill if mode != Mode.FAUNA else 1.0
+		_next_think = sim.time + base * sim.rng.randf_range(0.7, 1.3) * (3.0 if c.far else 1.0)
+		_think(sim, c)
+	if not c.far or sim.tick_count % 3 == 0:
+		_steer(sim, c, dt)
+
+
+func _think(sim: SimWorld, c: SimCreature) -> void:
+	var p := c.pos()
+	var biome: Dictionary = Catalog.biomes[sim.world.biome_at(p)]
+	var sight := c.stats.perception(float(biome.light_level)) * float(biome.visibility) * sim.events.visibility_at(p)
+	var forward := Vector2.from_angle(c.motion.angle)
+	var half_fov := cos(deg_to_rad(105.0 + 70.0 * c.stats.fov))
+	var hp := c.health / c.stats.max_health(c.mass)
+	var hunger := 1.0 - c.energy / c.stats.max_energy()
+
+	var threat := 0.0
+	var threat_c: SimCreature = null
+	var prey := 0.0
+	var prey_c: SimCreature = null
+	var friend: SimCreature = null
+	var friend_d := INF
+	var meat := float(c.stats.diet.meat)
+	for o: SimCreature in sim.grid.query(p, sight):
+		if o == c or not o.alive or o.docked:
+			continue
+		var rel := o.pos() - p
+		var d := rel.length()
+		var limit := sight * (1.0 - o.stealth(sim.time))
+		if d > limit:
+			continue
+		if d > 1.0 and rel.dot(forward) / d < half_fov and d > limit * (0.35 + 0.4 * c.stats.sense):
+			continue
+		if c.party != "" and o.party == c.party:
+			if d < friend_d:
+				friend_d = d
+				friend = o
+			continue
+		var near := 1.0 - d / maxf(sight, 1.0)
+		var ratio := o.mass / c.mass
+		if ratio > 1.12 and (o.stats.diet.meat > 0.3 or o.stats.damage > 0.95) and sim.time >= o.protect_until:
+			var danger := minf((ratio - 0.9) * 0.9, 1.4) * near * (1.3 if o.brain and o.brain.target_id == c.id else 1.0)
+			if danger > threat:
+				threat = danger
+				threat_c = o
+		elif ratio < 0.92 and meat > 0.3 and sim.time >= o.protect_until and float(_blocked.get(o.id, 0.0)) < sim.time:
+			var value := near * minf(ratio * 1.8 + 0.25, 1.2) * minf(meat, 1.4) * (1.0 - 0.5 * o.stats.defense)
+			if value > prey:
+				prey = value
+				prey_c = o
+	if _hurt_by != 0 and sim.time - _hurt_time < 5.0:
+		var foe: SimCreature = sim.creatures.get(_hurt_by)
+		if foe and foe.alive:
+			if foe.mass < c.mass * (1.0 + aggression * 0.5) and hp > 0.45 and (mode != Mode.FAUNA):
+				prey = maxf(prey, 0.9)
+				prey_c = foe
+			else:
+				threat = maxf(threat, 0.8)
+				threat_c = foe
+
+	var best := 0.14 + 0.16 * curiosity
+	var next := Goal.EXPLORE
+	var tid := 0
+	var tpos := target_pos
+	if threat_c and mode != Mode.BOSS and mode != Mode.GUARDIAN:
+		var u := threat * (0.75 + 0.7 * prudence) * (1.5 - 0.5 * hp)
+		if u > best:
+			best = u
+			next = Goal.FLEE
+			tid = threat_c.id
+	if prey_c:
+		var u := prey * (0.35 + 0.75 * aggression + 0.5 * hunger) * clampf(hp * 1.6 - 0.2, 0.0, 1.0)
+		if goal == Goal.HUNT and prey_c.id == target_id:
+			u *= 1.25
+		if mode == Mode.GUARDIAN and prey_c.pos().distance_to(home) > 620.0:
+			u = 0.0
+		if u > best:
+			best = u
+			next = Goal.HUNT
+			tid = prey_c.id
+	if hp < 0.45 and threat < 0.25 and mode == Mode.BOT:
+		var u := (1.0 - hp) * (0.5 + 0.5 * prudence)
+		var shelter := sim.world.nearest_thicket(p, 900.0)
+		if u > best and shelter != Vector2.INF and c.radius() < 60.0:
+			best = u
+			next = Goal.REST
+			tpos = shelter
+	if next != Goal.FLEE:
+		var food := _best_food(sim, c, minf(sight, 520.0))
+		if food != Vector2.INF:
+			var u := 0.36 + 0.5 * hunger + (0.12 if mode == Mode.FAUNA else 0.0)
+			if u > best:
+				best = u
+				next = Goal.FEED
+				tpos = food
+		elif best < 0.4 and mode == Mode.BOT and sim.time > _goal_until:
+			# Nessun cibo utile percepito: migrazione verso una zona ricca conosciuta.
+			next = Goal.MIGRATE
+			var spots := sim.world.hotspots
+			tpos = spots[sim.rng.randi() % spots.size()].pos + Vector2.from_angle(sim.rng.randf() * TAU) * 150.0
+			_goal_until = sim.time + 14.0
+		elif goal == Goal.MIGRATE and sim.time < _goal_until and best < 0.4:
+			next = Goal.MIGRATE
+			tpos = target_pos
+	if (mode == Mode.FAUNA or cooperation > 0.7) and friend and friend_d > 170.0 and best < 0.45:
+		next = Goal.GROUP
+		tpos = friend.pos()
+	if (mode == Mode.GUARDIAN or territorial > 0.6) and next == Goal.EXPLORE and p.distance_to(home) > 420.0 and home != Vector2.ZERO:
+		next = Goal.DEFEND
+		tpos = home
+	if next == Goal.EXPLORE and (goal != Goal.EXPLORE or p.distance_to(target_pos) < 120.0 or sim.time > _goal_until):
+		tpos = sim.random_open_pos(60.0) if mode != Mode.FAUNA else home + Vector2.from_angle(sim.rng.randf() * TAU) * sim.rng.randf_range(60, 480)
+		tpos = p + (tpos - p).limit_length(1100.0)
+		_goal_until = sim.time + sim.rng.randf_range(6, 12)
+	goal = next
+	target_id = tid
+	target_pos = tpos
+
+	# Bloccato contro un ostacolo: cambia lato di aggiramento e, se insiste, bersaglio.
+	if p.distance_to(_last_pos) < 12.0 and c.dir.length() > 0.3 and not c.far:
+		_stuck += 1
+		_side = -_side
+		if _stuck > 3:
+			_blocked[target_id] = sim.time + 8.0
+			target_pos = p + Vector2.from_angle(sim.rng.randf() * TAU) * 500.0
+			goal = Goal.EXPLORE
+			_goal_until = sim.time + 4.0
+			_stuck = 0
+	else:
+		_stuck = 0
+	_last_pos = p
+	_abilities(sim, c, hp)
+
+
+func _best_food(sim: SimWorld, c: SimCreature, reach: float) -> Vector2:
+	var p := c.pos()
+	var best := 0.0
+	var out := Vector2.INF
+	var ids := sim.foods.ids_near(p, reach * 0.75)
+	var step := maxi(ids.size() / 48, 1)
+	for i in range(0, ids.size(), step):
+		var id := ids[i]
+		var def: Dictionary = Catalog.foods[Catalog.food_ids[sim.foods.type[id]]]
+		var eff := SimWorld.food_efficiency(c, def.kind)
+		if eff < 0.05:
+			continue
+		var score := eff * float(def.mass) * sim.foods.value[id] / (sim.foods.pos[id].distance_to(p) + 50.0)
+		if score > best:
+			best = score
+			out = sim.foods.pos[id]
+	return out
+
+
+func _steer(sim: SimWorld, c: SimCreature, dt: float) -> void:
+	var p := c.pos()
+	var want := Vector2.ZERO
+	var throttle := 0.75
+	var sprint := false
+	match goal:
+		Goal.FLEE:
+			var foe: SimCreature = sim.creatures.get(target_id)
+			if foe:
+				want = p - foe.pos()
+				var d := want.length()
+				throttle = 1.0
+				sprint = d < 260.0 + foe.radius() and c.energy > 20.0
+				# Gli organismi piccoli cercano riparo nella vegetazione.
+				if c.radius() < 46.0:
+					var shelter := sim.world.nearest_thicket(p, 420.0)
+					if shelter != Vector2.INF and (shelter - p).dot(want) > 0.0:
+						want = want.normalized() + (shelter - p).normalized() * 1.2
+			else:
+				goal = Goal.EXPLORE
+		Goal.HUNT:
+			var prey: SimCreature = sim.creatures.get(target_id)
+			if prey and prey.alive:
+				var d := p.distance_to(prey.pos())
+				# Anticipa la posizione futura in proporzione all'abilità del bot.
+				want = prey.pos() + prey.motion.vel * clampf(d / 320.0, 0.0, 0.7) * skill - p
+				throttle = 1.0
+				sprint = d < 330.0 + c.radius() and c.energy > 30.0
+				var reach := c.radius() * 1.7 + prey.radius()
+				if d < reach and absf(angle_difference(want.angle(), c.motion.angle)) < 0.6:
+					sim.try_attack(c)
+			else:
+				_next_think = 0.0
+				goal = Goal.EXPLORE
+		Goal.REST:
+			want = target_pos - p
+			throttle = 0.8 if want.length() > 90.0 else 0.0
+		_:
+			want = target_pos - p
+			var d := want.length()
+			throttle = 0.85 if goal == Goal.MIGRATE else clampf(d / 70.0, 0.35, 0.8)
+			if goal == Goal.FEED and d < c.radius() * 0.4:
+				_next_think = minf(_next_think, sim.time + 0.1)
+	_wander += (sim.rng.randf() - 0.5) * 3.0 * dt
+	var dir := want.normalized() + Vector2.from_angle(_wander) * (0.12 if goal != Goal.EXPLORE else 0.3)
+	dir += _avoid(sim, c, dir)
+	c.dir = dir.normalized() * throttle if throttle > 0.0 else Vector2.ZERO
+	c.want_sprint = sprint
+
+
+func _avoid(sim: SimWorld, c: SimCreature, dir: Vector2) -> Vector2:
+	var p := c.pos()
+	var r := c.radius()
+	var push := Vector2.ZERO
+	for i in sim.world.rocks_near(p):
+		var rock := sim.world.rocks[i]
+		var rel: Vector2 = p - rock.pos
+		var gap: float = rel.length() - rock.r - r
+		if gap < 70.0 + r * 0.5 and rel.dot(dir) < 0.0:
+			var n := rel.normalized()
+			var w := 1.0 - clampf(gap / (70.0 + r * 0.5), 0.0, 1.0)
+			push += n * w * 0.9 + Vector2(-n.y, n.x) * _side * w * 1.1
+	var edge := sim.world.radius - p.length()
+	if edge < 320.0:
+		push -= p.normalized() * (1.0 - edge / 320.0) * 2.0
+	if c.stats.vent_energy <= 0.0 and sim.world.vent_heat(p) > 0.3:
+		push += p.normalized() * -0.8
+	return push
+
+
+func _abilities(sim: SimWorld, c: SimCreature, hp: float) -> void:
+	if c.stats.abilities.is_empty() or c.far or sim.rng.randf() > 0.55 * skill:
+		return
+	var foe: SimCreature = sim.creatures.get(target_id)
+	var d := foe.pos().distance_to(c.pos()) - foe.radius() if foe else INF
+	for i in c.stats.abilities.size():
+		var use := false
+		match c.stats.abilities[i]:
+			"jet": use = (goal == Goal.FLEE and d < 260.0) or (goal == Goal.HUNT and d > 120.0 and d < 300.0)
+			"fortify": use = goal == Goal.FLEE and d < 90.0
+			"hide": use = goal == Goal.FLEE and d > 160.0 and d < 420.0
+			"grab": use = goal == Goal.HUNT and d < 200.0
+			"shock": use = d < 90.0 + c.radius() and (goal == Goal.HUNT or goal == Goal.FLEE)
+			"cloud": use = d < 170.0 and goal == Goal.FLEE
+			"heal": use = hp < 0.55
+		if use and sim.try_ability(c, i):
+			return

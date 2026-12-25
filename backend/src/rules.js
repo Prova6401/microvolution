@@ -1,0 +1,128 @@
+// Regole di progressione e validazione. Funzioni pure, gemelle di scripts/evolution/progression.gd
+// e scripts/creatures/blueprint.gd: tests/rules_parity.py verifica che diano gli stessi risultati.
+import { balance, parts, looks, missions } from './data.js';
+
+const P = balance.progression;
+
+// GDScript roundi() arrotonda i mezzi lontano da zero: per valori positivi coincide con Math.round.
+export const xpForLevel = (level) => Math.round(P.xp_base * Math.pow(level, P.xp_exponent));
+
+export function levelFromXp(xp) {
+  let level = 1;
+  while (level < P.max_level && xp >= xpForLevel(level)) xp -= xpForLevel(level++);
+  return level;
+}
+
+export const complexityLimit = (level) => Math.min(Math.trunc(P.complexity_base + P.complexity_per_level * (level - 1)), P.complexity_max);
+export const cosmeticLimit = (level) => Math.min(Math.trunc(P.cosmetic_slots_base + P.cosmetic_slots_per_level * (level - 1)), P.cosmetic_slots_max);
+export const creatureSlots = (level) => Math.min(P.creature_slots_base + P.creature_slots_per_10_levels * Math.floor(level / 10), P.creature_slots_max);
+export const levelUpDna = (level) => Math.trunc(balance.economy.level_up_dna_base + balance.economy.level_up_dna_per_level * level);
+
+export function itemInfo(item) {
+  const own = (o, k) => (Object.hasOwn(o, k) ? o[k] : null);
+  if (item.startsWith('pattern:')) { const p = own(looks.patterns, item.slice(8)); return p && { cost: p.cost, level: p.lvl }; }
+  if (item.startsWith('material:')) { const m = own(looks.materials, item.slice(9)); return m && { cost: m.cost, level: m.lvl }; }
+  if (item.startsWith('spec:')) { const s = own(balance.specializations, item.slice(5)); return s && { cost: s.dna, level: s.level }; }
+  const d = own(parts, item);
+  return d && { cost: d.cost, level: d.lvl };
+}
+
+export function starterItems() {
+  return [
+    ...Object.keys(parts).filter((id) => parts[id].cost === 0),
+    ...Object.keys(looks.patterns).filter((id) => looks.patterns[id].cost === 0).map((id) => 'pattern:' + id),
+    ...Object.keys(looks.materials).filter((id) => looks.materials[id].cost === 0).map((id) => 'material:' + id),
+    'spec:none',
+  ];
+}
+
+function spotCount(p) {
+  const centered = Math.abs(p.s) < 0.04 || p.t < 0.015 || p.t > 0.985;
+  if (p.sym === 1) return centered ? 1 : 2;
+  if (p.sym === 2) return p.n;
+  if (p.sym === 3) return p.n * (Math.abs(p.s) >= 0.04 ? 2 : 1);
+  return 1;
+}
+
+function weight(p) {
+  const n = spotCount(p);
+  if (n > 1) return 0.5 * n;
+  return Math.abs(p.s) < 0.15 || p.t < 0.015 || p.t > 0.985 ? 1 : 0.6;
+}
+
+export function complexity(bp) {
+  let total = 0;
+  for (const p of bp.parts) {
+    const d = parts[p.id];
+    if (d.cos) continue;
+    total += d.cx * weight(p) * Math.sqrt(p.sc * Math.sqrt(p.len * p.wid));
+  }
+  return Math.ceil(total - 0.0001);
+}
+
+export const requiredItems = (bp) => [...new Set(bp.parts.map((p) => p.id)), 'pattern:' + bp.pattern.id, 'material:' + bp.material.id, 'spec:' + bp.spec];
+
+const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo - 1e-6 && v <= hi + 1e-6;
+const int = (v, lo, hi) => num(v, lo, hi) && Number.isInteger(v);
+const color = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+
+// Controllo strutturale severo: il client invia blueprint già normalizzati, tutto il resto è rifiutato.
+export function validateBlueprint(bp, owned, level) {
+  const L = balance.blueprint;
+  if (!bp || typeof bp !== 'object' || Array.isArray(bp)) return 'ERR_BP_INVALID';
+  if (bp.v !== 2) return 'ERR_BP_VERSION';
+  if (JSON.stringify(bp).length > L.max_bytes) return 'ERR_BP_SIZE';
+  if (typeof bp.id !== 'string' || !/^c_[0-9a-f]{18}$/.test(bp.id)) return 'ERR_BP_INVALID';
+  if (typeof bp.name !== 'string' || bp.name.length < 1 || bp.name.length > 20 || /[<>[\]{}\\"\x00-\x1f]/.test(bp.name)) return 'ERR_BP_NAME';
+  const nodes = bp.body?.nodes;
+  if (!Array.isArray(nodes) || nodes.length < L.min_nodes || nodes.length > L.max_nodes) return 'ERR_BP_BODY';
+  for (const [i, n] of nodes.entries()) {
+    if (!n || !num(n.w, L.min_width, L.max_width) || !num(n.y, -L.max_offset * 2, L.max_offset * 2) || !num(n.a, -L.max_asym, L.max_asym)) return 'ERR_BP_BODY';
+    if (i === 0 ? n.g !== 0 : !num(n.g, L.min_gap, L.max_gap)) return 'ERR_BP_BODY';
+    if (i > 0) {
+      if (Math.abs(n.y - nodes[i - 1].y) > n.g * L.max_slope + 0.05 || Math.abs(n.w - nodes[i - 1].w) > n.g * L.max_width_step + 0.05) return 'ERR_BP_BODY';
+    }
+  }
+  if (!Array.isArray(bp.parts) || bp.parts.length > L.max_parts) return 'ERR_BP_PART';
+  let mouth = false, drive = false, cosmetic = 0;
+  for (const p of bp.parts) {
+    if (!p || typeof p.id !== 'string' || !Object.hasOwn(parts, p.id)) return 'ERR_BP_PART';
+    const ok = num(p.t, 0, 1) && num(p.s, -1, 1) && int(p.sym, 0, 3) && int(p.n, 2, 8) && num(p.rot, -180, 180) && num(p.sc, ...L.part_scale) && num(p.len, ...L.part_stretch)
+      && num(p.wid, ...L.part_stretch) && num(p.cur, -1, 1) && int(p.var, 0, 3) && num(p.al, 0.4, 1) && num(p.gl, 0, 1) && int(p.z, -1, 1) && (p.col === '' || color(p.col));
+    if (!ok) return 'ERR_BP_PART';
+    const d = parts[p.id];
+    if (d.lvl > level) return 'ERR_BP_LEVEL';
+    mouth ||= d.cat === 'mouth';
+    drive ||= d.cat === 'propulsion';
+    if (d.cos) cosmetic++;
+  }
+  if (!mouth) return 'ERR_BP_MOUTH';
+  if (!drive) return 'ERR_BP_DRIVE';
+  for (const k of ['p', 's', 't', 'app', 'eye', 'mem', 'glow']) if (!color(bp.colors?.[k])) return 'ERR_BP_COLOR';
+  if (!Object.hasOwn(looks.patterns, bp.pattern?.id ?? '') || !Object.hasOwn(looks.materials, bp.material?.id ?? '')) return 'ERR_BP_INVALID';
+  if (!['herb', 'omni', 'carn'].includes(bp.diet) || !Object.hasOwn(balance.specializations, bp.spec ?? '')) return 'ERR_BP_INVALID';
+  if (requiredItems(bp).some((i) => !owned.has(i))) return 'ERR_BP_OWNED';
+  if (complexity(bp) > complexityLimit(level)) return 'ERR_BP_COMPLEXITY';
+  if (cosmetic > cosmeticLimit(level)) return 'ERR_BP_COSMETIC';
+  return '';
+}
+
+// Periodo di validità di una missione (UTC). Le giornaliere e settimanali ripartono da zero.
+export function missionPeriod(cat, now) {
+  const day = Math.floor(now / 86400000);
+  if (cat === 'daily') return 'd' + day;
+  if (cat === 'weekly') return 'w' + Math.floor((day + 3) / 7);
+  return 'all';
+}
+
+// Ogni giorno 4 missioni giornaliere, scelte in modo deterministico e uguali per tutti.
+export function dailyMissions(now) {
+  const ids = Object.keys(missions).filter((id) => missions[id].cat === 'daily').sort();
+  const day = Math.floor(now / 86400000);
+  return Array.from({ length: Math.min(4, ids.length) }, (_, i) => ids[(day * 3 + i) % ids.length]);
+}
+
+export function activeMissions(now) {
+  const daily = dailyMissions(now);
+  return Object.keys(missions).filter((id) => missions[id].cat !== 'daily' || daily.includes(id));
+}

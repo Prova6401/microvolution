@@ -1,0 +1,686 @@
+class_name GameServer
+extends Node
+## Server di gioco autorevole: sessioni, input, interest management, snapshot e ricompense.
+## Indipendente dal trasporto e dalla persistenza (Transport e AccountBridge).
+
+signal log_line(text: String)
+
+var sim: SimWorld
+var transport: Transport
+var bridge: AccountBridge
+var config := {}
+var match_id := ""
+var sessions := {}                 ## peer -> Session
+var draining := false
+var stats := {"tick_ms": 0.0, "tick_max_ms": 0.0, "snap_ms": 0.0, "rejected": 0, "suspicious": 0, "ticks": 0}
+
+var _grace: Array[Session] = []
+var _acc := 0.0
+var _dt := 0.05
+var _clock := 0.0
+
+
+func setup(p_transport: Transport, p_bridge: AccountBridge, p_config: Dictionary = {}) -> void:
+	transport = p_transport
+	bridge = p_bridge
+	config = p_config
+	_dt = 1.0 / float(config.get("tick_rate", Catalog.num("net/tick_rate")))
+	match_id = Crypto.new().generate_random_bytes(8).hex_encode()
+	sim = SimWorld.new(config)
+
+
+func max_players() -> int:
+	return int(config.get("max_players", Catalog.num("world/max_players")))
+
+
+func player_count() -> int:
+	return sessions.size() + _grace.size()
+
+
+func _process(delta: float) -> void:
+	if sim == null:
+		return
+	_clock += delta
+	_poll()
+	_acc = minf(_acc + delta, _dt * 5.0)
+	while _acc >= _dt:
+		_acc -= _dt
+		_tick()
+
+
+func _poll() -> void:
+	transport.poll()
+	for id in transport.joined:
+		var s := Session.new()
+		s.peer = id
+		s.last_recv = _clock
+		sessions[id] = s
+	transport.joined.clear()
+	var packets := transport.inbox.duplicate()
+	transport.inbox.clear()
+	for packet in packets:
+		var s: Session = sessions.get(packet[0])
+		if s:
+			_receive(s, packet[1])
+	for id in transport.left:
+		var s: Session = sessions.get(id)
+		if s:
+			_drop(s)
+	transport.left.clear()
+
+
+# --- ricezione ----------------------------------------------------------------
+
+func _receive(s: Session, data: PackedByteArray) -> void:
+	s.last_recv = _clock
+	if data.is_empty() or data.size() > int(Catalog.num("net/max_message_bytes")):
+		_suspect(s, "dimensione")
+		return
+	match data[0]:
+		Protocol.INPUT:
+			if s.phase == Session.Phase.PLAYING:
+				_read_input(s, data)
+		Protocol.PING:
+			if data.size() == 9:
+				s.rtt = data.decode_u32(5) * 0.001
+				var pong := PackedByteArray([Protocol.PONG])
+				pong.append_array(data.slice(1, 5))
+				transport.send(s.peer, pong, false)
+		Protocol.HELLO, Protocol.REQ:
+			if s.req_budget < 1.0:
+				_suspect(s, "frequenza richieste")
+				return
+			s.req_budget -= 1.0
+			var msg: Variant = Protocol.unpack_json(data, 65536)
+			if msg is not Dictionary:
+				_suspect(s, "json")
+			elif data[0] == Protocol.HELLO:
+				_hello(s, msg)
+			elif s.phase in [Session.Phase.PLAYING, Session.Phase.DEAD]:
+				_request(s, msg)
+		_:
+			_suspect(s, "tipo sconosciuto")
+
+
+func _suspect(s: Session, why: String) -> void:
+	s.violations += 1
+	stats.suspicious += 1
+	if s.violations == 5 or s.violations % 50 == 0:
+		log_line.emit("sospetto account=%s motivo=%s totale=%d" % [s.account, why, s.violations])
+	if s.violations > 200:
+		transport.kick(s.peer)
+
+
+func _read_input(s: Session, data: PackedByteArray) -> void:
+	if data.size() < 4 or data.size() != 4 + data[3] * 5 or data[3] > 4:
+		_suspect(s, "input malformato")
+		return
+	s.ack_snap = data.decode_u16(1)
+	for i in data[3]:
+		var o := 4 + i * 5
+		var seq := data.decode_u16(o)
+		var ahead := (seq - s.last_seq) & 0xFFFF
+		var queued := s.inputs.any(func(x: Array) -> bool: return x[0] == seq)
+		if ahead == 0 or ahead > 0x7FFF or queued:
+			continue
+		if s.input_budget < 1.0:
+			_suspect(s, "frequenza input")
+			return
+		s.input_budget -= 1.0
+		var dir := Vector2(data.decode_s8(o + 2), data.decode_s8(o + 3)) / 127.0
+		s.inputs.append([seq, dir.limit_length(1.0), data[o + 4]])
+	s.inputs.sort_custom(func(a: Array, b: Array) -> bool: return ((a[0] - s.last_seq) & 0xFFFF) < ((b[0] - s.last_seq) & 0xFFFF))
+	while s.inputs.size() > 12:
+		s.inputs.pop_front()
+
+
+func _hello(s: Session, msg: Dictionary) -> void:
+	if s.phase != Session.Phase.NEW:
+		return
+	if int(msg.get("v", 0)) != Protocol.VERSION:
+		_reject(s, "ERR_VERSION")
+		return
+	var resume := str(msg.get("resume", ""))
+	if resume != "" and _resume(s, resume):
+		return
+	if draining:
+		_reject(s, "ERR_DRAINING")
+		return
+	if player_count() > max_players():
+		_reject(s, "ERR_FULL")
+		return
+	s.phase = Session.Phase.AUTH
+	var auth: Dictionary = await bridge.authenticate(msg)
+	if not sessions.has(s.peer) or sessions[s.peer] != s:
+		return
+	if not auth.get("ok", false):
+		_reject(s, str(auth.get("error", "ERR_AUTH")))
+		return
+	# Un account, una sola presenza nel mondo.
+	for other: Session in sessions.values() + _grace:
+		if other != s and other.account == auth.account:
+			_end_session(other)
+			if other.phase != Session.Phase.GRACE:
+				_reject(other, "ERR_REPLACED")
+				sessions.erase(other.peer)
+			_grace.erase(other)
+	s.account = auth.account
+	s.display = auth.name
+	s.level = int(auth.level)
+	s.party = str(auth.get("party", ""))
+	s.blueprint = auth.blueprint
+	for b: String in auth.get("discovered", []):
+		s.discovered[b] = true
+	s.token = Crypto.new().generate_random_bytes(18).hex_encode()
+	_spawn(s)
+	_welcome(s, false)
+	log_line.emit("ingresso account=%s nome=%s party=%s" % [s.account, s.display, s.party])
+
+
+func _reject(s: Session, error: String) -> void:
+	stats.rejected += 1
+	transport.send(s.peer, Protocol.pack_json(Protocol.REJECT, {"error": error}), true)
+	s.phase = Session.Phase.NEW
+
+
+func _resume(s: Session, token: String) -> bool:
+	for old in _grace:
+		if old.token == token:
+			_grace.erase(old)
+			old.peer = s.peer
+			old.last_recv = _clock
+			old.phase = Session.Phase.PLAYING if old.creature and old.creature.alive else Session.Phase.DEAD
+			old.known.clear()
+			old.cells.clear()
+			old.history.clear()
+			old.ack_snap = Protocol.NO_BASE
+			old.inputs.clear()
+			old.debt = 0
+			sessions[s.peer] = old
+			_welcome(old, true)
+			log_line.emit("riconnessione account=%s" % old.account)
+			return true
+	return false
+
+
+func _welcome(s: Session, resumed: bool) -> void:
+	var active := []
+	for e in sim.events.active:
+		active.append(sim.events.public_info(e))
+	transport.send(s.peer, Protocol.pack_json(Protocol.WELCOME, {
+		"seed": sim.world.seed_value, "biome": sim.world.main_biome, "radius": sim.world.radius, "tick": roundi(1.0 / _dt),
+		"id": s.creature.id if s.creature else 0, "token": s.token, "time": sim.time, "resumed": resumed, "alive": s.phase == Session.Phase.PLAYING,
+		"seq": s.last_seq, "persistent": bridge.persistent(), "mode": config.get("mode", "ecosystem"), "events": active, "party": s.party}), true)
+
+
+func _spawn(s: Session, near_party: bool = true, mass: float = -1.0) -> void:
+	s.creature = sim.add_player(s.account, s.display, s.blueprint, s.level, s.party if near_party else "", mass)
+	s.creature.party = s.party
+	s.peak_mass = s.creature.mass
+	s.phase = Session.Phase.PLAYING
+	s.inputs.clear()
+	s.debt = 0
+
+
+func _request(s: Session, msg: Dictionary) -> void:
+	var c := s.creature
+	match str(msg.get("r", "")):
+		"respawn":
+			if s.phase == Session.Phase.DEAD:
+				if str(msg.get("creature", "")) != "":
+					var got: Dictionary = await bridge.fetch_creature(s.account, str(msg.creature))
+					if got.get("ok", false):
+						s.blueprint = got.blueprint
+						s.level = int(got.get("level", s.level))
+				if s.phase != Session.Phase.DEAD:
+					return
+				var bonus := minf(s.peak_mass * 0.05, Catalog.num("mass/respawn_bonus_max"))
+				_spawn(s, bool(msg.get("party", false)), Catalog.num("mass/start") + bonus)
+				_event(s, {"t": "respawned", "id": s.creature.id})
+		"dock":
+			if s.phase == Session.Phase.PLAYING:
+				var err := sim.begin_dock(c)
+				_event(s, {"t": "dock_begin" if err == "" else "error", "error": err})
+		"undock":
+			if s.phase == Session.Phase.PLAYING and c.docked:
+				sim.undock(c)
+				_event(s, {"t": "undocked"})
+		"evolve":
+			if s.phase == Session.Phase.PLAYING and c.docked:
+				var got: Dictionary = await bridge.fetch_creature(s.account, str(msg.get("creature", "")))
+				if got.get("ok", false) and s.creature == c and c.alive:
+					s.blueprint = got.blueprint
+					s.level = int(got.get("level", s.level))
+					c.level = s.level
+					sim.evolve(c, got.blueprint)
+				else:
+					_event(s, {"t": "error", "error": str(got.get("error", "ERR_CREATURE"))})
+		"ping":
+			var kind := str(msg.get("k", "")).left(12)
+			if kind in ["follow", "danger", "food", "help", "retreat", "attack", "evolve", "done", "mark"] and s.party != "":
+				var p := Vector2(float(msg.get("x", 0)), float(msg.get("y", 0))).limit_length(sim.world.radius)
+				for o: Session in sessions.values():
+					if o.party == s.party:
+						_event(o, {"t": "ping", "k": kind, "x": p.x, "y": p.y, "from": s.display, "id": c.id if c else 0})
+		"info":
+			s.known.erase(int(msg.get("id", 0)))
+		"leave":
+			_end_session(s)
+			sessions.erase(s.peer)
+			transport.kick(s.peer)
+		"dev":
+			if config.get("dev", false):
+				_dev(s, msg)
+			else:
+				_suspect(s, "comando sviluppo")
+		_:
+			_suspect(s, "richiesta sconosciuta")
+
+
+## Comandi degli strumenti di sviluppo: attivi solo in sandbox e server locali con dev=true.
+func _dev(s: Session, msg: Dictionary) -> void:
+	var c := s.creature
+	if c == null:
+		return
+	var ahead := c.pos() + Vector2.from_angle(c.motion.angle) * (c.radius() + 260.0)
+	match str(msg.get("cmd", "")):
+		"mass": c.mass = clampf(float(msg.get("v", 10)), 6.0, 2500.0)
+		"heal":
+			c.health = c.stats.max_health(c.mass)
+			c.energy = c.stats.max_energy()
+		"food":
+			for i in 40:
+				sim.add_food(sim.world.resolve(ahead + Vector2(sim.rng.randfn(), sim.rng.randfn()) * 130.0, 10.0), str(msg.get("v", "algae")))
+		"bot": sim.spawn_custom(CreatureGenerator.random(sim.rng.randi(), 10, str(msg.get("v", ""))), c.mass * float(msg.get("m", 1.0)), ahead, SimCreature.Kind.BOT, AiBrain.Mode.BOT)
+		"dummy": sim.spawn_custom(CreatureGenerator.random(sim.rng.randi(), 5, "tank"), c.mass * 1.5, ahead, SimCreature.Kind.BOT, AiBrain.Mode.DUMMY)
+		"event":
+			if Catalog.events.types.has(str(msg.get("v", ""))):
+				sim.events.start(msg.v, ahead)
+		"clear":
+			for o: SimCreature in sim.creatures.values():
+				if o.kind != SimCreature.Kind.PLAYER:
+					sim.remove_creature(o.id)
+		"tp": c.motion.pos = sim.world.resolve(Vector2(float(msg.get("x", 0)), float(msg.get("y", 0))), c.radius())
+
+
+# --- fine sessione e ricompense -------------------------------------------------
+
+func _drop(s: Session) -> void:
+	sessions.erase(s.peer)
+	if s.phase in [Session.Phase.PLAYING, Session.Phase.DEAD] and not draining:
+		s.phase = Session.Phase.GRACE
+		s.grace_until = _clock + Catalog.num("net/reconnect_grace_s")
+		if s.creature:
+			s.creature.dir = Vector2.ZERO
+		_grace.append(s)
+		_queue_commit(s)
+	else:
+		_end_session(s)
+
+
+func _end_session(s: Session) -> void:
+	_queue_commit(s)
+	if s.creature and s.creature.alive:
+		sim.remove_creature(s.creature.id)
+	if s.account != "":
+		bridge.notify_leave(s.account)
+	s.creature = null
+
+
+## Trasferisce dalla creatura al registro delle transazioni. Le frazioni restano per il prossimo invio.
+func _queue_commit(s: Session) -> void:
+	var c := s.creature
+	if c == null or not sim.rewards_enabled:
+		return
+	var dna := int(c.pending_dna)
+	var xp := int(c.pending_xp)
+	if dna == 0 and xp == 0 and c.counters.is_empty() and s.discoveries.is_empty():
+		return
+	c.pending_dna -= dna
+	c.pending_xp -= xp
+	s.commit_serial += 1
+	s.pending_commits.append({"id": "%s:%s:%d" % [match_id, s.token.left(12), s.commit_serial],
+		"data": {"dna": dna, "xp": xp, "counters": c.counters.duplicate(), "discoveries": s.discoveries.duplicate(), "creature": s.blueprint.get("id", "")}})
+	c.counters.clear()
+	s.discoveries.clear()
+	_flush_commits(s)
+
+
+func _flush_commits(s: Session) -> void:
+	if s.committing:
+		return
+	s.committing = true
+	while not s.pending_commits.is_empty():
+		var item: Dictionary = s.pending_commits[0]
+		var res: Dictionary = await bridge.commit(s.account, item.id, item.data)
+		if not res.get("ok", false):
+			if not res.get("retry", true):
+				s.pending_commits.pop_front()
+				log_line.emit("commit rifiutato account=%s errore=%s" % [s.account, res.get("error", "?")])
+				continue
+			break   # stesso id al prossimo tentativo: nessun doppio accredito
+		s.pending_commits.pop_front()
+		if int(res.get("level", 0)) > s.level:
+			s.level = int(res.level)
+			if s.creature:
+				s.creature.level = s.level
+			_event(s, {"t": "level", "level": s.level})
+		if sessions.get(s.peer) == s:
+			_event(s, {"t": "account", "dna": res.get("dna", 0), "level": res.get("level", s.level), "xp": res.get("xp", 0), "volatile": res.get("volatile", false)})
+	s.committing = false
+
+
+## Arresto controllato: consolida tutto e attende la persistenza.
+func shutdown() -> void:
+	draining = true
+	for s: Session in sessions.values() + _grace:
+		_event(s, {"t": "shutdown"})
+		_queue_commit(s)
+	var deadline := Time.get_ticks_msec() + 8000
+	while Time.get_ticks_msec() < deadline:
+		var waiting := false
+		for s: Session in sessions.values() + _grace:
+			if not s.pending_commits.is_empty():
+				waiting = true
+				_flush_commits(s)
+		if not waiting:
+			break
+		await get_tree().create_timer(0.1).timeout
+	transport.poll()
+	transport.close()
+	sim.dispose()
+	sim = null
+
+
+# --- tick -----------------------------------------------------------------------
+
+func _tick() -> void:
+	var t0 := Time.get_ticks_usec()
+	for s: Session in sessions.values():
+		_apply_inputs(s)
+	sim.tick(_dt)
+	for s: Session in sessions.values():
+		if s.creature and s.phase == Session.Phase.PLAYING:
+			s.peak_mass = maxf(s.peak_mass, s.creature.mass)
+	_dispatch_events()
+	var t1 := Time.get_ticks_usec()
+	_broadcast()
+	sim.foods.flush()
+	var t2 := Time.get_ticks_usec()
+	stats.ticks += 1
+	stats.tick_ms = lerpf(stats.tick_ms, (t2 - t0) / 1000.0, 0.05)
+	stats.snap_ms = lerpf(stats.snap_ms, (t2 - t1) / 1000.0, 0.05)
+	stats.tick_max_ms = maxf(stats.tick_max_ms * 0.999, (t2 - t0) / 1000.0)
+	_housekeeping()
+
+
+func _apply_inputs(s: Session) -> void:
+	var rate := Catalog.num("net/max_inputs_per_s")
+	s.input_budget = minf(s.input_budget + rate * _dt, rate * 1.5)
+	s.req_budget = minf(s.req_budget + Catalog.num("net/max_requests_per_s") * _dt, 16.0)
+	s.tokens = minf(s.tokens + 1.0, 6.0)
+	var c := s.creature
+	if s.phase != Session.Phase.PLAYING or c == null or not c.alive:
+		return
+	var steps := 2 if s.inputs.size() > 2 else 1
+	var moved := false
+	while steps > 0 and not s.inputs.is_empty():
+		var cmd: Array = s.inputs.pop_front()
+		s.last_seq = cmd[0]
+		s.last_dir = cmd[1]
+		s.last_flags = cmd[2]
+		if cmd[2] & Protocol.IN_ATTACK:
+			sim.try_attack(c)
+		for k in 3:
+			if cmd[2] & (Protocol.IN_ABILITY << k):
+				sim.try_ability(c, k)
+		if s.debt > 0:
+			s.debt -= 1       # passo già simulato mentre l'input era in ritardo
+			moved = true
+			continue
+		if s.tokens < 1.0:
+			_suspect(s, "velocità input")
+			break
+		s.tokens -= 1.0
+		sim.step_motion(c, s.last_dir, s.last_flags & Protocol.IN_SPRINT != 0, _dt)
+		moved = true
+		steps -= 1
+	if not moved and s.debt < 8:
+		s.debt += 1
+		s.tokens -= 1.0
+		sim.step_motion(c, s.last_dir, s.last_flags & Protocol.IN_SPRINT != 0, _dt)
+
+
+func _event(s: Session, data: Dictionary) -> void:
+	transport.send(s.peer, Protocol.pack_json(Protocol.EVENT, [data]), true)
+
+
+func _dispatch_events() -> void:
+	if sim.out.is_empty():
+		return
+	var by_creature := {}
+	for s: Session in sessions.values():
+		if s.creature:
+			by_creature[s.creature.id] = s
+	var batches := {}
+	for e in sim.out:
+		match e.t:
+			"death":
+				var s: Session = by_creature.get(e.id)
+				if s:
+					_on_player_death(s, e)
+				elif e.cause == "combat" or e.by != 0:
+					for g in _grace:
+						if g.creature and g.creature.id == e.id:
+							_queue_commit(g)
+				for o: Session in sessions.values():
+					if o.creature and (o.creature.pos().distance_to(e.p) < Protocol.view_half(o.creature.mass) * 1.4 or o == s):
+						_batch(batches, o, {"t": "death", "id": e.id, "x": roundi(e.p.x), "y": roundi(e.p.y), "by": e.by})
+			"fx", "evolve", "tier":
+				var data: Dictionary = e.duplicate()
+				data["x"] = roundi(e.p.x)
+				data["y"] = roundi(e.p.y)
+				data.erase("p")
+				for o: Session in sessions.values():
+					if o.creature and o.creature.pos().distance_to(e.p) < Protocol.view_half(o.creature.mass) * 1.4:
+						_batch(batches, o, data)
+			"event":
+				for o: Session in sessions.values():
+					_batch(batches, o, e)
+			"biome":
+				var s: Session = by_creature.get(e.id)
+				if s:
+					var fresh: bool = not s.discovered.has(e.biome)
+					if fresh:
+						s.discovered[e.biome] = true
+						s.discoveries.append(e.biome)
+					_batch(batches, s, {"t": "biome", "biome": e.biome, "fresh": fresh})
+			_:
+				var s: Session = by_creature.get(e.id)
+				if s:
+					if e.t == "docked":
+						_queue_commit(s)
+					_batch(batches, s, e)
+	sim.out.clear()
+	for s: Session in batches:
+		transport.send(s.peer, Protocol.pack_json(Protocol.EVENT, batches[s]), true)
+
+
+func _batch(batches: Dictionary, s: Session, e: Dictionary) -> void:
+	if not batches.has(s):
+		batches[s] = []
+	batches[s].append(e)
+
+
+func _on_player_death(s: Session, e: Dictionary) -> void:
+	var c := s.creature
+	s.phase = Session.Phase.DEAD
+	_queue_commit(s)
+	var l := c.life
+	_event(s, {"t": "dead", "killer": e.killer, "cause": e.cause, "time": sim.time - c.born, "max_mass": l.max_mass, "xp": roundi(l.xp), "dna": roundi(l.dna),
+		"kills": l.kills, "food": l.food, "biomes": l.biomes, "events": l.events, "party_xp": roundi(l.party_xp), "rank": sim.rank_of(c), "volatile": not bridge.persistent()})
+
+
+func _self_state(s: Session) -> Array:
+	var c := s.creature
+	if c == null or not c.alive:
+		return []
+	var cds := [maxf(float(c.cooldowns.get("bite", 0.0)) - sim.time, 0.0), 0.0, 0.0, 0.0]
+	for i in c.stats.abilities.size():
+		cds[i + 1] = maxf(float(c.cooldowns.get(c.stats.abilities[i], 0.0)) - sim.time, 0.0)
+	return [c.id, c.motion.pos.x, c.motion.pos.y, c.motion.vel.x, c.motion.vel.y, c.motion.angle, c.mass, c.health / c.stats.max_health(c.mass), c.energy,
+		c.life.dna, c.life.xp, clampi(roundi(c.speed_mult(sim.time) * 200.0), 0, 255), cds]
+
+
+func _broadcast() -> void:
+	# Stato quantizzato calcolato una sola volta per tutti i client.
+	var q := {}
+	for c: SimCreature in sim.creatures.values():
+		if not c.far:
+			q[c.id] = Protocol.quantize(c, sim.world.radius, sim.time)
+	for s: Session in sessions.values():
+		if s.phase != Session.Phase.PLAYING and s.phase != Session.Phase.DEAD or s.creature == null:
+			continue
+		var center := s.creature.motion.pos
+		var view := Protocol.view_half(s.creature.mass) + Catalog.num("net/view_margin")
+		var visible := {}
+		var infos := 0
+		for c: SimCreature in sim.grid.query(center, view):
+			if not c.alive or not q.has(c.id):
+				continue
+			var d := c.motion.pos.distance_to(center)
+			if d > view + c.radius():
+				continue
+			var mate := c == s.creature or (s.party != "" and c.party == s.party)
+			# Un organismo mimetizzato e lontano non viene trasmesso: nessun client può rivelarlo.
+			if not mate and d > 240.0 + c.radius() + s.creature.radius() and c.stealth(sim.time) > 0.7:
+				continue
+			visible[c.id] = q[c.id]
+			if int(s.known.get(c.id, -1)) != c.bp_version and infos < 4:
+				infos += 1
+				s.known[c.id] = c.bp_version
+				transport.send(s.peer, Protocol.pack_json(Protocol.INFO, {"id": c.id, "v": c.bp_version, "n": c.name, "k": c.kind, "l": c.level, "p": mate and c != s.creature, "b": c.blueprint}), true)
+		s.snap_seq = (s.snap_seq + 1) % 0xFFFF
+		var base := s.ack_snap if s.history.has(s.ack_snap) else Protocol.NO_BASE
+		transport.send(s.peer, SnapshotCodec.encode(s.snap_seq, base, sim.time, s.last_seq, _self_state(s), visible, s.history.get(base, {})), false)
+		s.history[s.snap_seq] = visible
+		s.history.erase((s.snap_seq - int(Catalog.num("net/history")) + 0xFFFF) % 0xFFFF)
+		_send_food(s, center, view)
+
+
+func _send_food(s: Session, center: Vector2, view: float) -> void:
+	var b := StreamPeerBuffer.new()
+	b.put_u8(Protocol.FOOD)
+	var fresh: Array[Vector2i] = []
+	var gone: Array[Vector2i] = []
+	if (sim.tick_count + s.peer) % 5 == 0 or s.cells.is_empty():
+		var a := FoodField.cell_of(center - Vector2(view, view * 0.72))
+		var z := FoodField.cell_of(center + Vector2(view, view * 0.72))
+		var want := {}
+		for y in range(a.y, z.y + 1):
+			for x in range(a.x, z.x + 1):
+				want[Vector2i(x, y)] = true
+				if not s.cells.has(Vector2i(x, y)):
+					fresh.append(Vector2i(x, y))
+		for cell: Vector2i in s.cells:
+			if not want.has(cell):
+				gone.append(cell)
+		s.cells = want
+	var fresh_set := {}
+	b.put_u16(fresh.size())
+	for cell in fresh:
+		fresh_set[cell] = true
+		var ids: PackedInt32Array = sim.foods.cells.get(cell, PackedInt32Array())
+		b.put_16(cell.x)
+		b.put_16(cell.y)
+		b.put_u16(ids.size())
+		for id in ids:
+			_put_food(b, id)
+	b.put_u16(gone.size())
+	for cell in gone:
+		b.put_16(cell.x)
+		b.put_16(cell.y)
+	var adds: Array[int] = []
+	for id in sim.foods.added:
+		var cell := FoodField.cell_of(sim.foods.pos[id])
+		if sim.foods.alive[id] == 1 and s.cells.has(cell) and not fresh_set.has(cell):
+			adds.append(id)
+	b.put_u16(adds.size())
+	for id in adds:
+		_put_food(b, id)
+	var count_at := b.get_position()
+	var removed := 0
+	b.put_u16(0)
+	for r in sim.foods.removed:
+		var cell := Vector2i(r.y, r.z)
+		if s.cells.has(cell) and not fresh_set.has(cell):
+			removed += 1
+			b.put_u16(r.x)
+			b.put_u16(int(sim.eaten.get(r.x, 0)))
+	if fresh.is_empty() and gone.is_empty() and adds.is_empty() and removed == 0:
+		return
+	b.seek(count_at)
+	b.put_u16(removed)
+	transport.send(s.peer, b.data_array, true)
+
+
+func _put_food(b: StreamPeerBuffer, id: int) -> void:
+	var p := sim.foods.pos[id]
+	b.put_u16(id)
+	b.put_16(roundi(p.x * 4.0) if sim.world.radius < 8000.0 else roundi(p.x))
+	b.put_16(roundi(p.y * 4.0) if sim.world.radius < 8000.0 else roundi(p.y))
+	b.put_u8(sim.foods.type[id])
+	b.put_u8(clampi(roundi(sim.foods.value[id] * 16.0), 1, 255))
+
+
+func _housekeeping() -> void:
+	if sim.tick_count % 20 == 0:
+		var board := Protocol.pack_json(Protocol.BOARD, {"top": sim.leaderboard(), "n": sim.players, "bots": sim.creatures.size() - sim.players})
+		for s: Session in sessions.values():
+			if s.phase == Session.Phase.PLAYING or s.phase == Session.Phase.DEAD:
+				transport.send(s.peer, board, true)
+			if _clock - s.last_recv > Catalog.num("net/timeout_s"):
+				transport.kick(s.peer)
+				_drop(s)
+	if sim.tick_count % 10 == 0:
+		_send_parties()
+	if sim.tick_count % 400 == 0:
+		for s: Session in sessions.values():
+			if s.phase == Session.Phase.PLAYING:
+				_queue_commit(s)
+			elif not s.pending_commits.is_empty():
+				_flush_commits(s)
+	for i in range(_grace.size() - 1, -1, -1):
+		if _clock > _grace[i].grace_until:
+			var s := _grace[i]
+			_grace.remove_at(i)
+			_end_session(s)
+			log_line.emit("uscita account=%s" % s.account)
+
+
+func _send_parties() -> void:
+	var groups := {}
+	for s: Session in sessions.values() + _grace:
+		if s.party != "":
+			if not groups.has(s.party):
+				groups[s.party] = []
+			groups[s.party].append(s)
+	for party: String in groups:
+		var list := []
+		for s: Session in groups[party]:
+			var c := s.creature
+			if c:
+				list.append({"a": s.account, "id": c.id, "n": s.display, "h": snappedf(clampf(c.health / c.stats.max_health(c.mass), 0, 1), 0.01), "e": snappedf(c.energy / c.stats.max_energy(), 0.01),
+					"m": roundi(c.mass), "x": roundi(c.pos().x), "y": roundi(c.pos().y),
+					"s": "away" if s.phase == Session.Phase.GRACE else ("dead" if not c.alive else ("evolving" if c.docked else ("fighting" if sim.time - c.last_combat < 4.0 else "ok")))})
+		var data := Protocol.pack_json(Protocol.PARTY, list)
+		for s: Session in groups[party]:
+			if s.phase != Session.Phase.GRACE:
+				transport.send(s.peer, data, true)
+
+
+## Metriche pubbliche per health check e strumenti di debug.
+func metrics() -> Dictionary:
+	return {"match": match_id, "players": sessions.size(), "grace": _grace.size(), "creatures": sim.creatures.size(), "food": sim.foods.count, "tick_ms": snappedf(stats.tick_ms, 0.01),
+		"tick_max_ms": snappedf(stats.tick_max_ms, 0.01), "snap_ms": snappedf(stats.snap_ms, 0.01), "ai_ms": sim.ai_time_us / 1000.0, "ticks": stats.ticks, "bytes_in": transport.bytes_in, "bytes_out": transport.bytes_out,
+		"rejected": stats.rejected, "suspicious": stats.suspicious, "uptime": roundi(_clock), "draining": draining}

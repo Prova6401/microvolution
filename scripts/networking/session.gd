@@ -1,0 +1,40 @@
+class_name Session
+extends RefCounted
+## Stato di un client connesso, lato server.
+
+enum Phase { NEW, AUTH, PLAYING, DEAD, GRACE }
+
+var peer := 0
+var phase := Phase.NEW
+var account := ""
+var display := ""
+var level := 1
+var party := ""
+var blueprint: Dictionary = {}
+var creature: SimCreature
+var token := ""              ## per la riconnessione
+var last_recv := 0.0
+var grace_until := 0.0
+
+var inputs: Array[Array] = []     ## [seq, dir, flag]
+var last_seq := 0
+var tokens := 6.0                 ## budget anti-speedhack: un passo di moto per input
+var debt := 0
+var last_dir := Vector2.ZERO
+var last_flags := 0
+var input_budget := 60.0
+var req_budget := 8.0
+var violations := 0
+
+var snap_seq := 0
+var ack_snap := Protocol.NO_BASE
+var history := {}
+var known := {}                   ## id creatura -> versione blueprint già inviata
+var cells := {}
+var commit_serial := 0
+var pending_commits: Array[Dictionary] = []
+var committing := false
+var discoveries: Array[String] = []
+var discovered := {}
+var peak_mass := 10.0
+var rtt := 0.0

@@ -1,0 +1,126 @@
+class_name SimCreature
+extends RefCounted
+## Stato autorevole di un organismo nella simulazione.
+
+enum Kind { PLAYER, BOT, FAUNA, BOSS }
+enum Flag { SPRINT = 1, ATTACK = 2, HIDDEN = 4, FORTIFY = 8, STUN = 16, PROTECTED = 32, DOCKED = 64, SLOWED = 128 }
+
+var id := 0
+var kind := Kind.BOT
+var name := ""
+var account := ""           ## id account per i giocatori, "" altrimenti
+var party := ""
+var level := 1
+var blueprint: Dictionary = {}
+var bp_version := 0
+var stats: CreatureStats
+var motion := Motion.State.new()
+var mass := 10.0
+var health := 100.0
+var energy := 100.0
+var alive := true
+
+# Input corrente.
+var dir := Vector2.ZERO
+var want_sprint := false
+var sprinting := false
+var input_seq := 0
+
+# Combattimento ed effetti (tempi in secondi di simulazione).
+var cooldowns := {}
+var contact_ready := 0.0
+var attack_until := 0.0
+var fortify_until := 0.0
+var hide_until := 0.0
+var stun_until := 0.0
+var slow_until := 0.0
+var slow_amount := 0.0
+var protect_until := 0.0
+var last_combat := -100.0
+var last_activity := -100.0
+var damagers := {}          ## id creatura -> [danno, tempo]
+var cover := 0.0
+var docked := false
+var dock_progress := -1.0
+var chamber := -1
+
+# Ricompense e statistiche di vita (solo giocatori).
+var born := 0.0
+var counters := {}
+var pending_dna := 0.0
+var pending_xp := 0.0
+var life := {}
+var match_dna := 0.0
+var recent_kills := {}      ## chiave vittima -> ultimo tempo
+var visited := {}
+var seen_biomes := {}
+var last_tier := 0
+
+var brain: AiBrain
+var far := false            ## lontano da ogni giocatore: simulazione ridotta
+
+
+func pos() -> Vector2:
+	return motion.pos
+
+
+func radius() -> float:
+	return stats.radius(mass)
+
+
+func set_blueprint(d: Dictionary) -> void:
+	blueprint = d
+	stats = StatsCalculator.compute(d)
+	bp_version = (bp_version + 1) % 256
+
+
+func reset_life(time: float) -> void:
+	born = time
+	life = {"kills": 0, "food": 0, "dna": 0.0, "xp": 0.0, "max_mass": mass, "biomes": 0, "events": 0, "party_xp": 0.0, "party_food": 0}
+	seen_biomes.clear()
+
+
+func count(stat: String, amount: float = 1.0) -> void:
+	if kind == Kind.PLAYER:
+		counters[stat] = float(counters.get(stat, 0.0)) + amount
+
+
+func count_max(stat: String, value: float) -> void:
+	if kind == Kind.PLAYER:
+		counters[stat] = maxf(float(counters.get(stat, 0.0)), value)
+
+
+func speed_mult(time: float) -> float:
+	if docked or time < stun_until:
+		return 0.0
+	var m := 1.0
+	if time < slow_until:
+		m *= 1.0 - slow_amount
+	if time < fortify_until:
+		m *= float(Catalog.abilities.fortify.speed)
+	if cover > 0.3 and radius() > 48.0:
+		m *= 0.72
+	return m
+
+
+func flags(time: float) -> int:
+	var f := 0
+	if sprinting: f |= Flag.SPRINT
+	if time < attack_until: f |= Flag.ATTACK
+	if time < hide_until: f |= Flag.HIDDEN
+	if time < fortify_until: f |= Flag.FORTIFY
+	if time < stun_until: f |= Flag.STUN
+	if time < protect_until: f |= Flag.PROTECTED
+	if docked: f |= Flag.DOCKED
+	if time < slow_until: f |= Flag.SLOWED
+	return f
+
+
+## Quanto è difficile da percepire: 0 pienamente visibile, 1 invisibile.
+func stealth(time: float) -> float:
+	var s := stats.camo * 0.6
+	if time < hide_until:
+		s = maxf(s + 0.55, 0.75)
+	if cover > 0.2 and radius() < 46.0:
+		s = maxf(s, 0.25 + 0.55 * cover)
+	return clampf(s, 0.0, 0.95)
