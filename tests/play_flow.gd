@@ -318,6 +318,7 @@ func run_first_run() -> bool:
 
 ## Dalla Camera Evolutiva al ritorno nel menu: evoluzione, pannelli, pausa, morte, rientro, salvataggio.
 func run_match() -> bool:
+	SettingsManager.write("move_mode", "keys")      # il cursore reale di chi usa il PC non deve guidare la creatura
 	AccountManager.create_local("Nilo")
 	AccountManager.save_creature(Blueprint.default_creature("Primordia"), true)
 	SceneManager.go("world", {"offline": {"bots": 16, "difficulty": 0.6, "biome": "surface"}, "tutorial": true})
@@ -330,11 +331,16 @@ func run_match() -> bool:
 		w._tutorial._next()
 	await graze(func() -> bool: return me().counters.get("food", 0) > 0 or c.my_xp > 0.0, 12.0)
 	me().motion.pos = c.world.chambers[0]
+	me().protect_until = NetworkManager.server.sim.time + 14.0      # un morso qui annullerebbe l'attracco, come previsto dal gioco
 	me().motion.vel = Vector2.ZERO
 	await pause(maxf(0.7, me().last_combat + Catalog.num("combat/combat_timer") + 0.3 - NetworkManager.server.sim.time))      # non si entra subito dopo uno scontro
 	check("la corrente non porta via dalla camera", me().motion.pos.distance_to(c.world.chambers[0]) < 40.0)
+	var seen := []
+	c.game_event.connect(func(e: Dictionary) -> void:
+		if str(e.t) in ["dock_begin", "dock_cancel", "docked", "error"]:
+			seen.append([e.t, e.get("error", ""), roundi(me().motion.pos.distance_to(c.world.chambers[0])), snappedf(NetworkManager.server.sim.time - me().last_combat, 0.1)]))
 	await key(KEY_F)
-	check("camera evolutiva: attivazione e attracco", await until(func() -> bool: return w.panel_id == "editor", 8.0))
+	check("camera evolutiva: attivazione e attracco", await until(func() -> bool: return w.panel_id == "editor", 8.0), [seen, me().dock_progress, w._dock_start, w.panel_id, w.controls.enabled])
 	check("creatura intoccabile in attracco", me().docked)
 
 	# Evoluzione in partita.
