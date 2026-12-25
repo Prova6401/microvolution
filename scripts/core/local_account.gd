@@ -13,8 +13,8 @@ var path := testing_path if testing_path != "" else PATH
 var d := {}
 
 
-static func exists(p_path: String = PATH) -> bool:
-	return FileAccess.file_exists(p_path)
+static func exists() -> bool:
+	return FileAccess.file_exists(testing_path if testing_path != "" else PATH)
 
 
 func load_from_disk() -> bool:

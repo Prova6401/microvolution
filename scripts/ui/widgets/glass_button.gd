@@ -43,6 +43,7 @@ func _ready() -> void:
 		if not disabled:
 			AudioManager.ui("hover"))
 	_fit()
+	_layout()
 
 
 ## Pulsante a colonna: icona sopra il testo, oppure contenuto personalizzato.

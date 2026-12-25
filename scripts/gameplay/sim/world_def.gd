@@ -5,6 +5,8 @@ extends RefCounted
 
 const CELL := 420.0
 
+static var CALM := Catalog.num("chamber/radius")
+
 var seed_value := 1
 var main_biome := "surface"
 var radius := 5200.0
@@ -175,6 +177,12 @@ func current_at(p: Vector2, time: float) -> Vector2:
 	var v := Vector2(cos(x * 1.3 + _k.x) * cos(y * 0.9 + _k.y + s) + 0.6 * cos(y * 2.1 + _k.z),
 		sin(y * 1.1 + _k.w) * sin(x * 0.8 + _k.y - s) + 0.6 * sin(x * 1.9 + _k.x))
 	var strength := float(Catalog.biomes[biome_at(p)].current)
+	# Acqua calma nelle Camere Evolutive: bisogna poterci restare fermi.
+	for c in chambers:
+		var near := p.distance_squared_to(c)
+		if near < CALM * CALM * 2.25:
+			strength *= smoothstep(CALM, CALM * 1.5, sqrt(near))
+			break
 	var out := v * strength
 	if event_flow_radius > 0.0:
 		var d := p.distance_to(event_flow_pos)

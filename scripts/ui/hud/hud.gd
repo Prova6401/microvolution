@@ -366,7 +366,7 @@ func _fill_party() -> void:
 
 ## Le tre missioni attive più vicine al completamento.
 func _fill_missions() -> void:
-	if not _missions_box.visible or client.mode == "sandbox":
+	if not is_instance_valid(client) or not _missions_box.visible or client.mode == "sandbox":
 		return
 	var list := []
 	for m: Dictionary in AccountManager.profile.get("missions", []):

@@ -14,6 +14,7 @@ func _ready() -> void:
 	LocalAccount.testing_path = "user://test_profile.json"
 	if FileAccess.file_exists(LocalAccount.testing_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(LocalAccount.testing_path))
+	AccountManager.session_path = "user://test_session.cfg"
 	SettingsManager.persist = false
 	LocalizationManager.choose("it")
 	var wanted := PackedStringArray()

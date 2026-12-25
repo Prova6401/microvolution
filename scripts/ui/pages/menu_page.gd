@@ -24,8 +24,17 @@ func rebuild() -> void:
 	(func() -> void:
 		_pending = false
 		if is_inside_tree() and is_visible_in_tree():
+			var focus := get_viewport().gui_get_focus_owner() as LineEdit
+			var typed := [focus.text, focus.caret_column] if focus and is_ancestor_of(focus) else []
 			UI.clear(self)
-			build()).call_deferred()
+			build()
+			if not typed.is_empty():
+				for f: LineEdit in find_children("*", "LineEdit", true, false):
+					if not f.is_queued_for_deletion():
+						f.text = typed[0]
+						f.grab_focus()
+						f.caret_column = typed[1]
+						break).call_deferred()
 
 
 func header(title: String, extras: Array = []) -> void:

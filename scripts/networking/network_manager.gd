@@ -103,6 +103,8 @@ func stop() -> void:
 		s.queue_free()
 	if was == Kind.ONLINE:
 		AccountManager.refresh()
+		# Il server registra le ultime ricompense subito dopo l'uscita: una seconda lettura le mostra.
+		get_tree().create_timer(2.0).timeout.connect(AccountManager.refresh)
 
 
 ## Latenza HTTP verso il backend e, dai server, misurata con ENet non è possibile senza connettersi:

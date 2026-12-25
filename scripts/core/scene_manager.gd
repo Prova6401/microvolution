@@ -209,6 +209,7 @@ func toast(text: String, icon_name: String = "info", color: Color = UI.ACCENT) -
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.add_child(UI.hbox(10, [UI.icon(icon_name, 22, color), UI.label(text, "body")]))
+	_toasts.position.y = 196.0 if current_id == "world" else 86.0      # in partita non coprono tutorial e avvisi
 	_toasts.add_child(p)
 	while _toasts.get_child_count() > 4:
 		var old := _toasts.get_child(0)

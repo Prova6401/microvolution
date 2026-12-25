@@ -62,7 +62,7 @@
   },
   "motion": {
     "base_speed": 176.0, "speed_mass_exponent": 0.105,
-    "base_accel": 3.1, "base_turn": 4.4, "turn_mass_exponent": 0.16,
+    "base_accel": 4.2, "base_turn": 5.6, "turn_mass_exponent": 0.16,
     "sprint_mult": 1.62, "sprint_energy": 15.0, "drag": 2.1,
     "current_influence": 1.0
   },

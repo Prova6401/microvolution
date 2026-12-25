@@ -8,7 +8,7 @@ signal dna_changed(before: int, after: int)
 
 enum Mode { NONE, LOCAL, ONLINE }
 
-const SESSION := "user://session.cfg"
+static var session_path := "user://session.cfg"      ## i test ne usano uno proprio
 
 var mode := Mode.NONE
 var profile := {}
@@ -71,7 +71,7 @@ func active_creature() -> Dictionary:
 ## Ripristina l'ultima sessione. Restituisce "" se non ce n'è una utilizzabile, altrimenti "local" o "online".
 func restore() -> String:
 	var cfg := ConfigFile.new()
-	var has_cfg := cfg.load_encrypted_pass(SESSION, _device_key()) == OK
+	var has_cfg := cfg.load_encrypted_pass(session_path, _device_key()) == OK
 	var last: String = cfg.get_value("session", "mode", "") if has_cfg else ""
 	if last == "online":
 		api.token = cfg.get_value("session", "token", "")
@@ -163,8 +163,8 @@ func logout() -> void:
 	local = null
 	profile = {}
 	mode = Mode.NONE
-	if FileAccess.file_exists(SESSION):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SESSION))
+	if FileAccess.file_exists(session_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(session_path))
 	signed_out.emit()
 
 
@@ -173,13 +173,11 @@ func _device_key() -> String:
 
 
 func _store(values: Dictionary) -> void:
-	if LocalAccount.testing_path != "":
-		return
 	var cfg := ConfigFile.new()
-	cfg.load_encrypted_pass(SESSION, _device_key())
+	cfg.load_encrypted_pass(session_path, _device_key())
 	for key: String in values:
 		cfg.set_value("session", key, values[key])
-	cfg.save_encrypted_pass(SESSION, _device_key())
+	cfg.save_encrypted_pass(session_path, _device_key())
 
 
 func _clean(raw: String) -> String:

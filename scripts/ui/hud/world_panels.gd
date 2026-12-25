@@ -161,8 +161,9 @@ static func sandbox(client: GameClient) -> Control:
 		var m := {"r": "dev", "cmd": cmd}
 		m.merge(extra)
 		client.request(m)
-	var mass := GlassSlider.make(0.0, 1.0, 0.0, 0.01)
-	var ml := UI.label(TranslationServer.translate("MASS_N") % 10, "small", UI.MUTED)
+	var start := clampf(log(maxf(client.my_mass, 10.0) / 10.0) / log(150.0), 0.0, 1.0)
+	var mass := GlassSlider.make(0.0, 1.0, start, 0.01)
+	var ml := UI.label(TranslationServer.translate("MASS_N") % roundi(client.my_mass), "small", UI.MUTED)
 	mass.value_changed.connect(func(x: float) -> void: ml.text = TranslationServer.translate("MASS_N") % roundi(10.0 * pow(150.0, x)))
 	mass.drag_ended.connect(func() -> void: dev.call("mass", {"v": 10.0 * pow(150.0, mass.value)}))
 	v.add_child(ml)
