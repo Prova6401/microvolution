@@ -1,0 +1,792 @@
+keys,it,en
+AB_BITE,Morso,Bite
+AB_BITE_D,Attacco ravvicinato con la bocca.,Close attack with the mouth.
+AB_CLOUD,Nube,Cloud
+AB_CLOUD_D,Rilascia una nube che rallenta gli inseguitori.,Releases a cloud that slows pursuers.
+AB_FORTIFY,Corazza,Fortify
+AB_FORTIFY_D,"Riduce i danni per pochi secondi, ma rallenta.","Reduces damage for a few seconds, but slows you."
+AB_GRAB,Presa,Grab
+AB_GRAB_D,Attira a te la preda davanti e la rallenta.,Pulls the prey in front of you and slows it.
+AB_HEAL,Rigenerazione,Regenerate
+AB_HEAL_D,Cura te e gli alleati vicini.,Heals you and nearby allies.
+AB_HIDE,Mimetismo,Hide
+AB_HIDE_D,Ti rende difficile da vedere finché non attacchi.,Makes you hard to see until you attack.
+AB_JET,Getto,Jet
+AB_JET_D,Scatto improvviso in avanti.,Sudden forward burst.
+AB_SHOCK,Scarica,Shock
+AB_SHOCK_D,Stordisce e ferisce chi ti sta vicino.,Stuns and damages nearby creatures.
+ACCEPT,Accetta,Accept
+ACC_CODE,Codice di recupero,Recovery code
+ACC_CREATED,Account online creato,Online account created
+ACC_FORGOT,Password dimenticata?,Forgot password?
+ACC_FULL_TEXT,Puoi accedere da qualsiasi dispositivo.,You can sign in from any device.
+ACC_FULL_TITLE,Account registrato,Registered account
+ACC_GUEST_TEXT,È legato a questo dispositivo. Registralo per non perderlo.,It is tied to this device. Register it so you don't lose it.
+ACC_GUEST_TITLE,Account ospite,Guest account
+ACC_LINKS,Collegamenti esterni,External links
+ACC_LINKS_TEXT,"Steam, Google e Apple non sono collegabili in questa versione: servono le credenziali da sviluppatore delle rispettive piattaforme.","Steam, Google and Apple can't be linked in this version: they need developer credentials from each platform."
+ACC_LOCAL_TEXT,I progressi restano su questo dispositivo.,Your progress stays on this device.
+ACC_LOCAL_TITLE,Stai usando il profilo offline,You are using the offline profile
+ACC_LOGIN_GO,Accedi,Sign in
+ACC_LOGIN_TEXT,Usa il tuo account Microvolution.,Use your Microvolution account.
+ACC_LOGIN_TITLE,Accedi,Sign in
+ACC_LOGOUT,Esci dall'account,Sign out
+ACC_LOGOUT_GUEST,Attenzione: senza registrazione non potrai più recuperare questo account ospite.,Warning: without registering you will not be able to recover this guest account.
+ACC_LOGOUT_TEXT,Potrai rientrare con nome utente e password.,You can sign back in with your username and password.
+ACC_NEW_PASSWORD,Nuova password,New password
+ACC_PASSWORD,Password,Password
+ACC_PASSWORD_HINT,"Almeno 10 caratteri. Il gioco salva solo un'impronta protetta, mai la password.","At least 10 characters. The game stores only a protected hash, never the password."
+ACC_RECOVERY_TEXT,Conservalo in un posto sicuro: è l'unico modo per rientrare se dimentichi la password. Non verrà più mostrato.,Keep it somewhere safe: it is the only way back in if you forget your password. It won't be shown again.
+ACC_RECOVERY_TITLE,Il tuo codice di recupero,Your recovery code
+ACC_RECOVER_GO,Cambia password,Change password
+ACC_RECOVER_TEXT,Inserisci il codice di recupero ricevuto alla registrazione.,Enter the recovery code you received when you registered.
+ACC_RECOVER_TITLE,Recupera l'account,Recover your account
+ACC_REGISTERED,Account registrato: i tuoi progressi sono al sicuro,Account registered: your progress is safe
+ACC_REGISTER_GO,Registra,Register
+ACC_REGISTER_TEXT,"Conservi creature, DNA e progressi e potrai accedere da altri dispositivi.","You keep creatures, DNA and progress and can sign in from other devices."
+ACC_REGISTER_TITLE,Registra l'account,Register your account
+ACC_SAVED_IT,L'ho salvato,I saved it
+ACC_SEPARATE,"Il profilo offline e quello online hanno economie separate: DNA e creature offline non passano online, così nessuno può alterare i saldi.","Offline and online profiles have separate economies: offline DNA and creatures don't transfer online, so nobody can tamper with balances."
+ACC_SWITCH,Cambia account,Switch account
+ACC_USERNAME,Nome utente,Username
+ACHIEVEMENTS,Obiettivi,Achievements
+ACH_APEX,Superpredatore: 250 vittorie,Apex: 250 kills
+ACH_ARCHITECT,Architetto: 10 specie create,Architect: 10 species created
+ACH_COLLECTOR,Collezionista: 40 sblocchi,Collector: 40 unlocks
+ACH_COLOSSUS,Colosso: massa 800,Colossus: mass 800
+ACH_ELDER,Antico: 30 minuti di vita,Elder: 30 minutes alive
+ACH_FIRST_BITE,Primo boccone,First bite
+ACH_GRAZER,Brucatore: 1.000 alghe,"Grazer: 1,000 algae"
+ACH_HUNTER,Cacciatore: 25 vittorie,Hunter: 25 kills
+ACH_NOMAD,Nomade: 500.000 unità percorse,"Nomad: 500,000 units travelled"
+ACH_SYMBIOSIS,Simbiosi: un'ora in party,Symbiosis: an hour in a party
+ACTIVE,Attiva,Active
+AVATAR,Avatar,Avatar
+BACK,Indietro,Back
+BACKEND_URL,Indirizzo del servizio online (invio per salvare),Online service address (Enter to save)
+BIOME_ABYSS,Abisso,Abyss
+BIOME_ABYSS_D,"Buio quasi totale, prede rare e predatori silenziosi.","Near-total darkness, rare prey and silent predators."
+BIOME_FOREST,Foresta di alghe,Algae Forest
+BIOME_FOREST_D,"Rifugi fitti, ideali per nascondersi e tendere agguati.","Dense shelters, ideal for hiding and ambushing."
+BIOME_REEF,Barriera corallina,Coral Reef
+BIOME_REEF_D,"Passaggi stretti, colori e molta concorrenza.","Narrow passages, colors and fierce competition."
+BIOME_SEDIMENT,Distesa di sedimenti,Sediment Plains
+BIOME_SEDIMENT_D,Acque torbide ricche di detriti e resti.,Murky waters rich in detritus and remains.
+BIOME_SURFACE,Acque luminose,Sunlit Waters
+BIOME_SURFACE_D,"Alghe, plancton e raggi di luce. Il posto giusto per cominciare.","Algae, plankton and beams of light. The right place to start."
+BIOME_VOLCANIC,Bocche idrotermali,Hydrothermal Vents
+BIOME_VOLCANIC_D,Calore e minerali: ricche ma pericolose senza resistenza.,Heat and minerals: rich but dangerous without resistance.
+BLOCK,Blocca,Block
+BLOCKED,Bloccati,Blocked
+BLOCK_TEXT,"Non potrà inviarti richieste, inviti o messaggi.","They won't be able to send you requests, invites or messages."
+BLOCK_TITLE,Bloccare %s?,Block %s?
+BOARDS_EMPTY,Ancora nessun risultato,No results yet
+BOARDS_OFFLINE,Le classifiche richiedono un account online,Leaderboards need an online account
+BOOT_SKIP,Premi per saltare,Press to skip
+BPSHAPE_BEAN,Fagiolo,Bean
+BPSHAPE_CLUB,Clava,Club
+BPSHAPE_DROP,Goccia,Drop
+BPSHAPE_HOURGLASS,Clessidra,Hourglass
+BPSHAPE_MANTA,Manta,Manta
+BPSHAPE_ORB,Sfera,Orb
+BPSHAPE_SPINDLE,Fuso,Spindle
+BPSHAPE_WORM,Verme,Worm
+BP_COPIED,Blueprint copiato: incollalo dove vuoi per condividerlo,Blueprint copied: paste it anywhere to share it
+BP_EXPORT,Copia blueprint,Copy blueprint
+BP_IMPORT,Importa,Import
+BP_IMPORT_TEXT,Incolla qui il testo di un blueprint ricevuto da un altro giocatore.,Paste the text of a blueprint shared by another player.
+BRANCH_ADAPTATION,Adattamento,Adaptation
+BRANCH_AESTHETICS,Estetica,Aesthetics
+BRANCH_ATTACK,Attacco,Attack
+BRANCH_COOPERATION,Cooperazione,Cooperation
+BRANCH_DEFENSE,Difesa,Defense
+BRANCH_FEEDING,Nutrizione,Feeding
+BRANCH_LOCOMOTION,Locomozione,Locomotion
+BRANCH_METABOLISM,Metabolismo,Metabolism
+BRANCH_PERCEPTION,Percezione,Perception
+CANCEL,Annulla,Cancel
+CARD_BY,di %s,by %s
+CARD_SAVED,Scheda salvata in %s,Card saved to %s
+CAT_ATTACK,Attacco,Attack
+CAT_BODY,Corpo,Body
+CAT_COLORS,Colori,Colors
+CAT_DECO,Decorazioni,Decorations
+CAT_DEFENSE,Difesa,Defense
+CAT_DIET,Biologia,Biology
+CAT_EYE,Occhi,Eyes
+CAT_MATERIAL,Materiali,Materials
+CAT_MOUTH,Bocche,Mouths
+CAT_PATTERN,Motivi,Patterns
+CAT_PROPULSION,Propulsione,Propulsion
+CAT_SENSORY,Sensi,Senses
+CAT_SUPPORT,Metabolismo,Metabolism
+CHANGE,Cambia,Change
+CLAIM,Riscuoti,Claim
+CLAIMED,Premio riscosso,Reward claimed
+COLORS_BO,Blu e arancio,Blue and orange
+COLORS_DEFAULT,Verde e rosso,Green and red
+COLOR_APP,Arti,Limbs
+COLOR_EYE,Occhi,Eyes
+COLOR_GLOW,Luce,Glow
+COLOR_MEM,Veli,Veils
+COLOR_P,Base,Base
+COLOR_S,Secondo,Second
+COLOR_T,Terzo,Third
+COMPARE_WITH,Confronta con,Compare with
+CONTINUE,Continua,Continue
+COPIED,Copiato,Copied
+COPY,Copia,Copy
+CREATURE_ACTIVE,Creatura attiva cambiata,Active creature changed
+CREATURE_DELETED,Specie eliminata,Species deleted
+CREATURE_DUPLICATED,Specie duplicata,Species duplicated
+CREATURE_NEW,Nuova specie,New species
+CREDITS_TEXT,"Realizzato con Godot Engine (licenza MIT). Carattere Open Sans (SIL Open Font License). Grafica, icone, musica ed effetti generati proceduralmente per questo gioco.","Made with Godot Engine (MIT license). Open Sans typeface (SIL Open Font License). Art, icons, music and effects generated procedurally for this game."
+CREDITS_TITLE,Microvolution · Crono Games Studio,Microvolution · Crono Games Studio
+DELETE,Elimina,Delete
+DELETE_TEXT,La creatura e la sua storia andranno perse. Le parti sbloccate restano tue.,The creature and its history will be lost. Unlocked parts stay yours.
+DELETE_TITLE,Eliminare %s?,Delete %s?
+DIET_CARN,Carnivoro,Carnivore
+DIET_CARN_D,"Ricava molto dalla carne e colpisce forte, ma consuma di più.","Gains a lot from meat and hits hard, but burns more energy."
+DIET_HERB,Erbivoro,Herbivore
+DIET_HERB_D,"Ottimo con alghe e plancton, consuma poco, morde piano.","Great with algae and plankton, low upkeep, weak bite."
+DIET_OMNI,Onnivoro,Omnivore
+DIET_OMNI_D,Mangia quasi tutto senza eccellere in nulla.,Eats almost anything without excelling.
+DIFF_CALM,Calma,Calm
+DIFF_NORMAL,Normale,Normal
+DIFF_WILD,Selvaggia,Wild
+DNA_MISSING,Ti mancano %d DNA,You need %d more DNA
+DNA_TIP,"DNA: serve per sbloccare parti, motivi e specializzazioni","DNA: unlocks parts, patterns and specializations"
+DUPLICATE,Duplica,Duplicate
+EDIT,Modifica,Edit
+ED_ACTIONS,Azioni,Actions
+ED_ADD_NODE,Aggiungi punto,Add point
+ED_ALPHA,Opacità,Opacity
+ED_ASYM,Asimmetria,Asymmetry
+ED_AUTO,Auto,Auto
+ED_BEHIND,Dietro,Behind
+ED_BODY_HINT,"Scegli una forma di partenza, poi trascina i punti sul corpo per modellarla.","Pick a starting shape, then drag the points on the body to sculpt it."
+ED_COMPLEXITY_HINT,"DNA disponibile, costo delle parti da sbloccare e complessità biologica usata.
+La complessità massima cresce con il tuo livello.","Available DNA, cost of the parts to unlock and biological complexity in use.
+The complexity limit grows with your level."
+ED_CONFIRM,Conferma evoluzione,Confirm evolution
+ED_CONFIRM_SHORT,Conferma,Confirm
+ED_COSMETIC,Solo estetica: nessun effetto sulle statistiche,Cosmetic only: no effect on stats
+ED_COST,Da spendere: %s,To spend: %s
+ED_COUNT,Ripetizioni,Copies
+ED_CURVE,Curvatura,Curve
+ED_CUSTOM_COLOR,Colore proprio,Own color
+ED_DELETE,Elimina (Canc),Delete (Del)
+ED_DEL_NODE,Elimina punto,Delete point
+ED_DEPTH,Profondità,Depth
+ED_DESELECT,Deseleziona,Deselect
+ED_DIET,Alimentazione,Diet
+ED_DUPLICATE,Duplica (Ctrl+D),Duplicate (Ctrl+D)
+ED_FINISH_FIRST,Completa la tua prima creatura per continuare,Finish your first creature to continue
+ED_FIT,Centra la creatura,Center creature
+ED_FRONT,Davanti,Front
+ED_GLOW,Luminosità,Glow
+ED_LEAVE,Esci,Leave
+ED_LEAVE_TEXT,Le modifiche a questa creatura andranno perse.,Changes to this creature will be lost.
+ED_LEAVE_TITLE,Uscire senza salvare?,Leave without saving?
+ED_LENGTH,Lunghezza,Length
+ED_LOCKED,Si sblocca al livello %d,Unlocks at level %d
+ED_MIRROR,Specchia (M),Mirror (M)
+ED_MY_PALETTE,La mia %d,Mine %d
+ED_NAME,Nome della specie,Species name
+ED_NODE_HINT,"Tocca un punto del corpo per regolarne larghezza, curva e asimmetria.","Tap a body point to adjust its width, curve and asymmetry."
+ED_NODE_N,Punto %d di %d,Point %d of %d
+ED_NO_COST,Nessun costo,No cost
+ED_NO_RESULTS,Nessun risultato,No results
+ED_PALETTES,Palette,Palettes
+ED_POS_LONG,Posizione,Position
+ED_POS_SIDE,Lato,Side
+ED_PROPERTIES,Proprietà,Properties
+ED_RANDOM,Casuale,Randomize
+ED_REDO,Ripeti modifica,Redo
+ED_RESET,Ripristina,Reset
+ED_ROTATION,Rotazione,Rotation
+ED_SAVE,Salva,Save
+ED_SAVED,Creatura salvata,Creature saved
+ED_SAVE_PALETTE,Salva questa palette,Save this palette
+ED_SELECTED_N,%d parti selezionate,%d parts selected
+ED_SIZE,Dimensione,Size
+ED_SNAP,Aggancio alla griglia,Snap to grid
+ED_SPEC,Specializzazione,Specialization
+ED_STATS,Statistiche,Stats
+ED_STATS_HINT,Confronto con la versione salvata,Compared with the saved version
+ED_SYMMETRY,Simmetria,Symmetry
+ED_TEST,Prova,Test
+ED_TOTAL,Totale,Total
+ED_UNDO,Annulla modifica,Undo
+ED_UNLOCK,Sblocca,Unlock
+ED_UNLOCK_TEXT,Il DNA si spende una volta sola: ciò che sblocchi resta tuo per tutte le creature.,DNA is spent only once: what you unlock stays yours for every creature.
+ED_UNLOCK_TITLE,Sbloccare queste parti?,Unlock these items?
+ED_USE,Usa nell'editor,Use in the editor
+ED_VARIANT,Variante,Variant
+ED_WIDTH,Larghezza,Width
+ERR_ACCOUNT,Account non valido,Invalid account
+ERR_ALREADY_FRIENDS,Siete già amici,You are already friends
+ERR_ALREADY_REGISTERED,Account già registrato,Account already registered
+ERR_AMOUNT,Importo non valido,Invalid amount
+ERR_AUTH,Sessione scaduta: accedi di nuovo,Session expired: sign in again
+ERR_BP_BODY,Il corpo ha una forma non valida,The body shape is not valid
+ERR_BP_COLOR,Colore non valido,Invalid color
+ERR_BP_COMPLEXITY,Troppo complessa per il tuo livello,Too complex for your level
+ERR_BP_COSMETIC,Troppe decorazioni per il tuo livello,Too many decorations for your level
+ERR_BP_DRIVE,Serve almeno una parte per nuotare,It needs at least one part to swim
+ERR_BP_INVALID,Blueprint non valido,Invalid blueprint
+ERR_BP_LEVEL,Alcune parti richiedono un livello più alto,Some parts need a higher level
+ERR_BP_MOUTH,Serve una bocca per mangiare,It needs a mouth to eat
+ERR_BP_NAME,Nome non valido,Invalid name
+ERR_BP_OWNED,Usi parti non ancora sbloccate,You are using parts you haven't unlocked
+ERR_BP_PART,Una parte non è valida,One part is not valid
+ERR_BP_SIZE,Creatura troppo grande da salvare,Creature too large to save
+ERR_BP_VERSION,Creata con una versione più recente del gioco,Made with a newer version of the game
+ERR_COMMIT,Ricompense rifiutate,Rewards rejected
+ERR_CONNECT,Impossibile collegarsi al server,Can't connect to the server
+ERR_CONNECTION_LOST,Connessione persa,Connection lost
+ERR_CREATURE,Creatura non trovata,Creature not found
+ERR_DNA,DNA insufficiente,Not enough DNA
+ERR_DOCK_COMBAT,Non puoi evolverti durante un combattimento,You can't evolve during combat
+ERR_DOCK_ZONE,Raggiungi una Camera Evolutiva,Reach an Evolution Chamber
+ERR_DRAINING,Il server sta per chiudere,The server is closing
+ERR_FORBIDDEN,Operazione non consentita,Not allowed
+ERR_FULL,Il server è pieno,The server is full
+ERR_GUEST_SECRET,Accesso ospite non valido,Invalid guest access
+ERR_INPUT,Dati non validi,Invalid data
+ERR_ITEM,Elemento sconosciuto,Unknown item
+ERR_JSON,Richiesta non valida,Invalid request
+ERR_LAST_CREATURE,Devi avere almeno una creatura,You need at least one creature
+ERR_LEVEL,Livello insufficiente,Level too low
+ERR_LIMIT,Hai raggiunto il limite,You reached the limit
+ERR_LOGIN,Nome utente o password errati,Wrong username or password
+ERR_MISSION,Missione non trovata,Mission not found
+ERR_MISSION_CLAIMED,Premio già riscosso,Reward already claimed
+ERR_MISSION_PROGRESS,Missione non ancora completata,Mission not completed yet
+ERR_NETWORK,Servizio online non raggiungibile,Online service unreachable
+ERR_NOT_FOUND,Non trovato,Not found
+ERR_NOT_FRIENDS,Puoi invitare solo gli amici,You can only invite friends
+ERR_NOT_LEADER,Solo il leader può farlo,Only the leader can do this
+ERR_NO_CREATURE,Crea prima una creatura,Create a creature first
+ERR_NO_PARTY,Non sei in un party,You are not in a party
+ERR_NO_SERVER,Nessun server disponibile al momento,No server available right now
+ERR_ONLINE_ONLY,Serve un account online,You need an online account
+ERR_PARTY_CODE,Codice party non valido,Invalid party code
+ERR_PARTY_FULL,Il party è pieno,The party is full
+ERR_PASSWORD,La password deve avere almeno 10 caratteri,The password needs at least 10 characters
+ERR_PRIVACY,Questo giocatore non accetta richieste,This player doesn't accept requests
+ERR_QUERY,Scrivi un codice o un nome,Type a code or a name
+ERR_RATE,Troppe richieste: attendi un momento,Too many requests: wait a moment
+ERR_RECOVERY,Codice di recupero errato,Wrong recovery code
+ERR_REPLACED,Hai effettuato l'accesso da un'altra finestra,You signed in from another window
+ERR_ROUTE,Funzione non disponibile sul server,Feature not available on the server
+ERR_SELF,Non puoi aggiungere te stesso,You can't add yourself
+ERR_SERVER,Errore del server,Server error
+ERR_SERVER_GONE,Quel server non è più attivo,That server is no longer active
+ERR_SERVER_ID,Server non valido,Invalid server
+ERR_SESSION,Sessione non valida,Invalid session
+ERR_SIZE,Dati troppo grandi,Data too large
+ERR_SLOTS,Hai raggiunto il numero massimo di creature,You reached the maximum number of creatures
+ERR_STAT,Classifica non valida,Invalid leaderboard
+ERR_STORE_UNAVAILABLE,Acquisti non attivi,Purchases not active
+ERR_TICKET,Accesso al server scaduto: riprova,Server access expired: try again
+ERR_USERNAME,"Usa da 3 a 16 lettere, numeri o spazi","Use 3 to 16 letters, numbers or spaces"
+ERR_USERNAME_TAKEN,Nome già in uso,Name already taken
+ERR_VERSION,Aggiorna il gioco per entrare,Update the game to join
+EVENT_BLOOM,Fioritura di alghe,Algae bloom
+EVENT_CURRENT,Corrente impetuosa,Raging current
+EVENT_ERUPTION,Eruzione,Eruption
+EVENT_GLOW,Notte luminosa,Glowing drift
+EVENT_MIGRATION,Migrazione,Migration
+EVENT_MURK,Acque torbide,Murky waters
+EVENT_PREDATOR,Predatore antico,Ancient predator
+EVENT_RARE,DNA alla deriva,Drifting DNA
+FILTER_AFFORD,Acquistabili,Affordable
+FILTER_ALL,Tutte,All
+FILTER_OWNED,Sbloccate,Unlocked
+FOOD_ALGAE,Alga,Algae
+FOOD_DETRITUS,Detriti,Detritus
+FOOD_HELIX,Elica di DNA,DNA helix
+FOOD_KIND_DETRITUS,Detriti,Detritus
+FOOD_KIND_MEAT,Carne,Meat
+FOOD_KIND_MINERAL,Minerali,Minerals
+FOOD_KIND_PLANT,Alghe,Algae
+FOOD_MINERAL,Minerale,Mineral
+FOOD_NECTAR,Nettare,Nectar
+FOOD_PLANKTON,Plancton,Plankton
+FOOD_REMAINS,Resti organici,Remains
+FOOD_SPORE,Spora,Spore
+FPS_FREE,Nessuno,None
+FRIENDS_EMPTY,Ancora nessun amico: condividi il tuo codice,No friends yet: share your code
+FRIENDS_N,Amici (%d),Friends (%d)
+FRIENDS_OFFLINE,Gli amici richiedono un account online,Friends need an online account
+FRIEND_ADD,Aggiungi un amico,Add a friend
+FRIEND_ADDED,Ora siete amici,You are now friends
+FRIEND_ADD_HINT,Codice o nome utente,Code or username
+FRIEND_CODE,Il tuo codice,Your code
+FRIEND_REMOVE,Rimuovi,Remove
+FRIEND_REMOVE_TEXT,Potrai inviare una nuova richiesta in seguito.,You can send a new request later.
+FRIEND_REMOVE_TITLE,Rimuovere %s?,Remove %s?
+FULL,Pieno,Full
+GENERATION_N,Generazione %d,Generation %d
+GO_ONLINE,Passa online,Go online
+GRAD_LONG,Lungo il corpo,Along body
+GRAD_NONE,Nessuna,None
+GRAD_RADIAL,Dal centro,From center
+HISTORY,Storia evolutiva,Evolutionary history
+HISTORY_OPEN,Apri nell'editor,Open in the editor
+HISTORY_TEXT,Apri una generazione passata per riportarla in vita nell'editor.,Open a past generation to bring it back in the editor.
+INVITE_SENT,Invito inviato,Invite sent
+JOIN,Entra,Join
+JOY_DYNAMIC,Sotto il dito,Under finger
+JOY_FIXED,Fisso,Fixed
+KILLS_N,%d vittorie,%d kills
+LEDGER_EMPTY,Nessun movimento,No entries
+LEDGER_GRANT,DNA iniziale,Starting DNA
+LEDGER_LEVEL,Livello raggiunto,Level reached
+LEDGER_MATCH,Partita,Match
+LEDGER_REWARD,Ricompensa,Reward
+LEDGER_TEXT,"Ogni DNA guadagnato o speso, dal più recente.","Every DNA earned or spent, newest first."
+LEVEL_FROM,dal liv. %d,from lv. %d
+LEVEL_LONG,Livello %d,Level %d
+LEVEL_SHORT,Liv. %d,Lv. %d
+MASS_N,Massa %s,Mass %s
+MATCHES_EMPTY,Ancora nessuna partita,No matches yet
+MATERIAL_ABYSSAL,Abissale,Abyssal
+MATERIAL_CHITIN,Chitina,Chitin
+MATERIAL_GELATIN,Gelatina,Gelatin
+MATERIAL_GLASS,Vetro,Glass
+MATERIAL_MEMBRANE,Membrana,Membrane
+MATERIAL_OPAL,Opale,Opal
+MATERIAL_PEARL,Perla,Pearl
+MATERIAL_VELVET,Velluto,Velvet
+MAT_AMT,Intensità,Amount
+MAT_GLOSS,Lucentezza,Gloss
+MAT_GRAD,Sfumatura,Gradient
+MAT_IRI,Iridescenza,Iridescence
+MCAT_BIOME,Biomi,Biomes
+MCAT_DAILY,Giornaliere,Daily
+MCAT_EVOLUTION,Evoluzione,Evolution
+MCAT_GROUP,Missioni di gruppo,Group missions
+MCAT_INTRO,Primi passi,First steps
+MCAT_PERMANENT,Traguardi,Milestones
+MCAT_WEEKLY,Settimanali,Weekly
+MEMBER_SINCE,Dal %s,Since %s
+MISSION_B_ABYSS,Sopravvivi 3 minuti nell'Abisso,Survive 3 minutes in the Abyss
+MISSION_B_FOREST,Sopravvivi 4 minuti nella Foresta di alghe,Survive 4 minutes in the Algae Forest
+MISSION_B_REEF,Sopravvivi 4 minuti nella Barriera,Survive 4 minutes in the Coral Reef
+MISSION_B_SEDIMENT,Sopravvivi 4 minuti nei sedimenti,Survive 4 minutes in the Sediment Plains
+MISSION_B_VOLCANIC,Sopravvivi 3 minuti alle Bocche idrotermali,Survive 3 minutes at the Hydrothermal Vents
+MISSION_D_ABILITIES,Usa 15 abilità,Use 15 abilities
+MISSION_D_ALGAE,Mangia 100 alghe,Eat 100 algae
+MISSION_D_DETRITUS,Mangia 40 detriti,Eat 40 detritus
+MISSION_D_DISTANCE,Nuota per una lunga distanza,Swim a long distance
+MISSION_D_HUNT,Sconfiggi 5 creature,Defeat 5 creatures
+MISSION_D_MASS,Raggiungi massa 90,Reach mass 90
+MISSION_D_PLANKTON,Mangia 80 particelle di plancton,Eat 80 plankton
+MISSION_D_SURVIVE,Sopravvivi 10 minuti in totale,Survive 10 minutes in total
+MISSION_E_EVOLVE10,Evolvi 10 volte in partita,Evolve 10 times during matches
+MISSION_E_SPEC,Sblocca una specializzazione,Unlock a specialization
+MISSION_G_GATHER,Raccogli 300 cibi con il party,Gather 300 food with your party
+MISSION_G_PREDATOR,Sconfiggi un Predatore antico in party,Defeat an Ancient predator in a party
+MISSION_G_TOGETHER,Resta vicino al party per 10 minuti,Stay near your party for 10 minutes
+MISSION_INTRO_EVOLVE,Evolvi in una Camera Evolutiva,Evolve in an Evolution Chamber
+MISSION_INTRO_FEED,Mangia 10 particelle di cibo,Eat 10 pieces of food
+MISSION_INTRO_GROW,Raggiungi massa 25,Reach mass 25
+MISSION_INTRO_SURVIVE,Sopravvivi 3 minuti,Survive for 3 minutes
+MISSION_P_DOMINANT,Diventa Dominante,Become Dominant
+MISSION_P_GIANT,Diventa Gigante,Become Giant
+MISSION_P_PARTS,Sblocca 20 elementi,Unlock 20 items
+MISSION_P_SPECIES,Crea 5 specie,Create 5 species
+MISSION_P_UNTOUCHED,Vivi 15 minuti senza morire,Live 15 minutes without dying
+MISSION_W_EVENTS,Partecipa a 8 eventi,Join 8 events
+MISSION_W_EXPLORE,Scopri 15 zone speciali,Discover 15 special zones
+MISSION_W_FEED,Mangia 1.500 particelle di cibo,"Eat 1,500 pieces of food"
+MISSION_W_HUNT,Sconfiggi 40 creature,Defeat 40 creatures
+MISSION_W_PARTY,Ottieni 1.500 XP in party,"Earn 1,500 XP in a party"
+MODE_BROWSER,Elenco server,Server browser
+MODE_BROWSER_D,"Scegli regione, bioma e giocatori","Choose region, biome and players"
+MODE_NEEDS_ONLINE,Serve un account online: bastano pochi secondi,Needs an online account: it takes a few seconds
+MODE_OFFLINE,Ecosistema offline,Offline ecosystem
+MODE_OFFLINE_D,"Contro i bot, senza connessione","Against bots, no connection needed"
+MODE_OFFLINE_ONLINE_D,Allenamento contro i bot: con un account online non dà DNA né XP.,Training against bots: with an online account it gives no DNA or XP.
+MODE_PARTY,Gioca con amici,Play with friends
+MODE_PARTY_D,Party da 2 a 5 con bonus XP,Parties of 2 to 5 with XP bonus
+MODE_QUICK,Partita rapida,Quick play
+MODE_QUICK_D,Entra nel server migliore per te,Join the best server for you
+MODE_SANDBOX,Sandbox,Sandbox
+MODE_SANDBOX_D,"Prova la creatura liberamente, senza ricompense","Try your creature freely, no rewards"
+MOVE_CURSOR,Segui il cursore,Follow cursor
+MOVE_KEYS,Tasti direzione,Direction keys
+NAME_CHANGED,Nome aggiornato,Name updated
+NAV_CREATURES,Creature,Creatures
+NAV_EVOLUTION,Evoluzione,Evolution
+NAV_FRIENDS,Amici,Friends
+NAV_MISSIONS,Missioni,Missions
+NAV_PARTY,Party,Party
+NAV_PLAY,Gioca,Play
+NAV_PROFILE,Profilo,Profile
+NAV_SETTINGS,Impostazioni,Settings
+NAV_SHOP,Negozio,Shop
+NOTE_CLAIM,Premio pronto:,Reward ready:
+NOTIFICATIONS,Notifiche,Notifications
+NOT_READY,In attesa,Waiting
+NOT_READY_SET,Non sono pronto,Not ready
+NO_NOTIFICATIONS,Nessuna novità,Nothing new
+NO_SERVERS,Nessun server disponibile con questi filtri,No servers available with these filters
+OFF,No,Off
+OFFLINE_BIOME,Bioma di partenza,Starting biome
+OFFLINE_DIFFICULTY,Aggressività dei bot,Bot aggression
+OK,OK,OK
+ON,Sì,On
+ONB_ACCOUNT,Come vuoi giocare?,How do you want to play?
+ONB_CHECKING,Controllo del servizio online…,Checking the online service…
+ONB_CREATE,Crea la tua prima creatura,Create your first creature
+ONB_DNA,Il tuo DNA iniziale,Your starting DNA
+ONB_DNA_1,Il DNA sblocca parti e motivi. Ciò che sblocchi resta tuo per sempre.,DNA unlocks parts and patterns. What you unlock stays yours forever.
+ONB_DNA_2,L'esperienza fa salire il tuo livello e aumenta la complessità possibile.,Experience raises your level and the complexity you can use.
+ONB_DNA_3,La massa si ottiene solo mangiando in partita e non si può comprare.,Mass is gained only by eating during a match and can't be bought.
+ONB_GUEST,Gioca subito online,Play online now
+ONB_GUEST_TEXT,"Account ospite, registrabile in seguito senza perdere nulla","Guest account, you can register later without losing anything"
+ONB_LANGUAGE,Scegli la lingua,Choose your language
+ONB_LANGUAGE_NOTE,Potrai cambiarla quando vuoi dalle impostazioni.,You can change it any time in settings.
+ONB_LOCAL,Gioca offline,Play offline
+ONB_LOCAL_TEXT,"Profilo su questo dispositivo, senza connessione","Profile on this device, no connection"
+ONB_LOGIN,Ho già un account,I already have an account
+ONB_LOGIN_TEXT,Accedi con nome utente e password,Sign in with username and password
+ONB_NAME,Come ti chiami?,What's your name?
+ONB_NAME_TEXT,Da 3 a 16 caratteri. È il nome che vedranno gli altri.,3 to 16 characters. This is the name others will see.
+ONB_OFFLINE,Servizio online non raggiungibile,Online service unreachable
+ONB_OFFLINE_TEXT,"Il tuo account online è al sicuro. Riprova, oppure gioca con il profilo offline.","Your online account is safe. Try again, or play with the offline profile."
+ONB_ONLINE_NO,Servizio online non raggiungibile: puoi giocare offline e passare online più tardi,Online service unreachable: you can play offline and go online later
+ONB_ONLINE_OK,Servizio online disponibile,Online service available
+ONB_PLAY_LOCAL,Gioca offline,Play offline
+OPEN,Apri,Open
+OWNED,Disponibile,Available
+PALETTE_BLOOM,Fioritura,Bloom
+PALETTE_CORAL,Corallo,Coral
+PALETTE_DUSK,Crepuscolo,Dusk
+PALETTE_EMBER,Brace,Ember
+PALETTE_INK,Inchiostro,Ink
+PALETTE_LAGOON,Laguna,Lagoon
+PALETTE_MOSS,Muschio,Moss
+PALETTE_PEARL,Perla,Pearl
+PARTY_BONUS,Bonus XP cooperativo,Co-op XP bonus
+PARTY_BONUS_TEXT,Vale solo se siete vicini e attivi. Tra membri del party non ci si può ferire.,Only applies while you are close and active. Party members can't hurt each other.
+PARTY_CODE,Codice party,Party code
+PARTY_CREATE,Crea un party,Create a party
+PARTY_CREATE_TEXT,"Invita gli amici o condividi il codice: entrerete nello stesso server, vicini tra loro.","Invite friends or share the code: you'll join the same server, close to each other."
+PARTY_ENTER,Hai un codice?,Got a code?
+PARTY_FRIENDS,Amici online,Friends online
+PARTY_INVITE,Invita nel party,Invite to party
+PARTY_JOINED,Sei nel party,You joined the party
+PARTY_JOIN_LEADER,Raggiungi il leader,Join the leader
+PARTY_KICK,Espelli,Kick
+PARTY_LEADER_TEXT,Vuoi raggiungere il party nello stesso server?,Do you want to join your party on the same server?
+PARTY_LEADER_TITLE,Il leader è in partita,Your leader is in a match
+PARTY_LEAVE,Lascia,Leave
+PARTY_MEMBERS,Membri (%d / %d),Members (%d / %d)
+PARTY_NOT_READY,Qualcuno non è pronto,Someone isn't ready
+PARTY_NOT_READY_TEXT,Puoi iniziare comunque: gli altri potranno raggiungerti.,You can start anyway: the others can join you.
+PARTY_NO_FRIENDS,Nessun amico online da invitare,No online friends to invite
+PARTY_OFFLINE,Il party richiede un account online,Parties need an online account
+PARTY_PLAY,Gioca insieme,Play together
+PARTY_PROMOTE,Nomina leader,Make leader
+PARTY_SIZE,%d membri,%d members
+PART_ANTENNA,Antenna,Antenna
+PART_ARMOR_PLATE,Placca,Armor plate
+PART_CAMO_SKIN,Pelle mimetica,Camouflage skin
+PART_CILIA_ROW,Fila di ciglia,Cilia row
+PART_CONTACT_BLADES,Lame,Blades
+PART_CREST,Cresta,Crest
+PART_ELECTRO_ORGAN,Organo elettrico,Electric organ
+PART_EMISSION_GLAND,Ghiandola a nube,Cloud gland
+PART_ENERGY_VACUOLE,Vacuolo energetico,Energy vacuole
+PART_EYE_BULGING,Occhio sporgente,Bulging eye
+PART_EYE_CLUSTER,Grappolo di occhi,Eye cluster
+PART_EYE_COMPOUND,Occhio composto,Compound eye
+PART_EYE_DARK,Occhio notturno,Night eye
+PART_EYE_LIGHT,Occhio luminoso,Glowing eye
+PART_EYE_ORNATE,Occhio ornato,Ornate eye
+PART_EYE_SIMPLE,Occhio semplice,Simple eye
+PART_EYE_SUNKEN,Occhio infossato,Sunken eye
+PART_FANG_SIDE,Zanna laterale,Side fang
+PART_FEELER,Tentacolo sensibile,Feeler
+PART_FILAMENTS,Filamenti,Filaments
+PART_FIN_CAUDAL,Pinna caudale,Tail fin
+PART_FIN_DORSAL,Pinna dorsale,Dorsal fin
+PART_FIN_SIDE,Pinna laterale,Side fin
+PART_FLAG_DOUBLE,Doppio flagello,Twin flagella
+PART_FLAG_LONG,Flagello lungo,Long flagellum
+PART_FLAG_SHORT,Flagello corto,Short flagellum
+PART_FLAG_SIMPLE,Flagello,Flagellum
+PART_GEL_LAYER,Strato gelatinoso,Gel layer
+PART_GLASS_PLUME,Piuma di vetro,Glass plume
+PART_GRASPER,Tentacolo prensile,Grasper
+PART_GUARD_ARMS,Bracci difensivi,Guard arms
+PART_HORN_DECO,Cornetti,Hornlets
+PART_JET_SIPHON,Sifone a getto,Jet siphon
+PART_LEG_PADDLE,Zampa a remo,Paddle leg
+PART_LIGHT_SENSOR,Sensore di luce,Light sensor
+PART_LURE_LIGHT,Esca luminosa,Light lure
+PART_MEMBRANE_THICK,Membrana spessa,Thick membrane
+PART_MEMBRANE_WAVE,Membrana ondulante,Rippling membrane
+PART_MITOCHONDRIA,Mitocondri,Mitochondria
+PART_MOUTH_BEAK,Becco,Beak
+PART_MOUTH_CARN,Bocca carnivora,Predator mouth
+PART_MOUTH_DETRITUS,Bocca detritivora,Detritus mouth
+PART_MOUTH_FILTER,Bocca filtrante,Filter mouth
+PART_MOUTH_HERB,Bocca erbivora,Grazing mouth
+PART_MOUTH_MANDIBLE,Mandibole,Mandibles
+PART_MOUTH_OMNI,Bocca onnivora,Omnivore mouth
+PART_MOUTH_PARASITE,Bocca parassita,Parasite mouth
+PART_MOUTH_PROBOSCIS,Proboscide,Proboscis
+PART_MOUTH_SCRAPER,Raschiatore,Scraper
+PART_MOUTH_SEGMENT,Bocca segmentata,Segmented mouth
+PART_MOUTH_SUCTION,Ventosa,Suction mouth
+PART_NODULES,Noduli,Nodules
+PART_PHOTOPHORES,Fotofori,Photophores
+PART_PROXIMITY_RING,Anello sensore,Proximity ring
+PART_RECEPTOR,Recettori,Receptors
+PART_RING_DECO,Anelli,Rings
+PART_SCALE_PLATES,Scaglie dure,Hard scales
+PART_SHELL_DOME,Guscio,Shell
+PART_SLOW_APPARATUS,Filamenti collosi,Sticky filaments
+PART_SPEAR_HORN,Corno a lancia,Spear horn
+PART_SPIKE_QUILL,Aculei,Quills
+PART_SPIKE_SHORT,Spina corta,Short spike
+PART_SPOTS,Macchie,Spots
+PART_STRIPE_BAND,Fascia,Stripe band
+PART_SYMBIONT_POD,Simbionte,Symbiont pod
+PART_TENTACLE_DECO,Tentacoli decorativi,Decorative tentacles
+PART_VEIL,Velo,Veil
+PART_VIBRATION_ORGAN,Organo vibratorio,Vibration organ
+PATTERN_ASYMMETRIC,Asimmetrico,Asymmetric
+PATTERN_CAMO,Mimetico,Camouflage
+PATTERN_CELLULAR,Cellulare,Cellular
+PATTERN_CHEVRONS,Frecce,Chevrons
+PATTERN_CONSTELLATION,Costellazione,Constellation
+PATTERN_DOTTED,Punteggiato,Dotted
+PATTERN_LABYRINTH,Labirinto,Labyrinth
+PATTERN_MARBLED,Marmorizzato,Marbled
+PATTERN_NONE,Nessuno,None
+PATTERN_RADIAL,Radiale,Radial
+PATTERN_RETICULAR,Reticolato,Reticular
+PATTERN_RINGS,Anelli,Rings
+PATTERN_SCALES,Scaglie,Scales
+PATTERN_SEGMENTED,Segmentato,Segmented
+PATTERN_SPOTTED,Maculato,Spotted
+PATTERN_STRIPED,Striato,Striped
+PATTERN_VEINS,Venature,Veins
+PATTERN_WAVY,Ondulato,Wavy
+PAT_CONTRAST,Contrasto,Contrast
+PAT_DENSITY,Densità,Density
+PAT_DIST,Copertura,Coverage
+PAT_INTENSITY,Intensità,Intensity
+PAT_ROT,Rotazione,Rotation
+PAT_SCALE,Scala,Scale
+PAT_SEED,Variazione,Seed
+PAT_WARP,Deformazione,Warp
+PING_HINT,Latenza misurata nella tua ultima partita su questo server,Latency measured in your last match on this server
+PLEASE_WAIT,Un momento…,One moment…
+PRESENCE_EDITOR,Nell'editor,In the editor
+PRESENCE_GAME,In partita,In game
+PRESENCE_MATCHMAKING,Cerca una partita,Looking for a match
+PRESENCE_OFFLINE,Offline,Offline
+PRESENCE_ONLINE,Online,Online
+PRESENCE_PARTY,In un party,In a party
+PRIVACY,Privacy,Privacy
+PRIV_HIDDEN,Appari offline agli amici,Appear offline to friends
+PRIV_NO_INVITES,Non ricevere inviti al party,Don't receive party invites
+PRIV_NO_JOIN,Nascondi il server in cui giochi,Hide the server you are playing on
+PRIV_NO_REQUESTS,Non ricevere richieste di amicizia,Don't receive friend requests
+PSTAT_ALGAE_EATEN,Alghe mangiate,Algae eaten
+PSTAT_BEST_LIFE_S,Vita più lunga,Longest life
+PSTAT_DISTANCE,Distanza,Distance
+PSTAT_EVENTS_JOINED,Eventi vissuti,Events joined
+PSTAT_EVOLUTIONS,Evoluzioni in partita,In-match evolutions
+PSTAT_FOOD_EATEN,Cibo mangiato,Food eaten
+PSTAT_KILLS,Creature sconfitte,Creatures defeated
+PSTAT_MAX_MASS,Massa massima,Max mass
+PSTAT_PARTS_UNLOCKED,Parti sbloccate,Parts unlocked
+PSTAT_PARTY_XP,XP in party,Party XP
+PSTAT_SPECIES_CREATED,Specie create,Species created
+PSTAT_SURVIVAL_S,Tempo di gioco,Time survived
+PSTAT_XP,Esperienza,Experience
+PSTAT_ZONES_FOUND,Zone scoperte,Zones found
+QUIT,Esci,Quit
+QUIT_TEXT,I progressi sono già salvati.,Your progress is already saved.
+QUIT_TITLE,Uscire dal gioco?,Quit the game?
+Q_AUTO,Auto,Auto
+Q_CUSTOM,Personale,Custom
+Q_HIGH,Alta,High
+Q_LOW,Bassa,Low
+Q_MEDIUM,Media,Medium
+Q_ULTRA,Ultra,Ultra
+READY,Pronto,Ready
+READY_SET,Sono pronto,I'm ready
+REJECT,Rifiuta,Decline
+RENAME,Rinomina,Rename
+RENEWS_IN,Si rinnovano tra %s,Renew in %s
+REQUESTS_IN,Richieste ricevute,Received requests
+REQUESTS_OUT,Richieste inviate,Sent requests
+REQUEST_SENT,Richiesta inviata,Request sent
+RETRY,Riprova,Retry
+SAVED,Salvato,Saved
+SCOPE_GLOBAL,Tutti,Everyone
+SEARCH,Cerca,Search
+SERVER_BOTS,%d bot,%d bots
+SERVER_FRIENDS,Amici qui: %s,Friends here: %s
+SET_ACCESS,Accessibilità,Accessibility
+SET_ACTIVE,Usa questa,Use this one
+SET_ACT_ABILITY_1,Abilità 1,Ability 1
+SET_ACT_ABILITY_2,Abilità 2,Ability 2
+SET_ACT_ABILITY_3,Abilità 3,Ability 3
+SET_ACT_ATTACK,Attacco,Attack
+SET_ACT_DEBUG,Prestazioni,Performance overlay
+SET_ACT_INTERACT,Interagisci,Interact
+SET_ACT_LEADERBOARD,Classifica,Leaderboard
+SET_ACT_MAP,Mappa,Map
+SET_ACT_MISSIONS,Missioni,Missions
+SET_ACT_MOVE_DOWN,Giù,Down
+SET_ACT_MOVE_LEFT,Sinistra,Left
+SET_ACT_MOVE_RIGHT,Destra,Right
+SET_ACT_MOVE_UP,Su,Up
+SET_ACT_PARTY,Party,Party
+SET_ACT_PAUSE,Pausa,Pause
+SET_ACT_SPRINT,Scatto,Sprint
+SET_ACT_WHEEL,Messaggi rapidi,Quick messages
+SET_AUDIO,Audio,Audio
+SET_CLASH,Già usato per: %s,Already used for: %s
+SET_COLORS_HINT,Blu e arancio si distinguono anche con daltonismo rosso-verde,Blue and orange stay distinct with red-green color blindness
+SET_COLOR_MODE,Colori positivi e negativi,Positive and negative colors
+SET_CONTRAST_HINT,Pannelli pieni al posto del vetro,Solid panels instead of glass
+SET_CONTROLS,Comandi,Controls
+SET_DEADZONE,Zona morta delle levette,Stick dead zone
+SET_FPS_CAP,Limite di fotogrammi,Frame rate limit
+SET_GENERAL,Generali,General
+SET_HIGH_CONTRAST,Contrasto elevato,High contrast
+SET_HUD_SCALE,Dimensione dell'HUD,HUD size
+SET_JOYSTICK,Joystick,Joystick
+SET_KEYS,Tasti,Keys
+SET_KEYS_HINT,"A sinistra tastiera e mouse, a destra controller. Premi un pulsante per cambiarlo, Esc per annullare.","Keyboard and mouse on the left, controller on the right. Press a button to change it, Esc to cancel."
+SET_LANGUAGE,Lingua,Language
+SET_LEFT_HANDED,Disposizione per mancini,Left-handed layout
+SET_MOTION_HINT,Meno animazioni e nessuna scossa della camera,Fewer animations and no camera shake
+SET_MOVE_HINT,"Con ""Segui il cursore"" i tasti di movimento funzionano comunque.","With ""Follow cursor"" the movement keys still work."
+SET_MOVE_MODE,Movimento,Movement
+SET_MUTE_UNFOCUSED,Silenzia quando la finestra non è attiva,Mute when the window is not active
+SET_PRESS,Premi…,Press…
+SET_QUALITY,Qualità,Quality
+SET_QUALITY_NOW,In uso: %s,In use: %s
+SET_Q_CREATURES,Dettaglio creature,Creature detail
+SET_Q_FLORA,Vegetazione,Flora
+SET_Q_GLASS,Vetro dell'interfaccia,Interface glass
+SET_Q_PARTICLES,Particelle,Particles
+SET_Q_WATER,Acqua,Water
+SET_REDUCED_GLOW,Riduci i bagliori,Reduce glow
+SET_REDUCED_MOTION,Riduci i movimenti,Reduce motion
+SET_REDUCED_PARTICLES,Riduci le particelle,Reduce particles
+SET_RESET,Ripristina questa sezione,Reset this section
+SET_SHAKE,Vibrazione della camera,Camera shake
+SET_SHOW_FPS,Mostra i fotogrammi al secondo,Show frames per second
+SET_SHOW_MINIMAP,Mostra la minimappa,Show minimap
+SET_SHOW_NAMES,Mostra i nomi,Show names
+SET_SHOW_TIPS,Mostra i suggerimenti,Show tips
+SET_TEXT_SCALE,Dimensione del testo,Text size
+SET_TOUCH,Comandi touch,Touch controls
+SET_TOUCH_ALPHA,Opacità comandi,Control opacity
+SET_TOUCH_SIZE,Dimensione comandi,Control size
+SET_VIBRATION,Vibrazione,Vibration
+SET_VIDEO,Grafica,Graphics
+SET_VOL_AMBIENCE,Ambiente,Ambience
+SET_VOL_MASTER,Volume generale,Master volume
+SET_VOL_MUSIC,Musica,Music
+SET_VOL_SFX,Effetti,Effects
+SET_VOL_UI,Interfaccia,Interface
+SET_VSYNC,Sincronizzazione verticale,V-sync
+SET_WINDOW,Finestra,Window
+SET_ZOOM,Distanza della camera,Camera distance
+SHARE_CARD,Salva scheda immagine,Save image card
+SHOP_ALL_OWNED,Hai già sbloccato tutto,You already unlocked everything
+SHOP_CONFIRM,Spendere %s DNA?,Spend %s DNA?
+SHOP_DNA,Pacchetti DNA,DNA packs
+SHOP_EARN,Ottenere DNA giocando,Earn DNA by playing
+SHOP_EARN_1,Completa missioni e obiettivi,Complete missions and achievements
+SHOP_EARN_2,Scopri biomi e zone speciali,Discover biomes and special zones
+SHOP_EARN_3,Sali di livello e raccogli le eliche di DNA,Level up and collect DNA helices
+SHOP_EARN_4,Sopravvivi e sconfiggi altre creature,Survive and defeat other creatures
+SHOP_LOOKS,Aspetto,Looks
+SHOP_LOOKS_TEXT,Solo estetica: nessun vantaggio in partita. Si paga con il DNA guadagnato giocando.,Cosmetic only: no gameplay advantage. Paid with DNA you earn by playing.
+SHOP_SOON,Non attivo,Not active
+SHOP_UNAVAILABLE,Acquisti con denaro reale non attivi in questa versione: nessun pagamento è possibile e nessun costo verrà addebitato.,Real-money purchases are not active in this version: no payment is possible and nothing will be charged.
+SKIP,Salta,Skip
+SPEC_DETRITIVORE,Detritivoro,Detritivore
+SPEC_DETRITIVORE_D,Rende molto dai detriti e resiste all'ambiente.,Thrives on detritus and resists the environment.
+SPEC_FILTER,Filtratore,Filter feeder
+SPEC_FILTER_D,"Raccoglie il cibo da più lontano, ma fa meno danno.","Collects food from farther away, but deals less damage."
+SPEC_NONE,Nessuna,None
+SPEC_NONE_D,Nessun vantaggio e nessuno svantaggio.,No advantage and no drawback.
+SPEC_PARASITE,Parassita,Parasite
+SPEC_PARASITE_D,"I tuoi attacchi ti curano, ma hai meno vita.","Your attacks heal you, but you have less health."
+SPEC_PHOTOSYNTHETIC,Fotosintetico,Photosynthetic
+SPEC_PHOTOSYNTHETIC_D,"Ottieni energia e massa dalla luce, ma sei più lento.","Gain energy and mass from light, but you are slower."
+SPEC_SYMBIOTIC,Simbiotico,Symbiotic
+SPEC_SYMBIOTIC_D,"Cura lentamente gli alleati vicini, ma fa meno danno.","Slowly heals nearby allies, but deals less damage."
+SPEC_THERMOTROPH,Termotrofo,Thermotroph
+SPEC_THERMOTROPH_D,Cresci vicino alle bocche idrotermali.,You grow near hydrothermal vents.
+START,Inizia,Start
+STATUS_LOCAL,Profilo offline,Offline profile
+STATUS_LOST,Servizio non raggiungibile,Service unreachable
+STATUS_ONLINE,Online,Online
+STAT_ACCEL,Accelerazione,Acceleration
+STAT_AGILITY,Agilità,Agility
+STAT_CAMO,Mimetismo,Camouflage
+STAT_DAMAGE,Danno,Damage
+STAT_DARK,Visione al buio,Dark vision
+STAT_DEFENSE,Difesa,Defense
+STAT_EFFICIENCY,Efficienza,Efficiency
+STAT_ENERGY,Energia,Energy
+STAT_FEEDING,Nutrimento,Feeding
+STAT_FOV,Campo visivo,Field of view
+STAT_HEALTH,Vita,Health
+STAT_METABOLISM,Metabolismo,Metabolism
+STAT_PERCEPTION,Percezione,Perception
+STAT_REACH,Portata,Reach
+STAT_REFLECT,Spine,Thorns
+STAT_REGEN,Rigenerazione,Regeneration
+STAT_RESIST,Resistenza,Resistance
+STAT_SENSE,Sensibilità,Sensing
+STAT_SLOW,Rallentamento,Slowing
+STAT_SPEED,Velocità,Speed
+STAT_STABILITY,Stabilità,Stability
+STAT_SUPPORT,Supporto,Support
+STAT_UPKEEP,Consumo,Upkeep
+STAT_VISION,Vista,Vision
+STAT_WEIGHT,Peso,Weight
+SYM_BI,Doppia,Mirror
+SYM_MULTI,Multipla,Multi
+SYM_NONE,No,Off
+SYM_RADIAL,Radiale,Radial
+TAB_ACCOUNT,Account,Account
+TAB_BOARDS,Classifiche,Leaderboards
+TAB_LEDGER,Registro DNA,DNA ledger
+TAB_MATCHES,Partite,Matches
+TAB_STATS,Statistiche,Stats
+TIER_DEVELOPED,Sviluppato,Developed
+TIER_DOMINANT,Dominante,Dominant
+TIER_GIANT,Gigante,Giant
+TIER_MICRO,Micro,Micro
+TIER_SMALL,Piccolo,Small
+TOAST_INVITE,%s ti invita nel party,%s invites you to a party
+TOAST_REQUEST,%s vuole diventare tuo amico,%s wants to be your friend
+TUT_SHORT,Tutorial di due minuti,Two-minute tutorial
+TUT_SKIP,Salta,Skip
+TUT_START,Inizia il tutorial,Start tutorial
+TUT_TEXT,"Un breve tutorial ti insegna a muoverti, mangiare, attaccare ed evolvere. Dura circa due minuti.","A short tutorial teaches you to move, eat, attack and evolve. It takes about two minutes."
+TUT_TITLE,Prima immersione,First dive
+UNBLOCK,Sblocca,Unblock
+UNLOCKED,Sbloccato,Unlocked
+WIN_FULL,Schermo intero,Fullscreen
+WIN_WINDOW,Finestra,Windowed
+XP_PROGRESS,%s / %s XP per il prossimo livello,%s / %s XP to next level

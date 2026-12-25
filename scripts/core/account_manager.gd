@@ -1,0 +1,268 @@
+extends Node
+## Punto unico per profilo, creature, DNA e progressi. L'interfaccia non sa se il profilo è
+## online (backend) o locale (dispositivo): riceve sempre lo stesso formato.
+
+signal profile_changed
+signal signed_out
+signal dna_changed(before: int, after: int)
+
+enum Mode { NONE, LOCAL, ONLINE }
+
+const SESSION := "user://session.cfg"
+
+var mode := Mode.NONE
+var profile := {}
+var local: LocalAccount
+var api: BackendLink
+var online_ready := false        ## ultimo esito noto del backend
+
+
+func _ready() -> void:
+	api = BackendLink.new()
+	api.base_url = backend_url()
+	add_child(api)
+
+
+func backend_url() -> String:
+	var from_env := OS.get_environment("MV_BACKEND_URL")
+	if from_env != "":
+		return from_env
+	return str(SettingsManager.read("backend_url"))
+
+
+func check_backend() -> bool:
+	api.base_url = backend_url()
+	if api.base_url == "":
+		online_ready = false
+		return false
+	var res := await api.fetch("/health")
+	online_ready = res.ok
+	return online_ready
+
+
+func owned() -> Dictionary:
+	var out := {}
+	for item: String in profile.get("owned", []):
+		out[item] = true
+	return out
+
+
+func level() -> int:
+	return int(profile.get("level", 1))
+
+
+func dna() -> int:
+	return int(profile.get("dna", 0))
+
+
+func creature(id: String) -> Dictionary:
+	for c: Dictionary in profile.get("creatures", []):
+		if c.id == id:
+			return c
+	return {}
+
+
+func active_creature() -> Dictionary:
+	return creature(str(profile.get("active", "")))
+
+
+# --- accesso ---------------------------------------------------------------------
+
+## Ripristina l'ultima sessione. Restituisce "" se non ce n'è una utilizzabile, altrimenti "local" o "online".
+func restore() -> String:
+	var cfg := ConfigFile.new()
+	var has_cfg := cfg.load_encrypted_pass(SESSION, _device_key()) == OK
+	var last: String = cfg.get_value("session", "mode", "") if has_cfg else ""
+	if last == "online":
+		api.token = cfg.get_value("session", "token", "")
+		if await check_backend():
+			var res := await api.fetch("/v1/profile")
+			if not res.ok and res.get("status", 0) == 401 and cfg.get_value("session", "secret", "") != "":
+				res = await _guest_login(cfg.get_value("session", "secret"))
+			if res.ok:
+				_set_profile(res.profile, Mode.ONLINE)
+				return "online"
+		return "offline"       # account online esistente ma servizio non raggiungibile
+	if LocalAccount.exists() and use_local():
+		return "local"
+	return ""
+
+
+func use_local() -> bool:
+	var acc := LocalAccount.new()
+	if not acc.load_from_disk():
+		return false
+	local = acc
+	_set_profile(local.profile(), Mode.LOCAL)
+	_store({"mode": "local"})
+	return true
+
+
+func create_local(player_name: String) -> void:
+	local = LocalAccount.new()
+	local.create(_clean(player_name))
+	_set_profile(local.profile(), Mode.LOCAL)
+	_store({"mode": "local"})
+
+
+func create_guest(player_name: String) -> Dictionary:
+	var res := await api.post("/v1/auth/guest", {"name": player_name})
+	if res.ok:
+		_store({"mode": "online", "token": res.token, "secret": res.secret})
+	return await _enter(res)
+
+
+func _guest_login(secret: String) -> Dictionary:
+	var res := await api.post("/v1/auth/guest", {"secret": secret})
+	if not res.ok:
+		return res
+	_store({"token": res.token})
+	api.token = res.token
+	return await api.fetch("/v1/profile")
+
+
+func login(username: String, password: String) -> Dictionary:
+	var res := await api.post("/v1/auth/login", {"username": username, "password": password})
+	if res.ok:
+		_store({"mode": "online", "token": res.token, "secret": ""})
+	return await _enter(res)
+
+
+func register(username: String, password: String) -> Dictionary:
+	if mode != Mode.ONLINE:
+		api.token = ""
+	var res := await api.post("/v1/auth/register", {"username": username, "password": password})
+	if res.ok:
+		_store({"mode": "online", "token": res.token, "secret": ""})
+	return await _enter(res)
+
+
+func recover(username: String, code: String, password: String) -> Dictionary:
+	var res := await api.post("/v1/auth/recover", {"username": username, "code": code, "password": password})
+	if res.ok:
+		_store({"mode": "online", "token": res.token, "secret": ""})
+	return await _enter(res)
+
+
+func _enter(res: Dictionary) -> Dictionary:
+	if not res.ok:
+		return res
+	api.token = res.token
+	var got := await api.fetch("/v1/profile")
+	if got.ok:
+		local = null
+		_set_profile(got.profile, Mode.ONLINE)
+	got["recovery"] = res.get("recovery", "")
+	return got
+
+
+func logout() -> void:
+	if mode == Mode.ONLINE:
+		await api.post("/v1/auth/logout")
+	api.token = ""
+	local = null
+	profile = {}
+	mode = Mode.NONE
+	if FileAccess.file_exists(SESSION):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SESSION))
+	signed_out.emit()
+
+
+func _device_key() -> String:
+	return "mv" + OS.get_unique_id() if OS.has_feature("pc") else "mv-session"
+
+
+func _store(values: Dictionary) -> void:
+	if LocalAccount.testing_path != "":
+		return
+	var cfg := ConfigFile.new()
+	cfg.load_encrypted_pass(SESSION, _device_key())
+	for key: String in values:
+		cfg.set_value("session", key, values[key])
+	cfg.save_encrypted_pass(SESSION, _device_key())
+
+
+func _clean(raw: String) -> String:
+	var out := Blueprint.clean_name(raw)
+	return out.left(16) if out != "" else "Cell"
+
+
+func _set_profile(p: Dictionary, p_mode: Mode) -> void:
+	var before := dna()
+	var had := not profile.is_empty()
+	for c: Dictionary in p.creatures:
+		c.blueprint = Blueprint.sanitize(c.blueprint)
+	profile = p
+	mode = p_mode
+	profile_changed.emit()
+	if had and before != dna():
+		dna_changed.emit(before, dna())
+
+
+func _apply(res: Dictionary) -> Dictionary:
+	if res.get("ok", false) and res.has("profile"):
+		_set_profile(res.profile, mode)
+	return res
+
+
+# --- operazioni -------------------------------------------------------------------
+
+func refresh() -> void:
+	if local:
+		_set_profile(local.profile(), Mode.LOCAL)
+	elif mode == Mode.ONLINE:
+		_apply(await api.fetch("/v1/profile"))
+
+
+func buy(items: Array) -> Dictionary:
+	return _apply(local.buy(items) if local else await api.post("/v1/shop/buy", {"items": items}))
+
+
+func save_creature(bp: Dictionary, buy_missing: bool) -> Dictionary:
+	var clean := Blueprint.sanitize(bp)
+	return _apply(local.save_creature(clean, buy_missing) if local else await api.post("/v1/creatures/save", {"blueprint": clean, "buy": buy_missing}))
+
+
+func set_active(id: String) -> Dictionary:
+	return _apply(local.set_active(id) if local else await api.post("/v1/creatures/active", {"id": id}))
+
+
+func delete_creature(id: String) -> Dictionary:
+	return _apply(local.delete_creature(id) if local else await api.post("/v1/creatures/delete", {"id": id}))
+
+
+func creature_history(id: String) -> Array:
+	if local:
+		return local.d.history.get(id, [])
+	var res := await api.post("/v1/creatures/history", {"id": id})
+	return res.get("versions", [])
+
+
+func claim(kind: String, id: String) -> Dictionary:
+	return _apply(local.claim(kind, id) if local else await api.post("/v1/%ss/claim" % kind, {"id": id}))
+
+
+func ledger() -> Array:
+	if local:
+		var rows: Array = local.d.ledger.slice(-100)
+		rows.reverse()
+		return rows
+	return (await api.fetch("/v1/ledger")).get("entries", [])
+
+
+func matches() -> Array:
+	return local.d.matches if local else (await api.fetch("/v1/matches")).get("matches", [])
+
+
+func leaderboard(stat: String, scope: String) -> Dictionary:
+	return await api.post("/v1/leaderboard", {"stat": stat, "scope": scope})
+
+
+func update_profile(changes: Dictionary) -> Dictionary:
+	if local:
+		if changes.has("name"):
+			local.d.name = _clean(changes.name)
+		if changes.has("avatar"):
+			local.d.avatar = changes.avatar
+		return _apply(local._done())
+	return _apply(await api.post("/v1/profile", changes))

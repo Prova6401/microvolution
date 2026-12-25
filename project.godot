@@ -13,6 +13,16 @@ boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/show_image=false
 config/quit_on_go_back=false
 
+[autoload]
+
+SettingsManager="*res://scripts/core/settings_manager.gd"
+LocalizationManager="*res://scripts/core/localization_manager.gd"
+AudioManager="*res://scripts/audio/audio_manager.gd"
+AccountManager="*res://scripts/core/account_manager.gd"
+PartyManager="*res://scripts/party/party_manager.gd"
+NetworkManager="*res://scripts/networking/network_manager.gd"
+SceneManager="*res://scripts/core/scene_manager.gd"
+
 [debug]
 
 gdscript/warnings/untyped_declaration=0
@@ -28,6 +38,13 @@ window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
+
+[importer_defaults]
+
+texture={
+"mipmaps/generate": true,
+"process/fix_alpha_border": true
+}
 
 [input_devices]
 

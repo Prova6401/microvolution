@@ -1,0 +1,250 @@
+class_name Onboarding
+extends Control
+## Primo avvio: filmato in-engine, lingua, tipo di profilo, nome, introduzione al DNA, prima creatura.
+
+var step := ""
+var _water: WaterBackground
+var _life: Aquarium
+var _cell: CreatureDisplay
+var _logo: Logo
+var _box: Control
+var _t := 0.0
+var _choice := ""
+var _lines: Label
+var _skip: GlassButton
+var _busy := false
+
+
+func _ready() -> void:
+	step = get_meta("args", {}).get("step", "cinematic")
+	_water = WaterBackground.new()
+	add_child(_water)
+	_life = Aquarium.new()
+	_life.area = size
+	add_child(_life)
+	_life.populate(9, 21)
+	_life.plant_weeds(18)
+	_cell = CreatureDisplay.make(Blueprint.default_creature("Primordia"), Vector2(320, 240))
+	_cell.swim = 0.5
+	add_child(_cell)
+	_logo = Logo.make(62)
+	_logo.reveal = 0.0
+	add_child(_logo)
+	_box = Control.new()
+	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(UI.full(_box))
+	resized.connect(_place)
+	AudioManager.music("menu")
+	AudioManager.ambience("surface")
+	_place()
+	if step == "cinematic":
+		_water.brightness = 0.05
+		_life.modulate.a = 0.0
+		_cell.modulate.a = 0.0
+		_lines = UI.label("", "title")
+		_lines.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_lines.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		_lines.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_lines.position.y -= 130
+		_box.add_child(_lines)
+		_skip = UI.icon_button("next", "SKIP", _end_cinematic, 56)
+		_skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		_skip.position = size - Vector2(84, 80)
+		_box.add_child(_skip)
+	else:
+		_logo.reveal = 1.0
+		_show(step)
+
+
+func rebuild() -> void:
+	if step != "cinematic":
+		_show(step)
+
+
+func _place() -> void:
+	if _logo == null:
+		return
+	_life.area = size
+	_logo.size = Vector2(size.x, 90)
+	_logo.position = Vector2(0, size.y * (0.16 if step == "cinematic" else 0.055))
+	var s := Vector2(size.x * 0.42, size.y * 0.5) if step == "cinematic" else Vector2(size.x * 0.36, size.y * 0.42)
+	_cell.size = s
+	_cell.position = Vector2((size.x - s.x) * 0.5, size.y * 0.32) if step == "cinematic" else Vector2(size.x * 0.05, size.y * 0.32)
+
+
+## Filmato: discesa nell'acqua scura, vita intorno, zoom sulla cellula primordiale, titolo.
+func _process(delta: float) -> void:
+	if step != "cinematic":
+		return
+	_t += delta
+	var calm := UI.reduced_motion()
+	_water.cam.y = 0.0 if calm else minf(_t, 9.0) * 95.0
+	_water.brightness = 0.08 + 0.92 * smoothstep(0.4, 6.0, _t)
+	_water.zoom = 1.0 + (0.0 if calm else 0.7 * smoothstep(6.0, 10.5, _t))
+	_life.modulate.a = smoothstep(2.2, 4.4, _t) * (1.0 - 0.45 * smoothstep(8.0, 10.0, _t))
+	if not calm:
+		var z := 0.7 + 0.45 * smoothstep(1.0, 10.0, _t)
+		_life.scale = Vector2.ONE * z
+		_life.position = size * 0.5 * (1.0 - z) + Vector2(0, (1.0 - smoothstep(1.0, 7.0, _t)) * 180.0)
+	_cell.modulate.a = smoothstep(6.4, 8.2, _t)
+	_cell.fill = 0.25 + 0.6 * smoothstep(6.4, 10.5, _t)
+	_cell._fit()
+	_logo.reveal = clampf((_t - 10.2) / 2.0, 0.0, 1.0)
+	if _logo.reveal > 0.0 and _logo.reveal < 0.06:
+		AudioManager.sfx("evolve", -6.0)
+	if _t > 14.6:
+		_end_cinematic()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if step == "cinematic" and (e is InputEventKey or e is InputEventJoypadButton) and e.pressed:
+		_end_cinematic()
+
+
+func _end_cinematic() -> void:
+	if step != "cinematic":
+		return
+	SettingsManager.write("intro_seen", true)
+	step = "language"
+	set_process(false)
+	_life.scale = Vector2.ONE
+	_life.position = Vector2.ZERO
+	_life.modulate.a = 1.0
+	_water.brightness = 0.9
+	_water.zoom = 1.0
+	_logo.reveal = 1.0
+	_cell.modulate.a = 1.0
+	_cell.fill = 0.78
+	_place()
+	_cell._fit()
+	_show("language")
+
+
+# --- passi ----------------------------------------------------------------------------
+
+func _show(id: String) -> void:
+	step = id
+	UI.clear(_box)
+	_place()
+	var v := UI.vbox(UI.S4)
+	var panel := UI.panel(UI.Glass.DEEP, UI.S6)
+	panel.custom_minimum_size.x = minf(560.0, size.x - 40.0)
+	panel.add_child(v)
+	call("_step_" + id, v)
+	var holder := CenterContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.anchor_left = 0.42
+	holder.anchor_right = 1.0
+	holder.anchor_bottom = 1.0
+	holder.offset_top = 60
+	holder.add_child(panel)
+	_box.add_child(holder)
+	UI.appear(panel)
+	SceneManager._focus_first.call_deferred(v)
+
+
+func _choice_button(icon_name: String, title: String, text: String, action: Callable) -> GlassButton:
+	var info := UI.vbox(2, [UI.label(title, "body"), UI.label(text, "small", UI.MUTED, true)])
+	UI.expand(info)
+	var b := GlassButton.new()
+	b.setup("")
+	b.set_content(UI.hbox(UI.S4, [UI.icon(icon_name, 30, UI.ACCENT), info]), Vector4(18, 14, 18, 14))
+	b.pressed.connect(action)
+	return b
+
+
+func _step_language(v: VBoxContainer) -> void:
+	v.add_child(UI.label("ONB_LANGUAGE", "title"))
+	for code: String in LocalizationManager.LANGUAGES:
+		var b := UI.button(LocalizationManager.LANGUAGES[code], "globe", "primary" if code == LocalizationManager.current() else "normal", func() -> void:
+			step = "account"
+			if LocalizationManager.current() == code:
+				_show("account")
+			LocalizationManager.choose(code))
+		v.add_child(b)
+	v.add_child(UI.label("ONB_LANGUAGE_NOTE", "small", UI.MUTED, true))
+
+
+func _step_offline(v: VBoxContainer) -> void:
+	v.add_child(UI.label("ONB_OFFLINE", "title"))
+	v.add_child(UI.label("ONB_OFFLINE_TEXT", "body", UI.MUTED, true))
+	v.add_child(UI.button("RETRY", "reset", "primary", func() -> void:
+		if await AccountManager.restore() == "online":
+			SceneManager.go("menu", {})
+		else:
+			SceneManager.toast(tr("ERR_NETWORK"), "offline", UI.WARN)))
+	v.add_child(UI.button("ONB_PLAY_LOCAL", "offline", "normal", func() -> void:
+		if AccountManager.use_local():
+			SceneManager.go("menu", {})
+		else:
+			_choice = "local"
+			_show("name")))
+
+
+func _step_account(v: VBoxContainer) -> void:
+	v.add_child(UI.label("ONB_ACCOUNT", "title"))
+	var status := UI.label("ONB_CHECKING", "small", UI.MUTED, true)
+	var guest := _choice_button("globe", "ONB_GUEST", "ONB_GUEST_TEXT", func() -> void:
+		_choice = "guest"
+		_show("name"))
+	var login := _choice_button("user_plus", "ONB_LOGIN", "ONB_LOGIN_TEXT", func() -> void:
+		if await AccountForms.open("login"):
+			if AccountManager.profile.creatures.is_empty():
+				_show("dna")
+			else:
+				SceneManager.go("menu", {}))
+	guest.disabled = true
+	login.disabled = true
+	v.add_child(guest)
+	v.add_child(login)
+	v.add_child(_choice_button("offline", "ONB_LOCAL", "ONB_LOCAL_TEXT", func() -> void:
+		_choice = "local"
+		_show("name")))
+	v.add_child(status)
+	var ok := await AccountManager.check_backend()
+	if is_instance_valid(status):
+		guest.disabled = not ok
+		login.disabled = not ok
+		status.text = "ONB_ONLINE_OK" if ok else "ONB_ONLINE_NO"
+		status.add_theme_color_override("font_color", UI.good() if ok else UI.WARN)
+
+
+func _step_name(v: VBoxContainer) -> void:
+	v.add_child(UI.label("ONB_NAME", "title"))
+	v.add_child(UI.label("ONB_NAME_TEXT", "body", UI.MUTED, true))
+	var f := UI.field(tr("ACC_USERNAME"))
+	f.max_length = 16
+	v.add_child(f)
+	var go := func(_x: String = "") -> void:
+		var n := f.text.strip_edges()
+		if n.length() < 3 or Blueprint.clean_name(n) != n:
+			SceneManager.check({"error": "ERR_USERNAME"})
+			return
+		if _busy:
+			return
+		_busy = true
+		var ok := true
+		if _choice == "guest":
+			ok = SceneManager.check(await AccountManager.create_guest(n))
+		else:
+			AccountManager.create_local(n)
+		_busy = false
+		if ok:
+			_show("dna")
+	f.text_submitted.connect(go)
+	v.add_child(UI.hbox(UI.S3, [UI.button("BACK", "back", "normal", func() -> void: _show("account")), UI.spacer(), UI.button("CONTINUE", "next", "primary", go)]))
+
+
+func _step_dna(v: VBoxContainer) -> void:
+	AudioManager.ui("unlock")
+	var count := UI.label("0", "display", UI.DNA)
+	var row := UI.hbox(UI.S3, [UI.icon("dna", 56, UI.DNA), count])
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(UI.label("ONB_DNA", "title"))
+	v.add_child(row)
+	var tw := count.create_tween()
+	tw.tween_method(func(x: float) -> void: count.text = LocalizationManager.number(x), 0.0, float(AccountManager.dna()), 0.1 if UI.reduced_motion() else 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	for item: Array in [["dna", "ONB_DNA_1", UI.DNA], ["star", "ONB_DNA_2", UI.WARN], ["mass", "ONB_DNA_3", UI.ACCENT]]:
+		v.add_child(UI.hbox(UI.S3, [UI.icon(item[0], 26, item[2]), UI.expand(UI.label(item[1], "body", UI.TEXT, true))]))
+	v.add_child(UI.button("ONB_CREATE", "creature", "primary", func() -> void:
+		SceneManager.go("editor", {"onboarding": true, "blueprint": Blueprint.default_creature(AccountManager.profile.name)})))

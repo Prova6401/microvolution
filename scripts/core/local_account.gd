@@ -1,0 +1,281 @@
+class_name LocalAccount
+extends RefCounted
+## Profilo salvato SOLO su questo dispositivo, per giocare offline.
+## Applica le stesse regole del backend ma è un'economia separata: niente di ciò che
+## contiene viene mai accreditato a un account online.
+
+const PATH := "user://local_profile.json"
+const VERSION := 1
+
+static var testing_path := ""          ## solo per i test: evita di toccare il profilo reale
+
+var path := testing_path if testing_path != "" else PATH
+var d := {}
+
+
+static func exists(p_path: String = PATH) -> bool:
+	return FileAccess.file_exists(p_path)
+
+
+func load_from_disk() -> bool:
+	for candidate: String in [path, path + ".bak"]:
+		var f := FileAccess.open(candidate, FileAccess.READ)
+		if f == null:
+			continue
+		var raw: Variant = JSON.parse_string(f.get_as_text())
+		if raw is Dictionary and raw.has("dna") and raw.has("ledger"):
+			d = raw
+			d.dna = int(d.dna)
+			d.xp = int(d.xp)
+			for c: Dictionary in d.creatures:
+				c.blueprint = Blueprint.sanitize(c.blueprint)
+			return true
+	return false
+
+
+## Scrittura atomica con copia di riserva: un'interruzione non può rovinare il profilo.
+func save_to_disk() -> void:
+	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if f == null:
+		push_error("Profilo locale non salvabile: %s" % error_string(FileAccess.get_open_error()))
+		return
+	f.store_string(JSON.stringify(d))
+	f.close()
+	if FileAccess.file_exists(path):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".bak"))
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path))
+
+
+func create(player_name: String) -> void:
+	d = {"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "name": player_name, "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0,
+		"xp": 0, "dna": 0, "active": "", "owned": Array(Catalog.starter_items()), "creatures": [], "stats": {}, "progress": {}, "ledger": [], "commits": [], "matches": [], "history": {}}
+	record(int(Catalog.num("economy/starting_dna")), "grant", "signup", "signup:" + d.id)
+	save_to_disk()
+
+
+func level() -> int:
+	return Progression.level_from_xp(d.xp)
+
+
+func owned() -> Dictionary:
+	var out := {}
+	for item: String in d.owned:
+		out[item] = true
+	return out
+
+
+func _has_idem(idem: String) -> bool:
+	return d.ledger.any(func(e: Dictionary) -> bool: return e.idem == idem)
+
+
+func record(amount: int, type: String, reason: String, idem: String) -> bool:
+	if d.dna + amount < 0 or _has_idem(idem):
+		return false
+	d.ledger.append({"id": Crypto.new().generate_random_bytes(8).hex_encode(), "amount": amount, "type": type, "reason": reason, "created_at": Time.get_unix_time_from_system() * 1000.0,
+		"balance_before": d.dna, "balance_after": d.dna + amount, "idem": idem})
+	d.dna += amount
+	# Comprime solo le voci di partita più vecchie: gli id univoci degli acquisti restano per sempre.
+	if d.ledger.size() > 1500:
+		for i in d.ledger.size():
+			if d.ledger[i].type == "match":
+				d.ledger.remove_at(i)
+				break
+	return true
+
+
+func add_xp(amount: int) -> void:
+	if amount <= 0:
+		return
+	var before := level()
+	d.xp += amount
+	for l in range(before + 1, level() + 1):
+		record(Progression.level_up_dna(l), "level", "level:%d" % l, "level:%d" % l)
+
+
+func bump(stat: String, value: float) -> void:
+	if value <= 0.0:
+		return
+	var is_max := stat in MissionRules.MAX_STATS
+	d.stats[stat] = maxf(d.stats.get(stat, 0.0), value) if is_max else float(d.stats.get(stat, 0.0)) + value
+	var now := Time.get_unix_time_from_system()
+	for id in MissionRules.active(now):
+		var m: Dictionary = Catalog.missions[id]
+		if m.stat == stat:
+			var key := id + "|" + MissionRules.period(m.cat, now)
+			var row: Array = d.progress.get(key, [0.0, false])
+			row[0] = maxf(row[0], value) if is_max else float(row[0]) + value
+			d.progress[key] = row
+
+
+func profile() -> Dictionary:
+	var now := Time.get_unix_time_from_system()
+	var missions := []
+	for id in MissionRules.active(now):
+		var m: Dictionary = Catalog.missions[id]
+		var row: Array = d.progress.get(id + "|" + MissionRules.period(m.cat, now), [0.0, false])
+		missions.append({"id": id, "progress": minf(row[0], float(m.goal)), "claimed": row[1]})
+	var ach := []
+	for id: String in Catalog.achievements:
+		ach.append({"id": id, "progress": minf(d.stats.get(Catalog.achievements[id].stat, 0.0), float(Catalog.achievements[id].goal)), "claimed": _has_idem("achievement:" + id)})
+	var found := []
+	for e: Dictionary in d.ledger:
+		if e.type == "discovery":
+			found.append(e.reason)
+	return {"id": d.id, "name": d.name, "avatar": d.avatar, "guest": true, "local": true, "friend_code": "", "created": d.created, "xp": d.xp, "level": level(), "dna": d.dna, "active": d.active,
+		"privacy": {}, "owned": d.owned.duplicate(), "creatures": d.creatures.duplicate(true), "missions": missions, "achievements": ach, "stats": d.stats.duplicate(), "discovered": found}
+
+
+func _done(error: String = "") -> Dictionary:
+	if error != "":
+		return {"ok": false, "error": error}
+	save_to_disk()
+	return {"ok": true, "profile": profile()}
+
+
+func buy(items: Array) -> Dictionary:
+	var error := _buy(items)
+	return _done(error)
+
+
+func _buy(items: Array) -> String:
+	var have := owned()
+	var total := 0
+	var todo := {}
+	for item: String in items:
+		if have.has(item) or todo.has(item):
+			continue
+		var info := Catalog.item_info(item)
+		if info.is_empty():
+			return "ERR_ITEM"
+		if int(info.level) > level():
+			return "ERR_LEVEL"
+		total += int(info.cost)
+		todo[item] = int(info.cost)
+	if total > d.dna:
+		return "ERR_DNA"
+	for item: String in todo:
+		if todo[item] > 0:
+			record(-todo[item], "purchase", item, "item:" + item)
+		d.owned.append(item)
+		bump("specializations" if item.begins_with("spec:") else "parts_unlocked", 1.0)
+	return ""
+
+
+func find_creature(id: String) -> Dictionary:
+	for c: Dictionary in d.creatures:
+		if c.id == id:
+			return c
+	return {}
+
+
+func save_creature(raw: Dictionary, buy_missing: bool) -> Dictionary:
+	var bp := Blueprint.sanitize(raw)
+	bp["owner"] = d.id
+	var everything := owned()
+	for item in Blueprint.required_items(bp):
+		everything[item] = true
+	var error := Blueprint.validate(bp, everything, level())
+	if error != "":
+		return _done(error)
+	var old := find_creature(bp.id)
+	if old.is_empty() and d.creatures.size() >= Progression.creature_slots(level()):
+		return _done("ERR_SLOTS")
+	var missing := Blueprint.missing_items(bp, owned())
+	if not missing.is_empty():
+		error = _buy(Array(missing)) if buy_missing else "ERR_BP_OWNED"
+		if error != "":
+			return _done(error)
+	var now := Time.get_unix_time_from_system() * 1000.0
+	if old.is_empty():
+		d.creatures.append({"id": bp.id, "name": bp.name, "blueprint": bp, "created": now, "updated": now, "xp": 0, "seconds": 0, "best_mass": 0.0, "versions": 0})
+		bump("species_created", 1.0)
+	elif JSON.stringify(old.blueprint) != JSON.stringify(bp):
+		var log: Array = d.history.get(bp.id, [])
+		log.push_front({"version": int(old.versions) + 1, "created": now, "blueprint": old.blueprint})
+		d.history[bp.id] = log.slice(0, 20)
+		old.versions = int(old.versions) + 1
+		old.blueprint = bp
+		old.name = bp.name
+		old.updated = now
+	if d.active == "":
+		d.active = bp.id
+	return _done()
+
+
+func set_active(id: String) -> Dictionary:
+	if find_creature(id).is_empty():
+		return _done("ERR_CREATURE")
+	d.active = id
+	return _done()
+
+
+func delete_creature(id: String) -> Dictionary:
+	if find_creature(id).is_empty():
+		return _done("ERR_CREATURE")
+	if d.creatures.size() <= 1:
+		return _done("ERR_LAST_CREATURE")
+	d.creatures = d.creatures.filter(func(c: Dictionary) -> bool: return c.id != id)
+	d.history.erase(id)
+	if d.active == id:
+		d.active = d.creatures[0].id
+	return _done()
+
+
+func claim(kind: String, id: String) -> Dictionary:
+	if kind == "achievement":
+		var a: Dictionary = Catalog.achievements.get(id, {})
+		if a.is_empty():
+			return _done("ERR_MISSION")
+		if d.stats.get(a.stat, 0.0) < float(a.goal):
+			return _done("ERR_MISSION_PROGRESS")
+		if not record(int(a.dna), "achievement", id, "achievement:" + id):
+			return _done("ERR_MISSION_CLAIMED")
+		add_xp(int(a.xp))
+		return _done()
+	var now := Time.get_unix_time_from_system()
+	if not MissionRules.active(now).has(id):
+		return _done("ERR_MISSION")
+	var m: Dictionary = Catalog.missions[id]
+	var key := id + "|" + MissionRules.period(m.cat, now)
+	var row: Array = d.progress.get(key, [0.0, false])
+	if row[0] < float(m.goal):
+		return _done("ERR_MISSION_PROGRESS")
+	if row[1]:
+		return _done("ERR_MISSION_CLAIMED")
+	d.progress[key] = [row[0], true]
+	record(int(m.dna), "mission", id, "mission:" + key)
+	add_xp(int(m.xp))
+	return _done()
+
+
+## Ricompense della partita offline, consegnate dallo stesso GameServer usato online.
+func commit(id: String, b: Dictionary) -> Dictionary:
+	if not d.commits.has(id):
+		d.commits.append(id)
+		d.commits = d.commits.slice(-300)
+		if int(b.dna) > 0:
+			record(int(b.dna), "match", "gameplay", "match:" + id)
+		for stat: String in b.counters:
+			bump(stat, float(b.counters[stat]))
+		for biome: String in b.discoveries:
+			if record(int(Catalog.num("economy/biome_discovery_dna")), "discovery", biome, "discover:" + biome):
+				add_xp(int(Catalog.num("economy/biome_discovery_xp")))
+		add_xp(int(b.xp))
+		var c := find_creature(str(b.get("creature", "")))
+		if not c.is_empty():
+			c.xp = int(c.xp) + roundi(int(b.xp) * Catalog.num("progression/creature_xp_share"))
+			c.seconds = int(c.seconds) + roundi(b.counters.get("survival_s", 0.0))
+			c.best_mass = maxf(c.best_mass, b.counters.get("max_mass", 0.0))
+		var key := id.get_slice(":", 0)
+		var now := Time.get_unix_time_from_system() * 1000.0
+		if d.matches.is_empty() or d.matches[0].key != key:
+			d.matches.push_front({"key": key, "server_id": "offline", "started_at": now, "updated_at": now, "dna": 0, "xp": 0, "max_mass": 0.0, "kills": 0})
+			d.matches = d.matches.slice(0, 30)
+		var match_row: Dictionary = d.matches[0]
+		match_row.updated_at = now
+		match_row.dna += int(b.dna)
+		match_row.xp += int(b.xp)
+		match_row.max_mass = maxf(match_row.max_mass, b.counters.get("max_mass", 0.0))
+		match_row.kills += int(b.counters.get("kills", 0))
+		save_to_disk()
+	return {"ok": true, "dna": d.dna, "xp": d.xp, "level": level()}

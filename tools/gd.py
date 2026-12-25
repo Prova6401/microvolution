@@ -29,7 +29,27 @@ def godot():
     sys.exit("Godot non trovato: imposta la variabile d'ambiente GODOT")
 
 
+def refresh_classes():
+    """Rigenera il registro delle classi globali senza aprire l'editor (molto più rapido di --import)."""
+    path = os.path.join(ROOT, ".godot", "global_script_class_cache.cfg")
+    if not os.path.isdir(os.path.dirname(path)):
+        return
+    rows = []
+    for f in sorted(glob.glob(os.path.join(ROOT, "**", "*.gd"), recursive=True)):
+        head = open(f, encoding="utf-8").read(2000)
+        name = re.search(r"^class_name\s+(\w+)", head, re.M)
+        if name:
+            base = re.search(r"^(?:class_name\s+\w+\s+)?extends\s+(\w+)", head, re.M)
+            rel = os.path.relpath(f, ROOT).replace(os.sep, "/")
+            rows.append('{\n"base": &"%s",\n"class": &"%s",\n"icon": "",\n"is_abstract": false,\n"is_tool": false,\n"language": &"GDScript",\n"path": "res://%s"\n}' % (base.group(1) if base else "RefCounted", name.group(1), rel))
+    text = "list=[" + ", ".join(rows) + "]\n"
+    if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
+        with open(path, "w", encoding="utf-8", newline="\n") as out:
+            out.write(text)
+
+
 def run(args, limit=40.0, shot=False, out=sys.stdout, max_lines=400):
+    refresh_classes()
     cmd = [godot(), "--path", ROOT]
     cmd += ["--position", "6000,6000", "--audio-driver", "Dummy"] if shot else ["--headless"]
     proc = subprocess.Popen(cmd + args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")

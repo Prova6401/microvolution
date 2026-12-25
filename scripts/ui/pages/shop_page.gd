@@ -1,0 +1,62 @@
+extends MenuPage
+## Negozio. I pacchetti DNA richiedono un fornitore di pagamento reale: finché non è configurato
+## la pagina lo dice e nessun acquisto viene simulato.
+
+
+func build() -> void:
+	header("NAV_SHOP", [MenuPage.dna_label(AccountManager.dna())])
+	var line := UI.hbox(UI.S4)
+	UI.expand(line, true)
+	add_child(line)
+	var left := panel(line, 1.4)
+	left.add_child(UI.label("SHOP_LOOKS", "heading"))
+	left.add_child(UI.label("SHOP_LOOKS_TEXT", "small", UI.MUTED, true))
+	var grid := UI.flow(UI.S2)
+	left.add_child(grid)
+	var bp: Dictionary = AccountManager.active_creature().get("blueprint", Blueprint.default_creature())
+	var owned := AccountManager.owned()
+	for id: String in Catalog.patterns:
+		if not owned.has("pattern:" + id):
+			grid.add_child(_item("pattern:" + id, "PATTERN_" + id.to_upper(), PartThumb.skin(bp, id, "membrane", Vector2(120, 78))))
+	for id: String in Catalog.materials:
+		if not owned.has("material:" + id):
+			grid.add_child(_item("material:" + id, "MATERIAL_" + id.to_upper(), PartThumb.skin(bp, bp.pattern.id, id, Vector2(120, 78))))
+	for def in Catalog.parts_in("deco"):
+		if not owned.has(def.id):
+			grid.add_child(_item(def.id, def.title_key(), PartThumb.part(def.id, bp.colors, Vector2(120, 78))))
+	if grid.get_child_count() == 0:
+		left.add_child(UI.empty_state("check", "SHOP_ALL_OWNED"))
+	var right := panel(line)
+	right.add_child(UI.label("SHOP_DNA", "heading"))
+	right.add_child(UI.label("SHOP_UNAVAILABLE", "small", UI.WARN, true))
+	for pack: Dictionary in Catalog.shop.dna_packs:
+		var b := UI.button("SHOP_SOON", "", "normal")
+		b.disabled = true
+		var r := MenuPage.row("dna", "%s DNA" % LocalizationManager.number(int(pack.dna)), "", [b], UI.DNA)
+		right.add_child(r)
+	right.add_child(UI.separator())
+	right.add_child(UI.label("SHOP_EARN", "heading"))
+	for e: Array in [["missions", "SHOP_EARN_1"], ["map", "SHOP_EARN_2"], ["star", "SHOP_EARN_3"], ["ab_bite", "SHOP_EARN_4"]]:
+		right.add_child(UI.hbox(UI.S3, [UI.icon(e[0], 24, UI.ACCENT), UI.expand(UI.label(e[1], "small", UI.MUTED, true))]))
+
+
+func _item(item: String, title: String, preview: Control) -> Control:
+	var info := Catalog.item_info(item)
+	var locked := int(info.level) > AccountManager.level()
+	var price: Control = UI.label(tr("LEVEL_SHORT") % int(info.level), "small", UI.WARN) if locked else MenuPage.dna_label(int(info.cost))
+	price.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var name_label := UI.label(title, "small")
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var b := GlassButton.new()
+	b.setup("")
+	b.set_content(UI.vbox(3, [preview, name_label, price]), Vector4(8, 8, 8, 9))
+	b.min_size(140)
+	b.pressed.connect(func() -> void:
+		if locked:
+			SceneManager.toast(tr("ED_LOCKED") % int(info.level), "lock", UI.WARN)
+		elif int(info.cost) > AccountManager.dna():
+			SceneManager.check({"error": "ERR_DNA"})
+		elif await SceneManager.confirm(tr(title), tr("SHOP_CONFIRM") % LocalizationManager.number(int(info.cost)), "ED_UNLOCK"):
+			if SceneManager.check(await AccountManager.buy([item]), "UNLOCKED"):
+				AudioManager.ui("unlock"))
+	return b
