@@ -20,10 +20,13 @@ func build() -> void:
 	side.custom_minimum_size.x = 420 if not menu.compact else 350
 	v.add_child(UI.label("NAV_PLAY", "heading"))
 	var online := AccountManager.mode == AccountManager.Mode.ONLINE
-	var quick := _mode("play", "MODE_QUICK", "MODE_QUICK_D" if online else "MODE_NEEDS_ONLINE", _quick_play, "primary")
+	var quick := _mode("friends", "MODE_FRIENDS", "MODE_FRIENDS_D", _friends, "primary")
 	v.add_child(quick)
-	v.add_child(_mode("server", "MODE_BROWSER", "MODE_BROWSER_D", _browser))
-	v.add_child(_mode("party", "MODE_PARTY", "MODE_PARTY_D", func() -> void: menu.open("party")))
+	if online:
+		quick = _mode("play", "MODE_QUICK", "MODE_QUICK_D", _quick_play, "primary")
+		v.add_child(quick)
+		v.add_child(_mode("server", "MODE_BROWSER", "MODE_BROWSER_D", _browser))
+		v.add_child(_mode("party", "MODE_PARTY", "MODE_PARTY_D", func() -> void: menu.open("party")))
 	v.add_child(UI.separator())
 	v.add_child(_mode("offline", "MODE_OFFLINE", "MODE_OFFLINE_D" if not online else "MODE_OFFLINE_ONLINE_D", _offline))
 	v.add_child(_mode("test", "MODE_SANDBOX", "MODE_SANDBOX_D", func() -> void: SceneManager.go("world", {"sandbox": true, "blueprint": AccountManager.active_creature().blueprint})))
@@ -64,6 +67,45 @@ func _mode(icon_name: String, title: String, text: String, action: Callable, kin
 	b.set_content(UI.hbox(UI.S3, [UI.icon(icon_name, 28, UI.ACCENT if kind != "primary" else UI.TEXT), info]), Vector4(16, 12, 16, 13))
 	b.pressed.connect(action)
 	return b
+
+
+## Stanza tra amici: basta lo stesso codice. Il primo che entra ospita la partita sul proprio dispositivo.
+func _friends() -> void:
+	if OS.has_feature("web"):
+		SceneManager.toast(tr("FR_NO_WEB"), "warning", UI.WARN)
+		return
+	var v := UI.vbox(UI.S3, [UI.label("MODE_FRIENDS", "heading"), UI.label("FR_HOW", "small", UI.MUTED, true)])
+	var f := UI.field(tr("FR_CODE_HINT"))
+	f.max_length = 12
+	f.text = str(SettingsManager.read("room_code"))
+	f.text_changed.connect(func(t: String) -> void:
+		var c := FriendsRoom.clean_code(t)
+		if c != t:
+			var at := f.caret_column
+			f.text = c
+			f.caret_column = mini(at, c.length()))
+	v.add_child(UI.hbox(UI.S2, [f, UI.icon_button("random", tr("FR_NEW_CODE"), func() -> void: f.text = FriendsRoom.random_code(), 52), UI.icon_button("copy", tr("COPY"), func() -> void:
+		DisplayServer.clipboard_set(f.text)
+		SceneManager.toast(tr("COPIED"), "check"), 52)]))
+	v.add_child(UI.label("FR_STYLE", "small", UI.MUTED))
+	var state := {"coop": SettingsManager.read("room_coop")}
+	var seg := Segmented.new([[true, "FR_COOP"], [false, "FR_RIVALS"]], state.coop)
+	seg.selected.connect(func(x: bool) -> void: state.coop = x)
+	v.add_child(seg)
+	v.add_child(UI.label("FR_PRIVACY", "caption", UI.FAINT, true))
+	if AccountManager.local == null:
+		v.add_child(UI.label("MODE_OFFLINE_ONLINE_D", "small", UI.WARN, true))
+	var root: Control = SceneManager.modal(v, 520)
+	var go := func(_t: String = "") -> void:
+		if f.text.length() < 4:
+			SceneManager.check({"error": "ERR_ROOM_CODE"})
+			return
+		SettingsManager.write("room_code", f.text)
+		SettingsManager.write("room_coop", state.coop)
+		SceneManager.close(root)
+		SceneManager.go("world", {"friends": {"code": f.text, "coop": state.coop, "biome": offline_biome}})
+	f.text_submitted.connect(go)
+	v.add_child(UI.hbox(UI.S3, [UI.spacer(), UI.button("CANCEL", "", "normal", func() -> void: SceneManager.close(root)), UI.button("FR_ENTER", "play", "primary", go)]))
 
 
 func _quick_play() -> void:

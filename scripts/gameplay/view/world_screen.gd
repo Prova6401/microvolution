@@ -1,7 +1,7 @@
 class_name WorldScreen
 extends Control
 ## Schermata di gioco: collega sessione di rete, resa del mondo, comandi e interfaccia.
-## Args: {online, prefs} | {offline:{...}} | {sandbox, blueprint, back} ; tutorial
+## Args: {online, prefs} | {friends:{code, coop, biome}} | {offline:{...}} | {sandbox, blueprint, back} ; tutorial
 
 var client: GameClient
 var controls := PlayerControls.new()
@@ -24,6 +24,8 @@ var _debug: DebugOverlay
 var _tutorial: Tutorial
 var _panel_root: Control
 var _loading: Control
+var _loading_label: Label
+var _carry := {}                        ## mondo e massa da portare in una nuova stanza
 var _notice: GlassPanel
 var _notice_label: Label
 var _sandbox_box: Control
@@ -65,7 +67,10 @@ func _ready() -> void:
 	controls.device_changed.connect(_on_device)
 	NetworkManager.session_started.connect(_build)
 	NetworkManager.session_failed.connect(_failed)
-	NetworkManager.session_ended.connect(_failed)
+	NetworkManager.session_ended.connect(_ended)
+	NetworkManager.progress.connect(func(text: String) -> void:
+		if is_instance_valid(_loading_label):
+			_loading_label.text = text)
 	_start()
 
 
@@ -80,6 +85,8 @@ func _start() -> void:
 		NetworkManager.start_sandbox(_args.get("blueprint", AccountManager.active_creature().get("blueprint", {})), {"biome": _args.get("biome", "surface")})
 	elif _args.has("offline"):
 		NetworkManager.start_offline(_args.offline)
+	elif _args.has("friends"):
+		NetworkManager.start_friends(_args.friends)
 	else:
 		NetworkManager.start_online(_args.get("prefs", {}))
 
@@ -108,7 +115,8 @@ func _show_loading() -> void:
 		var d := CreatureDisplay.make(bp, Vector2(320, 190))
 		d.swim = 0.8
 		v.add_child(d)
-	var l := UI.label("LOADING_ONLINE" if _args.has("online") else "LOADING_WORLD", "heading")
+	var l := UI.label("LOADING_ONLINE" if _args.has("online") else ("FR_SEARCH" if _args.has("friends") else "LOADING_WORLD"), "heading")
+	_loading_label = l
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l)
 	if SettingsManager.read("show_tips"):
@@ -116,12 +124,29 @@ func _show_loading() -> void:
 		tip.custom_minimum_size.x = 520
 		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(tip)
-	if _args.has("online"):
+	if _args.has("friends"):
+		var code := UI.label(tr("FR_ROOM_N") % str(_args.friends.code), "body", UI.ACCENT)
+		code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(code)
+	if _args.has("online") or _args.has("friends"):
 		var b := UI.button("CANCEL", "", "normal", leave)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(b)
 	c.add_child(v)
 	add_child(_loading)
+
+
+## Tra amici la partita non finisce con l'host: si rientra nella stessa stanza e il primo che arriva ospita.
+func _ended(reason: String) -> void:
+	if _leaving:
+		return
+	if reason == "ERR_HOST_LEFT" and _args.has("friends") and _ready_world:
+		var next: Dictionary = _args.friends.duplicate()
+		next.merge(_carry, true)
+		SceneManager.toast(tr("FR_HOST_LEFT"), "friends", UI.WARN)
+		SceneManager.go("world", {"friends": next})
+		return
+	_failed(reason)
 
 
 func _failed(error: String) -> void:
@@ -254,6 +279,8 @@ func _process(delta: float) -> void:
 	var time := client.server_time()
 	var me := creatures.body(client.my_id)
 	var alive := client.phase == GameClient.Phase.PLAYING and me != null
+	if NetworkManager.kind == NetworkManager.Kind.FRIENDS:
+		_carry = {"seed": client.world.seed_value, "biome": client.world.main_biome, "coop": NetworkManager.server_info.get("coop", true), "mass": client.my_mass if alive else -1.0}
 	controls.body_px = (me.radius if me else 20.0) * _zoom
 	controls.update(delta)
 	if alive:
@@ -501,7 +528,7 @@ func _hud_visible(on: bool) -> void:
 
 ## Offline la pausa ferma davvero la simulazione; online il mondo continua.
 func _freeze(on: bool) -> void:
-	if NetworkManager.server and client:
+	if NetworkManager.server and client and not NetworkManager.is_shared():
 		var m := Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
 		NetworkManager.server.process_mode = m
 		client.process_mode = m

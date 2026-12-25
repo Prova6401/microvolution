@@ -178,7 +178,7 @@ func _hello(s: Session, msg: Dictionary) -> void:
 	for b: String in auth.get("discovered", []):
 		s.discovered[b] = true
 	s.token = Crypto.new().generate_random_bytes(18).hex_encode()
-	_spawn(s)
+	_spawn(s, true, float(auth.get("mass", -1.0)))
 	_welcome(s, false)
 	log_line.emit("ingresso account=%s nome=%s party=%s" % [s.account, s.display, s.party])
 
@@ -204,6 +204,7 @@ func _resume(s: Session, token: String) -> bool:
 			old.debt = 0
 			sessions[s.peer] = old
 			_welcome(old, true)
+			_flush_commits(old)
 			log_line.emit("riconnessione account=%s" % old.account)
 			return true
 	return false
@@ -234,7 +235,7 @@ func _request(s: Session, msg: Dictionary) -> void:
 		"respawn":
 			if s.phase == Session.Phase.DEAD:
 				if str(msg.get("creature", "")) != "":
-					var got: Dictionary = await bridge.fetch_creature(s.account, str(msg.creature))
+					var got: Dictionary = await bridge.fetch_creature(s.account, str(msg.creature), msg)
 					if got.get("ok", false):
 						s.blueprint = got.blueprint
 						s.level = int(got.get("level", s.level))
@@ -253,7 +254,7 @@ func _request(s: Session, msg: Dictionary) -> void:
 				_event(s, {"t": "undocked"})
 		"evolve":
 			if s.phase == Session.Phase.PLAYING and c.docked:
-				var got: Dictionary = await bridge.fetch_creature(s.account, str(msg.get("creature", "")))
+				var got: Dictionary = await bridge.fetch_creature(s.account, str(msg.get("creature", "")), msg)
 				if got.get("ok", false) and s.creature == c and c.alive:
 					s.blueprint = got.blueprint
 					s.level = int(got.get("level", s.level))
@@ -278,6 +279,11 @@ func _request(s: Session, msg: Dictionary) -> void:
 			s.known.erase(roundi(_num(msg, "id", 0)))
 		"leave":
 			_end_session(s)
+			if msg.get("wait", false):
+				_event(s, {"t": "bye"})      # il client chiude da sé dopo aver ricevuto le ultime ricompense
+				s.phase = Session.Phase.NEW
+				sessions.erase(s.peer)
+				return
 			sessions.erase(s.peer)
 			transport.kick(s.peer)
 		"dev":
@@ -364,6 +370,12 @@ func _flush_commits(s: Session) -> void:
 	s.committing = true
 	while not s.pending_commits.is_empty():
 		var item: Dictionary = s.pending_commits[0]
+		if bridge.relays(s.account):
+			if sessions.get(s.peer) != s:
+				break      # scollegato: consegna al rientro
+			_event(s, {"t": "commit", "id": item.id, "data": item.data})
+			s.pending_commits.pop_front()
+			continue
 		var res: Dictionary = await bridge.commit(s.account, item.id, item.data)
 		if not res.get("ok", false):
 			if not res.get("retry", true):
@@ -392,12 +404,17 @@ func shutdown() -> void:
 	while Time.get_ticks_msec() < deadline:
 		var waiting := false
 		for s: Session in sessions.values() + _grace:
-			if not s.pending_commits.is_empty():
+			if not s.pending_commits.is_empty() and not bridge.relays(s.account):
 				waiting = true
 				_flush_commits(s)
 		if not waiting:
 			break
 		await get_tree().create_timer(0.1).timeout
+	if sessions.values().any(func(s: Session) -> bool: return bridge.relays(s.account)):
+		# Le ultime ricompense viaggiano sulla rete: diamo loro il tempo di arrivare.
+		for i in 12:
+			transport.poll()
+			await get_tree().create_timer(0.03).timeout
 	transport.poll()
 	transport.close()
 	sim.dispose()

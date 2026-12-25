@@ -275,8 +275,10 @@ ERR_DOCK_COMBAT,Non puoi evolverti durante un combattimento,You can't evolve dur
 ERR_DOCK_ZONE,Raggiungi una Camera Evolutiva,Reach an Evolution Chamber
 ERR_DRAINING,Il server sta per chiudere,The server is closing
 ERR_FORBIDDEN,Operazione non consentita,Not allowed
+ERR_FRIENDS_NAT,"Non riesco a raggiungere chi ospita: il router blocca il collegamento diretto. Provate a far entrare per primo un altro amico, oppure usate una rete virtuale come Radmin VPN o Tailscale.","Can't reach the host: a router is blocking the direct connection. Try having another friend enter first, or use a virtual network such as Radmin VPN or Tailscale."
 ERR_FULL,Il server è pieno,The server is full
 ERR_GUEST_SECRET,Accesso ospite non valido,Invalid guest access
+ERR_HOST_LEFT,Chi ospitava ha lasciato la partita,The host left the match
 ERR_INPUT,Dati non validi,Invalid data
 ERR_ITEM,Elemento sconosciuto,Unknown item
 ERR_JSON,Richiesta non valida,Invalid request
@@ -303,6 +305,9 @@ ERR_QUERY,Scrivi un codice o un nome,Type a code or a name
 ERR_RATE,Troppe richieste: attendi un momento,Too many requests: wait a moment
 ERR_RECOVERY,Codice di recupero errato,Wrong recovery code
 ERR_REPLACED,Hai effettuato l'accesso da un'altra finestra,You signed in from another window
+ERR_ROOMS_DOWN,Il servizio delle stanze non risponde: riprova tra poco,The room service isn't answering: try again shortly
+ERR_ROOM_CODE,Il codice deve avere da 4 a 12 lettere o numeri,The code needs 4 to 12 letters or digits
+ERR_ROOM_LOST,La stanza si è appena chiusa: riprova,The room just closed: try again
 ERR_ROUTE,Funzione non disponibile sul server,Feature not available on the server
 ERR_SELF,Non puoi aggiungere te stesso,You can't add yourself
 ERR_SERVER,Errore del server,Server error
@@ -360,6 +365,24 @@ FRIEND_CODE,Il tuo codice,Your code
 FRIEND_REMOVE,Rimuovi,Remove
 FRIEND_REMOVE_TEXT,Potrai inviare una nuova richiesta in seguito.,You can send a new request later.
 FRIEND_REMOVE_TITLE,Rimuovere %s?,Remove %s?
+FR_CODE_HINT,Codice (da 4 a 12 lettere o numeri),Code (4 to 12 letters or digits)
+FR_CONNECT,Mi collego a chi ospita...,Connecting to the host...
+FR_COOP,In squadra (max 5),As a team (max 5)
+FR_ENTER,Entra,Join
+FR_HOST_IS,Ospita: %s,Host: %s
+FR_HOST_LEFT,Chi ospitava è uscito: rientro nella stanza,The host left: rejoining the room
+FR_HOW,"Mettetevi d'accordo su un codice e inseritelo tutti. Il primo che entra ospita la partita, gli altri lo raggiungono. Se chi ospita esce, un altro prende il suo posto.","Agree on a code and have everyone enter it. The first one in hosts the match and the others join. If the host leaves, someone else takes over."
+FR_NEW_CODE,Crea un codice casuale,Make a random code
+FR_NO_WEB,Dal browser non si può giocare con gli amici: serve la versione per computer o telefono.,Friends matches don't work in the browser: use the desktop or phone version.
+FR_PRIVACY,Il collegamento è diretto: chi conosce il codice può vedere l'indirizzo Internet di chi ospita. Dallo solo agli amici.,The connection is direct: anyone with the code can see the host's Internet address. Share it only with friends.
+FR_RIVALS,Rivali (max 8),Rivals (max 8)
+FR_ROOM,Stanza,Room
+FR_ROOM_N,Stanza %s,Room %s
+FR_SEARCH,Cerco la stanza...,Looking for the room...
+FR_STYLE,"Se ospiti tu, si gioca","If you host, you play"
+FR_UNLISTED,La stanza non è più visibile agli altri: controlla la connessione. Chi è già dentro può continuare.,The room is no longer visible to others: check your connection. Players already inside can keep going.
+FR_YOU,tu,you
+FR_YOU_HOST,ospiti tu,you're hosting
 FULL,Pieno,Full
 GENERATION_N,Generazione %d,Generation %d
 GO_ONLINE,Passa online,Go online
@@ -453,6 +476,8 @@ MISSION_W_HUNT,Sconfiggi 40 creature,Defeat 40 creatures
 MISSION_W_PARTY,Ottieni 1.500 XP in party,"Earn 1,500 XP in a party"
 MODE_BROWSER,Elenco server,Server browser
 MODE_BROWSER_D,"Scegli regione, bioma e giocatori","Choose region, biome and players"
+MODE_FRIENDS,Gioca con gli amici,Play with friends
+MODE_FRIENDS_D,"Stesso codice, stesso mondo: il primo che entra ospita","Same code, same world: the first one in hosts"
 MODE_NEEDS_ONLINE,Serve un account online: bastano pochi secondi,Needs an online account: it takes a few seconds
 MODE_OFFLINE,Ecosistema offline,Offline ecosystem
 MODE_OFFLINE_D,"Contro i bot, senza connessione","Against bots, no connection needed"
@@ -499,7 +524,7 @@ ONB_GUEST_TEXT,"Account ospite, registrabile in seguito senza perdere nulla","Gu
 ONB_LANGUAGE,Scegli la lingua,Choose your language
 ONB_LANGUAGE_NOTE,Potrai cambiarla quando vuoi dalle impostazioni.,You can change it any time in settings.
 ONB_LOCAL,Gioca offline,Play offline
-ONB_LOCAL_TEXT,"Profilo su questo dispositivo, senza connessione","Profile on this device, no connection"
+ONB_LOCAL_TEXT,Profilo su questo dispositivo: da solo o con gli amici,Profile on this device: solo or with friends
 ONB_LOGIN,Ho già un account,I already have an account
 ONB_LOGIN_TEXT,Accedi con nome utente e password,Sign in with username and password
 ONB_NAME,Come ti chiami?,What's your name?
@@ -781,6 +806,8 @@ SET_TEXT_SCALE,Dimensione del testo,Text size
 SET_TOUCH,Comandi touch,Touch controls
 SET_TOUCH_ALPHA,Opacità comandi,Control opacity
 SET_TOUCH_SIZE,Dimensione comandi,Control size
+SET_UPNP,Apri la porta sul router quando ospito,Open the router port when I host
+SET_UPNP_D,Aiuta gli amici a collegarsi. La porta si richiude a fine partita.,Helps friends connect. The port closes when the match ends.
 SET_VIBRATION,Vibrazione,Vibration
 SET_VIDEO,Grafica,Graphics
 SET_VOL_AMBIENCE,Ambiente,Ambience

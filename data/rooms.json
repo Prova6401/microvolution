@@ -1,0 +1,10 @@
+{
+  "url": "https://wfnhhswnszroofmjebgh.supabase.co/rest/v1/rpc/",
+  "key": "sb_publishable_L0ALOu8DqG_aB-dyRSrqfw_itDVwg1M",
+  "beat_s": 1.5,
+  "port": 24560,
+  "max_coop": 5,
+  "max_rivals": 8,
+  "bots": 24,
+  "stun": ["stun.l.google.com:19302", "stun.cloudflare.com:3478"]
+}

@@ -21,7 +21,7 @@ func authenticate(hello: Dictionary) -> Dictionary:
 	return _checked(res)
 
 
-func fetch_creature(account: String, creature_id: String) -> Dictionary:
+func fetch_creature(account: String, creature_id: String, _msg: Dictionary = {}) -> Dictionary:
 	var res := await _link.internal("/internal/creature", {"account": account, "creature": creature_id})
 	return _checked(res) if res.ok else res
 

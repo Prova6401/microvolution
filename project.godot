@@ -5,8 +5,9 @@ config_version=5
 
 config/name="MICROVOLUTION"
 config/description="Create. Survive. Evolve. Together. — Crono Games Studio"
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://scenes/boot/boot.tscn"
+run/main_scene.prova="res://tests/play_flow.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://assets/icons/app_icon.svg"
 boot_splash/bg_color=Color(0, 0, 0, 1)

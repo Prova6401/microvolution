@@ -21,14 +21,15 @@ static func listen_ws(port: int) -> TransportPeer:
 	return _wrap(p, true) if p.create_server(port) == OK else null
 
 
-## url: "enet://host:porta", "ws://host:porta" oppure "wss://host/percorso".
+## url: "enet://host:porta" (con ?local=N per usare una porta locale precisa), "ws://host:porta" oppure "wss://host/percorso".
 static func connect_url(url: String) -> TransportPeer:
 	if url.begins_with("enet://"):
 		if OS.has_feature("web"):
 			return null
-		var hp := url.substr(7).rsplit(":", true, 1)
+		var hp := url.substr(7).get_slice("?", 0).rsplit(":", true, 1)
+		var local := int(url.get_slice("?local=", 1)) if url.contains("?local=") else 0
 		var e := ENetMultiplayerPeer.new()
-		return _wrap(e, false) if e.create_client(hp[0], int(hp[1])) == OK else null
+		return _wrap(e, false) if e.create_client(hp[0], int(hp[1]), 0, 0, 0, local) == OK else null
 	var w := WebSocketMultiplayerPeer.new()
 	w.inbound_buffer_size = 1 << 19
 	w.outbound_buffer_size = 1 << 17
@@ -85,3 +86,11 @@ func status() -> int:
 		MultiplayerPeer.CONNECTION_CONNECTED: return 1
 		MultiplayerPeer.CONNECTION_CONNECTING: return 0
 	return 2
+
+
+## Solo server ENet: spedisce un datagramma grezzo dalla porta di gioco, per aprire il passaggio nel router.
+func punch(address: String, data: PackedByteArray) -> void:
+	var enet := _peer as ENetMultiplayerPeer
+	if enet == null or enet.host == null:
+		return
+	enet.host.socket_send(address.get_slice(":", 0), int(address.get_slice(":", 1)), data)

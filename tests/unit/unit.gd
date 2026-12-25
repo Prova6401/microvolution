@@ -33,6 +33,40 @@ func _ready() -> void:
 	get_tree().quit(1 if failed else 0)
 
 
+func t_friends_room() -> bool:
+	ok("codice ripulito", FriendsRoom.clean_code(" ab-c 1è2! ") == "ABC12", FriendsRoom.clean_code(" ab-c 1è2! "))
+	ok("codice limitato", FriendsRoom.clean_code("abcdefghijklmnop").length() == 12)
+	var codes := {}
+	for i in 200:
+		var c := FriendsRoom.random_code()
+		codes[c] = true
+		ok("codice casuale valido", c.length() == 6 and FriendsRoom.clean_code(c) == c, c)
+	ok("codici casuali diversi", codes.size() > 195, codes.size())
+	for bad: String in ["", "1.2.3.4", "1.2.3.4:0", "1.2.3.4:70000", "host.example:80", "1.2.3.4:x"]:
+		ok("indirizzo rifiutato", not FriendsRoom._is_address(bad), bad)
+	ok("indirizzo accettato", FriendsRoom._is_address("1.2.3.4:24560"))
+	# Risposta STUN con indirizzo mascherato, 203.0.113.9:40000.
+	var id := PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+	var reply := PackedByteArray([1, 1, 0, 12, 0x21, 0x12, 0xA4, 0x42]) + id + PackedByteArray([0, 0x20, 0, 8, 0, 1, (40000 >> 8) ^ 0x21, (40000 & 255) ^ 0x12, 203 ^ 0x21, 0 ^ 0x12, 113 ^ 0xA4, 9 ^ 0x42])
+	ok("STUN letto", NatProbe.parse(reply, id) == "203.0.113.9:40000", NatProbe.parse(reply, id))
+	ok("STUN di un'altra richiesta ignorato", NatProbe.parse(reply, PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])) == "")
+	for n in reply.size():
+		NatProbe.parse(reply.slice(0, n), id)      # troncata in ogni punto: nessun errore
+	# L'host controlla le creature degli amici.
+	var bridge := AccountBridgeFriends.new(true)
+	var bp := Blueprint.default_creature("Amica")
+	var owned := Array(Catalog.starter_items())
+	var good: Dictionary = bridge.authenticate({"account": "local_abc123", "name": "Amica", "blueprint": bp, "owned": owned, "level": 1.0, "mass": 5000.0})
+	ok("amico accettato", good.ok and good.party == AccountBridgeFriends.TEAM, good)
+	ok("massa dichiarata limitata", good.get("mass", 0.0) <= 400.0, good.get("mass"))
+	for bad: Dictionary in [{}, {"account": "local_abc123"}, {"account": "local_abc123", "blueprint": [], "owned": {}}, {"account": "x", "blueprint": bp, "owned": owned}, {"account": "local_abc123", "blueprint": bp, "owned": []}]:
+		var res: Dictionary = bridge.authenticate(bad)
+		ok("ingresso non valido respinto", not res.ok, bad.keys())
+	ok("rivali senza squadra", AccountBridgeFriends.new(false).authenticate({"account": "local_abc123", "blueprint": bp, "owned": owned}).party == "")
+	ok("le ricompense degli amici si inoltrano", bridge.relays("local_abc123") and not bridge.relays(str(AccountManager.profile.get("id", "local"))))
+	return true
+
+
 # --- blueprint ---------------------------------------------------------------------------
 
 func t_blueprint_serialization() -> bool:

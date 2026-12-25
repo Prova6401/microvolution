@@ -5,7 +5,7 @@ signal changed(key: String)
 
 const PATH := "user://settings.cfg"
 const DEFAULTS := {
-	"language": "", "backend_url": "http://127.0.0.1:24570", "region": "",
+	"language": "", "backend_url": "http://127.0.0.1:24570", "region": "", "room_code": "", "room_coop": true, "upnp": true,
 	"vol_master": 0.85, "vol_music": 0.6, "vol_ambience": 0.7, "vol_sfx": 0.8, "vol_ui": 0.7, "mute_unfocused": true,
 	"quality": "auto", "q_particles": 1.0, "q_water": 2, "q_glass": 2, "q_creatures": 1.0, "q_flora": 1.0, "render_scale": 1.0, "fps_cap": 0, "vsync": true, "window": "windowed",
 	"text_scale": 1.0, "hud_scale": 1.0, "high_contrast": false, "reduced_motion": false, "reduced_particles": false, "reduced_glow": false, "color_mode": "default",

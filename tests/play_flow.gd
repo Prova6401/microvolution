@@ -446,6 +446,13 @@ func run_touch() -> bool:
 	check("comando spostato e salvato", w._touch._spot("attack").distance_to(spot + Vector2(-150, -100)) < 12.0 and SettingsManager.read("touch_layout").has("attack"))
 	await click("DONE_EDIT")
 	check("fine disposizione", await until(func() -> bool: return not w._touch.editing, 2.0))
+	# Tasto Indietro di Android: apre la pausa e la richiude.
+	if world() and world().panel_id == "":
+		SceneManager.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+		check("tasto Indietro apre la pausa", await until(func() -> bool: return world().panel_id == "pause", 3.0), world().panel_id)
+		await pause(0.4)
+		SceneManager.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+		check("tasto Indietro chiude la pausa", await until(func() -> bool: return world().panel_id == "", 3.0), world().panel_id)
 	return true
 
 
@@ -635,4 +642,97 @@ func run_online_b() -> bool:
 	await click("MODE_BROWSER")
 	check("elenco dei server reali", await until(func() -> bool: return find("JOIN") != null, 8.0))
 	await snap("browser")
+	return true
+
+
+# --- partite tra amici ------------------------------------------------------------------------
+
+## Profilo locale, codice scritto nella finestra vera, ingresso.
+func join_room(player: String) -> bool:
+	SettingsManager.write("move_mode", "keys")
+	AccountManager.create_local(player)
+	AccountManager.save_creature(Blueprint.default_creature(player), true)
+	SceneManager.go("menu", {"page": "play"})
+	await screen_is("menu")
+	await click("MODE_FRIENDS")
+	await pause(0.5)
+	await focus_field(0, SceneManager._stack.back())
+	await type(OS.get_environment("MV_FLOW_CODE") if OS.has_environment("MV_FLOW_CODE") else "prova7")
+	if player == "Alfa":
+		await snap("dialog")
+	await click("FR_ENTER")
+	return check("ingresso nella stanza", await enter_world(40.0), NetworkManager.room.role if NetworkManager.room else "")
+
+
+func rejoined(old: int, seconds: float) -> bool:
+	return await until(func() -> bool:
+		var w := world()
+		return w != null and w.client != null and w.client.get_instance_id() != old and w.controls.enabled and w._ready_world and w.client.phase == GameClient.Phase.PLAYING, seconds)
+
+
+func run_friends_a() -> bool:
+	if not await join_room("Alfa"):
+		return false
+	var w := world()
+	var c := w.client
+	check("il primo che entra ospita", NetworkManager.is_host())
+	share("a_in", c.world.seed_value)
+	check("due amici in squadra", await until(func() -> bool: return mates_in(c) == 2, 60.0), mates_in(c))
+	await key(KEY_ESCAPE)
+	await pause(0.5)
+	await snap("pause")
+	var t := NetworkManager.server.sim.time
+	await pause(0.6)
+	check("la pausa di chi ospita non ferma gli altri", NetworkManager.server.sim.time > t and w.panel_id == "pause")
+	await key(KEY_ESCAPE)
+	for role: String in ["b", "c"]:
+		check("%s ha giocato" % role, await shared(role + "_played", 60.0) != null)
+	await pause(0.3)
+	await snap("match")
+	await leave_online()
+	check("chi ospitava torna al menu", await screen_is("menu"))
+	return true
+
+
+func run_friends_b() -> bool:
+	return await _friend("b", "Beta")
+
+
+func run_friends_c() -> bool:
+	return await _friend("c", "Gamma")
+
+
+func _friend(role: String, player: String) -> bool:
+	var seed_value: Variant = await shared("a_in", 60.0)
+	if not await join_room(player):
+		return false
+	var w := world()
+	var c := w.client
+	check("collegato a chi ospita", not NetworkManager.is_host() and NetworkManager.server == null)
+	check("stesso mondo di chi ospita", c.world.seed_value == int(seed_value))
+	check("compagni visibili", await until(func() -> bool: return mates_in(c) == 2, 40.0), mates_in(c))
+	await graze(func() -> bool: return c.my_xp > 1.0, 14.0)
+	check("ricompense salvate sul proprio dispositivo", await until(func() -> bool: return AccountManager.profile.xp > 0, 25.0), "xp %d" % AccountManager.profile.xp)
+	var mass := c.my_mass
+	share(role + "_played", mass)
+	check("l'host esce: si rientra da soli", await rejoined(c.get_instance_id(), 60.0), NetworkManager.room.role if NetworkManager.room else "")
+	if world() == null or world().client == null:
+		return false
+	c = world().client
+	check("stesso mondo dopo il passaggio", c.world.seed_value == int(seed_value), c.world.seed_value)
+	check("massa conservata", c.my_mass > 9.0 and c.my_mass > mass * 0.6, "%.1f → %.1f" % [mass, c.my_mass])
+	check("di nuovo insieme", await until(func() -> bool: return mates_in(c) == 1, 40.0), mates_in(c))
+	share(role + "_role", "host" if NetworkManager.is_host() else "guest")
+	if NetworkManager.is_host():
+		await pause(60.0)      # la prova chiude questo processo di colpo
+		return false
+	check("l'host sparisce di colpo: si continua", await rejoined(c.get_instance_id(), 60.0), NetworkManager.room.role if NetworkManager.room else "")
+	check("ora ospita chi è rimasto", NetworkManager.is_host())
+	var xp: int = AccountManager.profile.xp
+	c = world().client
+	await graze(func() -> bool: return c.my_xp > 1.0, 14.0)
+	await snap("alone")
+	var earned := c.my_xp      # quanto cibo capita vicino non è garantito
+	await leave_online()
+	check("progressi salvati all'uscita", AccountManager.profile.xp >= xp + int(earned), "xp %d → %d" % [xp, AccountManager.profile.xp])
 	return true

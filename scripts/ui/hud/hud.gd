@@ -76,7 +76,7 @@ func _scale() -> void:
 		map.custom_minimum_size = Vector2(s, s)
 		_board_panel.visible = board_open and not compact
 		_missions_box.visible = not compact
-		_net.visible = SettingsManager.read("show_fps") or NetworkManager.kind == NetworkManager.Kind.ONLINE
+		_net.visible = SettingsManager.read("show_fps") or NetworkManager.is_shared()
 
 
 func _build(layer: CreatureLayer, overlay: WorldOverlay) -> void:
@@ -285,7 +285,9 @@ func _process(delta: float) -> void:
 		var parts := PackedStringArray()
 		if SettingsManager.read("show_fps"):
 			parts.append("%d FPS" % Engine.get_frames_per_second())
-		if NetworkManager.kind == NetworkManager.Kind.ONLINE:
+		if NetworkManager.kind == NetworkManager.Kind.FRIENDS:
+			parts.append(tr("FR_ROOM_N") % NetworkManager.server_info.get("code", "") + ("  ·  " + tr("FR_YOU_HOST") if NetworkManager.is_host() else "  ·  %d ms" % roundi(client.ping_ms)))
+		elif NetworkManager.kind == NetworkManager.Kind.ONLINE:
 			parts.append("%s · %d ms" % [NetworkManager.server_info.get("name", ""), roundi(client.ping_ms)])
 		_net.text = "   ".join(parts)
 

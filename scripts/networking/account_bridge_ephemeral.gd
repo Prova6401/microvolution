@@ -18,7 +18,7 @@ func authenticate(hello: Dictionary) -> Dictionary:
 	return {"ok": true, "account": account, "name": Blueprint.clean_name(str(hello.get("name", "Guest"))), "level": 1, "blueprint": bp, "party": "dev_" + code if code != "" else "", "discovered": []}
 
 
-func fetch_creature(account: String, creature_id: String) -> Dictionary:
+func fetch_creature(account: String, creature_id: String, _msg: Dictionary = {}) -> Dictionary:
 	var bp: Dictionary = _guests.get(account, {}).get(creature_id, {})
 	return {"ok": not bp.is_empty(), "error": "ERR_CREATURE", "blueprint": bp, "level": 1}
 

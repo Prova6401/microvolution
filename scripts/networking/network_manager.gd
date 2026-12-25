@@ -4,13 +4,17 @@ extends Node
 signal session_started
 signal session_failed(error: String)
 signal session_ended(reason: String)
+signal progress(text: String)              ## avanzamento del collegamento tra amici
 
-enum Kind { NONE, OFFLINE, SANDBOX, ONLINE }
+enum Kind { NONE, OFFLINE, SANDBOX, ONLINE, FRIENDS }
 
 var kind := Kind.NONE
 var client: GameClient
 var server: GameServer
 var server_info := {}
+var room: FriendsRoom
+var _bye := false
+var _host_gone := false
 
 
 func version() -> String:
@@ -69,6 +73,97 @@ func start_online(prefs: Dictionary = {}) -> void:
 	client.start_url(res.server.ws if OS.has_feature("web") else res.server.enet, hello, _debug_lag())
 
 
+## true quando il mondo è condiviso con altre persone: la pausa non lo ferma.
+func is_shared() -> bool:
+	return kind == Kind.ONLINE or kind == Kind.FRIENDS
+
+
+func is_host() -> bool:
+	return room != null and room.role == "host"
+
+
+## Partita tra amici. options: {code, coop, biome, seed?, mass?}. Il primo che entra ospita.
+func start_friends(options: Dictionary) -> void:
+	await stop()
+	var bp: Dictionary = AccountManager.active_creature().get("blueprint", {})
+	if bp.is_empty():
+		session_failed.emit("ERR_NO_CREATURE")
+		return
+	kind = Kind.FRIENDS
+	var r := FriendsRoom.new()
+	room = r
+	add_child(r)
+	r.status.connect(progress.emit)
+	var coop := bool(options.get("coop", true))
+	var info := {"coop": coop, "biome": options.get("biome", "surface")}
+	var res := await r.enter(str(options.code), str(AccountManager.profile.name), info)
+	if room != r:
+		return      # annullato dal giocatore
+	if not res.ok:
+		await stop()
+		session_failed.emit(res.error)
+		return
+	server_info = {"name": r.code, "code": r.code, "coop": coop if res.role == "host" else bool(res.info.get("coop", true)), "biome": info.biome}
+	var hello := _friend_card({"name": AccountManager.profile.name, "account": AccountManager.profile.id, "discovered": AccountManager.profile.get("discovered", []), "mass": options.get("mass", -1.0)})
+	if res.role == "host":
+		var pair := TransportLocal.pair()
+		var mux := TransportMux.new()
+		mux.add(pair[0])
+		mux.add(res.transport)
+		server = GameServer.new()
+		add_child(server)
+		server.setup(mux, AccountBridgeFriends.new(coop), {"seed": int(options.get("seed", randi() % 1000000)), "biome": info.biome, "bots": int(r._cfg.bots), "fauna": 40,
+			"mode": "friends", "max_players": int(r._cfg.max_coop if coop else r._cfg.max_rivals), "radius": Catalog.num("world/radius")})
+		_make_client()
+		client.decorate = _friend_request
+		client.start_local(pair[1], hello)
+	else:
+		_make_client()
+		client.max_retries = 1
+		client.decorate = _friend_request
+		client.start_transport(res.transport, res.url, hello)
+	client.game_event.connect(_on_friend_event)
+
+
+func _friend_card(msg: Dictionary, creature: Dictionary = {}) -> Dictionary:
+	msg["blueprint"] = (creature if not creature.is_empty() else AccountManager.active_creature()).get("blueprint", {})
+	msg["owned"] = AccountManager.profile.get("owned", [])
+	msg["level"] = AccountManager.level()
+	return msg
+
+
+## L'host non ha un archivio delle nostre creature: gliela mandiamo quando serve.
+func _friend_request(msg: Dictionary) -> void:
+	if msg.get("r", "") in ["evolve", "respawn"] and str(msg.get("creature", "")) != "":
+		_friend_card(msg, AccountManager.creature(str(msg.creature)))
+
+
+func _on_friend_event(e: Dictionary) -> void:
+	match str(e.t):
+		"commit":
+			if AccountManager.local == null:
+				return
+			var before := AccountManager.level()
+			AccountManager.local.commit(str(e.id), e.data)
+			AccountManager.refresh()
+			if AccountManager.level() > before and client:
+				client.game_event.emit({"t": "level", "level": AccountManager.level()})
+		"bye":
+			_bye = true
+		"shutdown":
+			_host_left.call_deferred()
+
+
+## L'host ha chiuso: aspettiamo un attimo le ultime ricompense, poi la schermata riapre la stanza.
+func _host_left() -> void:
+	await get_tree().create_timer(0.35).timeout
+	if kind == Kind.FRIENDS and not is_host() and client:
+		_host_gone = true
+		await stop()
+		_host_gone = false
+		session_ended.emit("ERR_HOST_LEFT")
+
+
 func _debug_lag() -> Dictionary:
 	var raw := OS.get_environment("MV_TEST_LAG") if OS.is_debug_build() else ""
 	return {} if raw == "" else {"latency": float(raw), "jitter": float(raw) * 0.2, "loss": 0.03}
@@ -84,16 +179,29 @@ func _make_client() -> void:
 		await stop()
 		session_failed.emit(error))
 	client.connection_lost.connect(func() -> void:
+		var lost := "ERR_HOST_LEFT" if kind == Kind.FRIENDS else "ERR_CONNECTION_LOST"
 		await stop()
-		session_ended.emit("ERR_CONNECTION_LOST"))
+		session_ended.emit(lost))
 
 
 func stop() -> void:
 	var was := kind
 	kind = Kind.NONE
+	var r := room
+	room = null
+	if r and r.role == "host":
+		await r.leave()      # prima fuori dalla rubrica: chi resta non deve ritrovare noi come host
 	if client:
 		var c := client
 		client = null
+		if r and r.role == "guest" and not _host_gone and c.phase in [GameClient.Phase.PLAYING, GameClient.Phase.DEAD]:
+			# Uscita pulita: l'host consegna le ultime ricompense prima dei saluti.
+			_bye = false
+			c.request({"r": "leave", "wait": true})
+			var end := Time.get_ticks_msec() + 700
+			while not _bye and Time.get_ticks_msec() < end:
+				await get_tree().process_frame
+			c.phase = GameClient.Phase.IDLE
 		c.stop()
 		c.queue_free()
 	if server:
@@ -101,6 +209,9 @@ func stop() -> void:
 		server = null
 		await s.shutdown()
 		s.queue_free()
+	if r:
+		await r.leave()
+		r.queue_free()
 	if was == Kind.ONLINE:
 		AccountManager.refresh()
 		# Il server registra le ultime ricompense subito dopo l'uscita: una seconda lettura le mostra.

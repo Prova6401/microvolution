@@ -1,33 +1,29 @@
 # Stato dello sviluppo
 
-Progetto **in pausa** dal 25/12/2026, su richiesta. Versione 0.1.0, non ancora giocabile dall'inizio alla fine.
+Versione 0.2.0 (25/12/2026). Giocabile da soli e tra amici (API dati di Supabase attiva).
 
 ## Completato e provato
-- Dati di gioco, creature procedurali, simulazione, server autoritativo, backend (ultimo esito: backend 17/17, prova di rete con 4 client reali 13/13).
-- Kit grafico "Aquatic Glass", 105 icone, 43 file audio (audio controllato solo come file, non ancora ascoltato in gioco).
-- Editor delle creature: quattro pagine (corpo, attacco, colori, motivi) aperte e controllate a schermo.
+- Primo avvio, editor, partita contro bot, evoluzione in partita, morte e rientro, missioni, salvataggi: prove automatiche che usano la vera interfaccia.
+- Partite tra amici: tre giochi veri sullo stesso PC, uscita dell'host e chiusura di colpo (`python tests/friends_flow.py`).
+- Eseguibile Windows finale: primo avvio, partita, tocco e partita tra amici con la rubrica Supabase vera (preset "Prove Windows", `python tests/friends_flow.py --live --release`).
+- Installer Windows: installazione e disinstallazione.
+- Funzioni delle stanze sul database Supabase, eseguite con il ruolo pubblico `anon` dall'editor SQL.
+- Server dedicato, backend, party e account online: provati in locale.
 
-## Scritto ma non provato
-- Editor: trascinamento, salvataggio, acquisto delle parti, disposizione touch, controller.
-- Avvio con il video dello studio, filmato iniziale, prima configurazione.
-- Menu principale e le nove pagine (gioca, creature, evoluzione, missioni, amici, party, negozio, profilo, impostazioni). La prima prova a schermo è stata interrotta dalla pausa: nessun esito.
-- Profilo offline, account online dal gioco, party e amici dal gioco.
+## Non ancora provato
+- Partita tra amici tra due case diverse, tramite Internet; UPnP su un router reale; modalità Rivali con più persone.
+- Audio dalle casse e controller reali.
+- `backend/sql/postgres_001_init.sql` e i Dockerfile.
 
-## Mancante
-- Schermata di gioco (`scripts/gameplay/view/world_screen.gd` è un segnaposto vuoto): mondo, HUD, mappa, comandi, tutorial, evoluzione in partita, sandbox.
-- Test automatici completi e misura delle prestazioni, preset di esportazione, schema PostgreSQL, Docker, resto della documentazione.
+- **APK e app Mac**: creati e controllati come file (firma, architetture, contenuto), mai avviati su un telefono o un Mac.
 
-## Correzioni già individuate, da applicare per prime
-1. Missioni di gruppo: nei dati la categoria si chiama `party`, mentre `missions_page.gd` e `party_page.gd` cercano `group`, quindi non compaiono. Serve anche il testo `MCAT_PARTY`.
-2. Il testo sulla password dice 10 caratteri (`ACC_PASSWORD_HINT`, `ERR_PASSWORD`), ma il backend ne richiede 8.
-3. `tools/loc.py check` segnala per errore il prefisso `SET_ACT_`.
-4. In `project.godot` e nei test ricontrollare il benchmark: il cibo nel mondo è passato da 900 a 2400 e le prestazioni non sono state rimisurate.
+## Rimandato
+- Versione online vera (server sempre acceso e database): su richiesta, dopo la beta tra amici.
 
-## Per riprendere
-1. Applicare le correzioni qui sopra.
-2. Fotografare le pagine del menu: `python tools/gd.py --limit 100 --shot -- res://tests/visual_screens.tscn -- menu:play menu:creatures` (immagini in `tests/output/`).
-3. Scrivere la schermata di gioco.
+## Da fare
+- Ottimizzare l'invio degli aggiornamenti con 16 giocatori e misurare le prestazioni per profilo di qualità (`tests/perf.tscn`).
+- Documenti mancanti: AGENTS, ROADMAP, ARCHITECTURE, GAME_DESIGN, ECONOMY, UI_DESIGN_SYSTEM, TEST_REPORT, README, DEPLOYMENT.
 
 ## Blocchi esterni
-- Eseguibili veri: servono i modelli di esportazione di Godot 4.7.2 (da scaricare, con autorizzazione).
-- Android: mancano Java e Android SDK. iOS e macOS: servono certificati Apple. Acquisti reali: servono le credenziali dei negozi.
+- Android: l'APK usa una chiave di prova; per il Play Store serve una chiave definitiva, custodita dal proprietario (cambiandola, chi ha la beta deve disinstallarla).
+- Mac senza avvisi e iOS: servono un account Apple Developer e un Mac. Windows senza avvisi: serve un certificato di firma. Acquisti reali: servono le credenziali dei negozi.

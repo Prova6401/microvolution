@@ -243,3 +243,11 @@ func quit_game() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		quit_game()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		# Tasto Indietro di Android: stesso percorso di Esc, quindi chiude finestre e apre la pausa.
+		for down: bool in [true, false]:
+			var e := InputEventKey.new()
+			e.keycode = KEY_ESCAPE
+			e.physical_keycode = KEY_ESCAPE
+			e.pressed = down
+			Input.parse_input_event(e)

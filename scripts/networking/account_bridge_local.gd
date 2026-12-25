@@ -9,7 +9,7 @@ func authenticate(hello: Dictionary) -> Dictionary:
 	return {"ok": true, "account": p.get("id", "local"), "name": p.get("name", "Cell"), "level": int(p.get("level", 1)), "blueprint": Blueprint.sanitize(bp), "party": "", "discovered": p.get("discovered", [])}
 
 
-func fetch_creature(_account: String, creature_id: String) -> Dictionary:
+func fetch_creature(_account: String, creature_id: String, _msg: Dictionary = {}) -> Dictionary:
 	var c := AccountManager.creature(creature_id)
 	return {"ok": not c.is_empty(), "error": "ERR_CREATURE", "blueprint": c.get("blueprint", {}), "level": int(AccountManager.profile.get("level", 1))}
 

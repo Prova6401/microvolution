@@ -7,7 +7,7 @@ const GROUPS := {
 	"video": ["quality", "window", "vsync", "fps_cap", "shake"],
 	"controls": ["move_mode", "deadzone", "aim_smooth", "zoom", "vibration", "touch", "joystick", "touch_size", "touch_alpha", "touch_layout", "left_handed"],
 	"access": ["text_scale", "hud_scale", "high_contrast", "reduced_motion", "reduced_particles", "reduced_glow", "color_mode"],
-	"general": ["show_names", "show_minimap", "show_fps", "show_tips"],
+	"general": ["show_names", "show_minimap", "show_fps", "show_tips", "upnp"],
 }
 
 static var tab := "audio"
@@ -146,6 +146,8 @@ func _tab_general(v: VBoxContainer) -> void:
 	_line(v, "language", seg)
 	for key: String in ["show_names", "show_minimap", "show_tips", "show_fps"]:
 		_toggle(v, key)
+	if not OS.has_feature("web"):
+		_toggle(v, "upnp", "SET_UPNP_D")
 	v.add_child(UI.separator())
 	v.add_child(UI.label("CREDITS_TITLE", "heading"))
 	v.add_child(UI.label("CREDITS_TEXT", "small", UI.MUTED, true))

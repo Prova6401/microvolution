@@ -13,10 +13,12 @@ static func pause(screen: Control) -> Control:
 	var t := UI.label("PAUSE_TITLE", "title")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var online := NetworkManager.kind == NetworkManager.Kind.ONLINE
+	var online := NetworkManager.is_shared()
 	var note := UI.label("PAUSE_ONLINE" if online else "PAUSE_OFFLINE", "small", UI.WARN if online else UI.MUTED, true)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(note)
+	if NetworkManager.kind == NetworkManager.Kind.FRIENDS:
+		v.add_child(room_code())
 	v.add_child(UI.button("RESUME", "play", "primary", screen.close_panel))
 	v.add_child(UI.button("NAV_MISSIONS", "missions", "normal", func() -> void: screen.open_panel("missions")))
 	v.add_child(UI.button("NAV_SETTINGS", "settings", "normal", func() -> void: screen.open_panel("settings")))
@@ -29,6 +31,14 @@ static func pause(screen: Control) -> Control:
 			if not online or await SceneManager.confirm("LEAVE_TITLE", "LEAVE_TEXT", "LEAVE_MATCH", true):
 				screen.leave()))
 	return v
+
+
+## Codice della stanza da passare agli amici.
+static func room_code() -> Control:
+	var code := str(NetworkManager.server_info.get("code", ""))
+	return UI.hbox(UI.S2, [UI.label("FR_ROOM", "body", UI.MUTED), UI.expand(UI.label(code, "heading", UI.ACCENT)), UI.icon_button("copy", TranslationServer.translate("COPY"), func() -> void:
+		DisplayServer.clipboard_set(code)
+		SceneManager.toast(TranslationServer.translate("COPIED"), "check"), 46)])
 
 
 ## Pagine del menu riutilizzate in partita.
@@ -70,10 +80,15 @@ static func social(client: GameClient, close: Callable) -> Control:
 	var v := UI.vbox(UI.S3, [title("NAV_PARTY", close)])
 	v.custom_minimum_size.x = 560
 	var mates := client.party.filter(func(m: Dictionary) -> bool: return int(m.id) != client.my_id)
-	if NetworkManager.kind != NetworkManager.Kind.ONLINE:
+	if not NetworkManager.is_shared():
 		v.add_child(UI.label("PARTY_ONLINE_ONLY", "body", UI.MUTED, true))
 		return v
-	if PartyManager.in_party():
+	if NetworkManager.kind == NetworkManager.Kind.FRIENDS:
+		v.add_child(room_code())
+		v.add_child(UI.label(TranslationServer.translate("FR_HOST_IS") % (TranslationServer.translate("FR_YOU") if NetworkManager.is_host() else NetworkManager.room.host_name), "small", UI.MUTED))
+		if NetworkManager.is_host() and not NetworkManager.room.listed:
+			v.add_child(UI.label("FR_UNLISTED", "small", UI.WARN, true))
+	elif PartyManager.in_party():
 		v.add_child(UI.hbox(UI.S2, [UI.label("PARTY_CODE", "body", UI.MUTED), UI.label(str(PartyManager.party.get("code", "")), "heading", UI.ACCENT), UI.spacer(), UI.label(TranslationServer.translate("PARTY_BONUS_NOW") % roundi(float(Catalog.balance.party.xp_bonus.get(str(mini(client.party.size(), 5)), 0.0)) * 100.0), "small", UI.ACCENT_2)]))
 	if mates.is_empty():
 		v.add_child(UI.label("PARTY_NOBODY", "body", UI.MUTED, true))

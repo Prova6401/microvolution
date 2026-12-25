@@ -45,6 +45,8 @@ var board := {}
 var party: Array = []
 var events := {}                     ## id -> info evento attivo
 var persistent := false
+var decorate := Callable()               ## completa le richieste prima dell'invio
+var max_retries := 4
 var mode := ""
 var ping_ms := 0.0
 var snapshots := 0
@@ -113,6 +115,12 @@ func start_url(url: String, hello: Dictionary, lag: Dictionary = {}) -> bool:
 	return true
 
 
+## Usa un canale già aperto (partite tra amici). url serve per la riconnessione.
+func start_transport(transport: Transport, url: String, hello: Dictionary) -> void:
+	_url = url
+	start_local(transport, hello)
+
+
 func stop() -> void:
 	if _transport and phase in [Phase.PLAYING, Phase.DEAD]:
 		request({"r": "leave"})
@@ -124,6 +132,8 @@ func stop() -> void:
 
 
 func request(msg: Dictionary) -> void:
+	if decorate.is_valid():
+		decorate.call(msg)
 	if _transport:
 		_transport.send(1, Protocol.pack_json(Protocol.REQ, msg), true)
 
@@ -227,7 +237,7 @@ func _reopen() -> void:
 
 func _retry() -> void:
 	_retries += 1
-	if phase == Phase.CONNECTING or _retries > 4:
+	if phase == Phase.CONNECTING or _retries > max_retries:
 		_transport.close()
 		_transport = null
 		var first := phase == Phase.CONNECTING
