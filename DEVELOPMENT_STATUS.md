@@ -1,25 +1,26 @@
 # Stato dello sviluppo
 
-Versione 0.4.0 (26/12/2026). Giocabile da soli, con chiunque prema "Gioca" e tra amici.
+Versione 0.5.0 (26/12/2026). Giocabile da soli, con chiunque prema "Gioca" e tra amici, in cinque mondi.
 
-Account, classifiche e partite aperte sono **attivi** sul progetto Supabase dal 26/12/2026.
+Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto Supabase dal 26/12/2026.
 
 ## Completato e provato
-- Primo avvio, editor, partita contro bot, evoluzione in partita, morte e rientro, missioni, salvataggi: prove automatiche che usano la vera interfaccia.
-- Secondo stadio (mare): metamorfosi, caccia, mappa, morte e rientro, partenza diretta dal mare (`play_flow -- sea`).
+- Primo avvio, editor, partita contro il computer, evoluzione in partita, morte e rientro, missioni, salvataggi: prove automatiche che usano la vera interfaccia.
+- Cinque mondi: passaggio dall'uno all'altro con cambio di corpo obbligatorio, caccia, mappa, morte e rientro, partenza diretta da un mondo già raggiunto (`play_flow -- sea`).
+- Stesso mondo calcolato da Windows e dal motore del browser: 25 confronti su 25 (`tests/worlds.py`).
 - Proposta d'acquisto: presente con la modalità Android simulata, assente su PC, nessun accredito (`play_flow -- store`).
-- Amici in stadi diversi: uno in mare, l'altro nella goccia, poi l'host esce (`python tests/friends_flow.py --sea`), anche con l'eseguibile finale e la rubrica Supabase vera.
-- "Gioca" con tre giochi veri sullo stesso PC: il primo apre la partita, gli altri entrano, chi ospita esce e la partita continua, chi era uscito rientra (`python tests/friends_flow.py --open`), anche con l'eseguibile finale e Supabase vero (`--live --release`).
-- Account: creazione, salvataggio, secondo dispositivo, progressi diversi, recupero, sessione scaduta, profilo truccato, cancellazione (`python tests/account_flow.py`), anche con l'eseguibile finale e Supabase vero (`--live --release`).
-- Partite tra amici: tre giochi veri sullo stesso PC, uscita dell'host e chiusura di colpo (`python tests/friends_flow.py`).
-- Eseguibile Windows finale: primo avvio, partita, tocco e partita tra amici con la rubrica Supabase vera (preset "Prove Windows", `python tests/friends_flow.py --live --release`).
-- Installer Windows: installazione e disinstallazione.
+- "Gioca" con tre giochi veri sullo stesso PC, passaggio dell'host con posizione e massa conservate, rientro (`python tests/friends_flow.py --open`), anche con l'eseguibile finale e Supabase vero (`--live --release`).
+- Lista amici: codice, richiesta, accettazione, presenza, "Raggiungi" (`python tests/friends_flow.py --mates`), anche con `--live --release`.
+- Partite private tra amici, uscita dell'host e chiusura di colpo, amici in mondi diversi (`python tests/friends_flow.py`, `--sea`).
+- Account: creazione, salvataggio, secondo dispositivo, progressi diversi, recupero, sessione scaduta, profilo truccato, cancellazione (`python tests/account_flow.py`), anche con `--live --release`.
+- Installer Windows: installazione, avvio e disinstallazione.
 - Database Supabase: tabelle chiuse alla chiave pubblica, dati inventati e tentativi ripetuti respinti (`python tests/cloud_abuse.py`).
 - Server dedicato, backend, party e account online: provati in locale.
 
 ## Non ancora provato
 - Partita aperta o tra amici tra due case diverse, tramite Internet; UPnP su un router reale; modalità Rivali con più persone.
-- Prestazioni del mare su un telefono; proposta d'acquisto su un telefono vero.
+- Prestazioni e passaggio tra i mondi su un telefono; proposta d'acquisto su un telefono vero.
+- Telefono e PC nella stessa partita.
 - Audio dalle casse e controller reali.
 - `backend/sql/postgres_001_init.sql` e i Dockerfile.
 

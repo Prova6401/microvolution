@@ -11,3 +11,4 @@ node_modules/
 *.db-shm
 __pycache__/
 tests/output/
+.claude/

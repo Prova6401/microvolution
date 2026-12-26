@@ -11,6 +11,9 @@
 - Passaggio dell'host: quando chi ospita esce, la partita continua da un altro giocatore, nello stesso punto e con la stessa massa.
 - Lista amici con codice amico: richieste, chi è in partita, "Raggiungi". Il codice si rivede in Profilo → Account.
 - Telefono, Windows e Mac insieme: se un dispositivo calcola il mondo in modo diverso riceve la mappa esatta da chi ospita; collegamento anche via IPv6.
+- Si comincia sempre in acqua libera, vicino al cibo e in un ambiente facile.
+- Simulazione più leggera, soprattutto su telefono.
+- Corretto: il gioco poteva chiudersi con un errore uscendo appena aperto un mondo.
 - Protocollo di rete 4: per giocare insieme serve la stessa versione.
 
 ## 0.4.0 — 26/12/2026

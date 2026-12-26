@@ -9,10 +9,10 @@ const BIOMES := ["surface", "forest", "reef", "abyss", "mangrove", "cliffs", "co
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	LocalAccount.testing_path = "user://test_site.json"
+	LocalAccount.testing_path = "user://test_site_%d.json" % OS.get_process_id()
 	if FileAccess.file_exists(LocalAccount.testing_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(LocalAccount.testing_path))
-	AccountManager.session_path = "user://test_site.cfg"
+	AccountManager.session_path = "user://test_site_%d.cfg" % OS.get_process_id()
 	SettingsManager.persist = false
 	SettingsManager.write("quality", "high")
 	LocalizationManager.choose("it")
@@ -23,6 +23,9 @@ func _ready() -> void:
 	AccountManager.set_active(AccountManager.profile.creatures[0].id)
 	for what in Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return a not in BIOMES):
 		await call(what)
+	for f: String in [LocalAccount.testing_path, LocalAccount.testing_path + ".bak", AccountManager.session_path]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	print("SITE MEDIA OK")
 	get_tree().quit()
 
@@ -71,6 +74,11 @@ func ambienti() -> void:
 	for biome: String in BIOMES.filter(func(b: String) -> bool: return b in OS.get_cmdline_user_args() or not BIOMES.any(func(x: String) -> bool: return x in OS.get_cmdline_user_args())):
 		var stage := int(Catalog.biomes[biome].stages[-1])
 		var sea := stage > 0
+		if sea:
+			await TestKit.veteran(stage, "hunter", 60 + stage)
+		SceneManager._busy = false
+		SceneManager.go("menu")
+		await get_tree().create_timer(1.2).timeout
 		SceneManager._busy = false
 		SceneManager.go("world", {"offline": {"biome": Catalog.stage(stage).main if sea else biome, "seed": 4242, "bots": 34, "stage": stage}})
 		await get_tree().create_timer(1.0).timeout
@@ -87,10 +95,10 @@ func ambienti() -> void:
 		for i in 3000:
 			var p := sim.random_open_pos(80.0)
 			if p.length() < sim.world.radius * 0.72 and sim.world.biome_at(p) == biome and sim.world.biome_blend(p)[0][1] > 0.95:
-				var near := sim.world.nearest_thicket(p, 900.0)
-				var d := near.distance_to(p) if near != Vector2.INF else 2000.0
-				if absf(d - 380.0) < best:
-					best = absf(d - 380.0)
+				var near := sim.world.nearest_thicket(p, 1200.0 * sim.world.view)
+				var d := near.distance_to(p) if near != Vector2.INF else 3000.0 * sim.world.view
+				if absf(d - 620.0 * sim.world.view) < best:
+					best = absf(d - 620.0 * sim.world.view)
 					spot = p
 		me.motion.pos = spot
 		if not sea:
@@ -100,6 +108,10 @@ func ambienti() -> void:
 		w._hud.visible = false
 		await get_tree().create_timer(5.5).timeout
 		w._hud.visible = false
+		var mine := w.creatures.body(w.client.my_id)      # il sito ci mette davanti la sua creatura: una sola
+		w.creatures.bodies.erase(w.client.my_id)
+		mine.view.queue_free()
+		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(OUT + "amb_" + biome + ".png")
 		await NetworkManager.stop()

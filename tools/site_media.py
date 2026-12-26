@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Converte in site/img/ le immagini prodotte da tools/site_media.tscn (tests/output/site/). Servono Pillow e ffmpeg."""
-import glob, os, re, subprocess, sys
+import glob, os, subprocess
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,16 +13,33 @@ def box(im):      # riquadro della parte visibile, ignorando gli aloni appena pe
     return im.getchannel("A").point(lambda v: 255 if v > 14 else 0).getbbox()
 
 
-def creature(path):
-    im = Image.open(path).convert("RGBA")
-    im = im.crop(box(im)); im.thumbnail((760, 520), Image.LANCZOS)
-    im.save(os.path.join(DST, os.path.basename(path)[:-4] + ".webp"), quality=84, method=6)
+PICK = {"prima": "prima", "shallow": "shallow3", "coast": "coast4", "sea": "sea5", "ocean": "ocean5"}      # una creatura per mondo
+
+
+def cut(name, size):
+    im = Image.open(src(name + ".png")).convert("RGBA")
+    im = im.crop(box(im)); im.thumbnail(size, Image.LANCZOS)
+    return im
+
+
+def creature(name):
+    cut(PICK[name], (900, 620)).save(os.path.join(DST, name + ".webp"), quality=86, method=6)
+
+
+def preview():      # immagine mostrata quando si condivide il collegamento
+    from site_logo import raster
+    im = Image.open(src("amb_openblue.png")).convert("RGB").resize((1200, 675), Image.LANCZOS).crop((0, 20, 1200, 650)).convert("RGBA")
+    for name, wide, x, y in (("prima", 74, 90, 440), ("shallow", 120, 205, 440), ("coast", 180, 375, 440), ("sea", 250, 610, 440), ("ocean", 410, 965, 440)):
+        c = cut(PICK[name], (wide, wide)); im.alpha_composite(c, (x - c.width // 2, y - c.height // 2))
+    logo = raster(980); im.alpha_composite(logo, (110, 150))
+    im.convert("RGB").save(os.path.join(DST, "anteprima.jpg"), quality=88)
 
 
 def scene(path):
     im = Image.open(path).convert("RGB"); name = os.path.basename(path)[:-4]
-    for w, tag in ((1920, ""), (960, "-m")):
-        im.resize((w, round(w * im.height / im.width)), Image.LANCZOS).save(os.path.join(DST, name + tag + ".webp"), quality=78, method=6)
+    im.save(os.path.join(DST, name + ".webp"), quality=78, method=6)
+    small = im.crop((510, 0, 1410, 1080)) if name.startswith("amb_") else im.resize((1100, 619), Image.LANCZOS)      # i fondali sul telefono sono in verticale
+    small.save(os.path.join(DST, name + "-m.webp"), quality=74, method=6)
 
 
 def swim():
@@ -36,9 +53,10 @@ def swim():
 
 
 with ThreadPoolExecutor(6) as ex:
-    list(ex.map(creature, [f for f in glob.glob(src("*.png")) if re.match(r"(prima|goccia\d|(shallow|coast|sea|ocean)\d)\.png", os.path.basename(f))]))
-    list(ex.map(scene, glob.glob(src("amb_*.png")) + glob.glob(src("editor_*.png")) + glob.glob(src("albero_*.png"))))
+    list(ex.map(creature, PICK))
+    list(ex.map(scene, glob.glob(src("amb_*.png")) + glob.glob(src("editor_*.png"))))
 swim()
+preview()
 clips = [f for f in (src("partita_0.avi"), src("partita_3.avi"), src("partita_4.avi")) if os.path.exists(f)]
 if clips:      # tre mondi, nove secondi l'uno
     args = sum((["-ss", "3", "-t", "9", "-i", f] for f in clips), [])

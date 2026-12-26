@@ -24,7 +24,7 @@ html[lang="it"] [lang="en"], html[lang="en"] [lang="it"] { display: none !import
 .testata.piena { background: rgba(3, 18, 29, .84); backdrop-filter: blur(12px); }
 .marchio { display: flex; align-items: center; min-height: 44px; opacity: 0; transition: opacity .3s; }
 .marchio img { width: clamp(130px, 14vw, 190px); }
-.piena .marchio, html:not(.moto) .marchio { opacity: 1; }
+.piena .marchio { opacity: 1; }
 nav { display: flex; align-items: center; gap: clamp(12px, 2.4vw, 32px); font-size: 1rem; }
 nav a { color: var(--testo); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
 nav a:hover { color: var(--azione); }
@@ -40,7 +40,7 @@ nav a:hover { color: var(--azione); }
 .didascalia { position: absolute; z-index: 2; left: var(--lato); bottom: 21vh; max-width: 25rem; }
 .didascalia p { margin-top: .6rem; font-size: 1.125rem; }
 .didascalia .misura { font-weight: 620; color: var(--azione); font-variant-numeric: tabular-nums; }
-.apertura { position: absolute; z-index: 5; inset: 0 auto auto var(--lato); height: 100vh; height: 100svh; width: min(44vw, 640px); display: flex; flex-direction: column; justify-content: center; gap: 1.1rem; }
+.apertura { position: absolute; z-index: 5; inset: 0 auto auto var(--lato); height: 100vh; height: 100svh; width: min(40vw, 600px); display: flex; flex-direction: column; justify-content: center; gap: 1.1rem; }
 .apertura h1 img { width: 100%; }
 .motto { font-size: clamp(1.35rem, 1rem + 1.5vw, 2.1rem); line-height: 1.22; font-weight: 620; letter-spacing: -.01em; text-wrap: balance; }
 .sotto { color: var(--piano); max-width: 34rem; }
@@ -51,6 +51,7 @@ nav a:hover { color: var(--azione); }
 .scarica:active { transform: scale(.98); }
 .righello { display: none; }
 
+html:not(.moto) .mondo:first-child .didascalia { display: none; }      /* senza animazioni c'è già il testo iniziale */
 .moto .tuffo { height: 640vh; }
 .moto .scena { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: radial-gradient(90% 90% at 72% 50%, #0a3a45, var(--fondo) 62%); }
 .moto .mondo { position: absolute; inset: 0; clip-path: circle(var(--r, 0px) at var(--x, 50%) var(--y, 50%)); }
@@ -95,7 +96,7 @@ main > section:not(.tuffo) { padding: clamp(72px, 11vw, 150px) var(--lato) 0; }
 .nota { max-width: 46rem; }
 
 .file ul { list-style: none; padding: 0; margin: clamp(24px, 3vw, 44px) 0 24px; display: grid; }
-.file li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 4px clamp(20px, 4vw, 56px); align-items: center; padding: 28px 0; border-top: 1px solid var(--bordo); }
+.file li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 13rem; gap: 4px clamp(20px, 4vw, 56px); align-items: center; padding: 28px 0; border-top: 1px solid var(--bordo); }
 .file li:last-child { border-bottom: 1px solid var(--bordo); }
 .file li h3 { grid-area: 1 / 1; align-self: end; }
 .file .requisiti { grid-area: 2 / 1; align-self: start; color: var(--testo); font-variant-numeric: tabular-nums; }
@@ -127,10 +128,10 @@ footer a { color: var(--testo); margin-right: 22px; display: inline-block; paddi
   nav a:not([href="#scarica"]) { display: none; }
   .moto .mondo:first-child { --x: 50%; --y: 28%; --r: min(38vw, 20vh); }
   .moto .scena { background: radial-gradient(120% 60% at 50% 28%, #0a3a45, var(--fondo) 70%); }
-  .bestia { max-width: 78vw; max-height: 34vh; --y: 36%; }
+  .bestia { max-width: 78vw; max-height: 34vh; }
+  html:not(.moto) .bestia { --x: 50%; --y: 36%; }
   .apertura { width: auto; right: var(--lato); justify-content: flex-end; padding-bottom: 118px; gap: .8rem; }
   html:not(.moto) .apertura { padding-bottom: 40px; }
-  html:not(.moto) .mondo:first-child .didascalia { display: none; }
   .didascalia { right: var(--lato); bottom: 128px; }
   .tacche span:not(:first-of-type):not(:last-of-type) { font-size: 0; }
   .corpo .testo, .gioco { grid-template-columns: minmax(0, 1fr); }

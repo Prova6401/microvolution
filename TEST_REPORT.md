@@ -1,61 +1,54 @@
 # Rapporto delle prove
 
-Versione 0.4.0, 26/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito.
+Versione 0.5.0, 26/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito.
 
 ## Batteria completa: `python tests/run_all.py`
-Ultimo giro: 16 gruppi su 16 in 325 s. Dopo il giro sono cambiati solo due messaggi (uscita dall'account, cambio di host): rifatti `unit`, `translations`, `account` e `open`.
+Giro completo: 20 gruppi su 22 in 452 s. I due falliti sono stati corretti e rifatti, superati:
+- `unit3`: era sbagliato il valore atteso dalla prova.
+- `first_run`: si poteva cominciare chiusi tra i sassi, con poco cibo. Ora il punto di partenza è scelto in acqua libera e in un ambiente facile (nuova verifica `first_spawn`).
+
+Dopo la correzione sono stati rifatti `unit1`–`unit4`, `parity` e `first_run`; gli altri gruppi risalgono a prima, ma `open`, `mates`, `sea` e `account` sono stati ripetuti con l'eseguibile finale.
 
 | Gruppo | Cosa verifica | Esito |
 |---|---|---|
-| unit | regole, simulazione, salvataggi, stadi, economia | 1125 verifiche, 0 fallite |
-| parity | stesse regole in Godot e nel backend | 1227 confronti, 0 differenze |
+| unit1–unit4 | regole, simulazione, salvataggi, mondi, economia | 2480 verifiche, 0 fallite |
+| parity | stesse regole in Godot e nel backend | 1467 confronti, 0 differenze |
 | translations | chiavi italiane e inglesi | nessuna mancante |
-| backend | account, registro DNA, ricompense | 18 su 18 |
-| net_smoke | server dedicato e collegamenti | 13 su 13 |
+| backend / net_smoke / online | servizi locali, server dedicato, party | superati |
 | security | client ostile, biglietti, bonus di gruppo | 15 su 15 |
-| first_run | dal primo avvio alla prima partita, solo nome utente come primo tasto | superato |
-| match / touch | partita intera / comandi a tocco | superati |
-| sea | metamorfosi, caccia, mappa, morte, partenza dal mare; "Gioca" senza rete parte da soli in meno di 6 s | superato |
-| store | proposta d'acquisto su Android simulato, nulla su PC, nessun accredito | 11 su 11 |
-| account | creazione, copia dei progressi, secondo dispositivo, progressi diversi, uscita, recupero, sessione scaduta, profilo truccato, cancellazione, classifica | superato |
-| open | tre giochi premono "Gioca": uno ospita, due entrano, chi ospita esce, la partita continua, chi era uscito rientra | superato |
-| friends / friends_sea | tre giochi veri, cambio di host / amici in stadi diversi | superati |
-| online | due account, party, server dedicato, tutto in locale | 32 su 32 |
+| first_run / match / touch / store | primo avvio, partita, comandi a tocco, proposta d'acquisto | 21, 21, 10 e 11 passaggi |
+| sea | i cinque mondi: cambio di corpo, caccia, mappa, morte, rientro | 57 passaggi |
+| quit0 / quit4 | uscita dal gioco con un mondo appena aperto | codice di uscita 0 |
+| account | dalla creazione alla cancellazione, due dispositivi | 30 passaggi |
+| open / friends / friends_sea / mates | partita aperta, amici con codice, mondi diversi, lista amici | 48, 33, 21 e 23 passaggi |
 
-`account`, `open`, `friends` e `friends_sea` usano una copia locale di Supabase (`tests/cloud_mock.py`).
+`account`, `open`, `friends`, `friends_sea` e `mates` usano una copia locale di Supabase (`tests/cloud_mock.py`).
 
-## Supabase vero
-Installate il 26/12/2026 le funzioni di `supabase_accounts.sql` e `supabase_play.sql`; da allora provato attraverso Internet, sempre su questo PC:
-- `python tests/account_flow.py --live`: 28 passaggi su 28, anche con `--release`.
-- `python tests/friends_flow.py --open --live`: tre giocatori con il solo tasto "Gioca", cambio di host e rientro, anche con `--release`.
-- `python tests/friends_flow.py --live --release`: tre amici con lo stesso codice, host chiuso di colpo.
-- `python tests/cloud_abuse.py`: 20 su 20. Tabelle irraggiungibili, DNA ed esperienza inventati rifiutati, blocco dopo 10 password sbagliate, cinque "Gioca" simultanei nella stessa partita.
-
-Dopo le prove il database non conteneva account né stanze di prova.
+## Supabase vero, sempre da questo PC
+- `cloud_abuse.py`: 26 su 26. Tabelle e funzioni interne irraggiungibili, dati inventati rifiutati, blocco dopo 10 password sbagliate, cinque "Gioca" simultanei nella stessa partita.
+- `friends_flow.py --live`, `--open --live`, `--mates --live` e `account_flow.py --live`: superati.
+- Passaggio dell'host: 1,0–2,3 s se chi ospita esce, circa 6 s se il suo gioco viene chiuso di colpo. Posizione e massa conservate.
 
 ## Eseguibile finale (motore di rilascio)
-- `account` e `open`: superati sulla versione definitiva 0.4.0, con la copia locale e con Supabase vero.
-- Amici con la rubrica vera: superato con la 0.4.0. Primo avvio, mare, partita e tocco: superati con la 0.3.0, non ripetuti.
+- `first_run`, `sea`: superati. `open` e `mates` con Supabase vero: superati, `mates` al secondo tentativo (il primo girava insieme a `open`).
+- `account`: quattro giri su quattro con la copia locale; con Supabase vero uno su tre. Un fallimento per un clic non ricevuto dalla finestra di prova, uno per il limite di 12 registrazioni all'ora, che ha funzionato come deve.
 - `store` non può girare sul motore di rilascio: la modalità Android simulata esiste solo nelle versioni di sviluppo.
 
+## Stesso mondo su dispositivi diversi
+`python tests/worlds.py`: 5 semi per 5 mondi calcolati su Windows e con la versione per browser (altro compilatore e altro processore virtuale): 25 impronte su 25 uguali. È la prova più vicina a un telefono fatta finora. Se un dispositivo calcolasse un mondo diverso, chi ospita gli invia la mappa esatta.
+
 ## Pacchetti
-- Windows: installato, avviato e disinstallato.
-- Android: firma valida, archivio integro. Mac: archivio integro, due architetture. **Verificati come file. Mai avviati su un telefono o su un Mac.**
+- Windows: installato, avviato e disinstallato. Durante la prova l'eseguibile è rimasto nella cartella dopo la disinstallazione, lanciata subito dopo aver chiuso il gioco; causa probabile, non dimostrata: il file ancora in uso.
+- Android: firma valida, archivio integro. Mac: archivio integro, due architetture. **Verificati come file. Mai avviati da noi su un telefono o su un Mac.**
 
-## Prestazioni nel mare (GTX 1080, circa 35 creature in vista)
-| Qualità | Fotogrammi/s | p99 | Simulazione, passo peggiore |
-|---|---|---|---|
-| bassa | 181 | 8,3 ms | 12,7 ms |
-| media | 169 | 8,7 ms | 11,2 ms |
-| alta | 173 | 8,3 ms | 9,8 ms |
+## Prestazioni (GTX 1080, 1920×1080)
+| Mondo | Fotogrammi/s, qualità bassa / alta |
+|---|---|
+| Costa | 200 / 181 |
+| Barriera | 170 / 161 |
+| Oceano | 161 / 191 |
 
-## Crescita nel mare
-Sei minuti di gioco automatico, tre diete: massa mostrata tra circa 1.950 e 2.600 (`tests/growth.tscn`).
-
-## Prove instabili, da tenere d'occhio
-- `security`: il bonus di gruppo falliva quando i due giocatori di prova stavano vicini senza mangiare (il bonus richiede compagni attivi). Corretto il comportamento dei giocatori di prova.
-- `first_run` e `online`: il pilota automatico si bloccava contro i sassi. Ora li aggira; aggiunto il controllo che il cibo non sia sepolto nei sassi.
-- `online`: una volta il clic su "Party" non è stato ricevuto. Causa probabile, non dimostrata: il fuoco passato a un'altra finestra a metà clic. Non si è ripetuto nei quattro giri successivi.
+p99 tra 8,3 e 14,6 ms. Un passo di simulazione dura in media 3,7 – 6,3 – 6,0 – 7,1 – 8,3 ms dal primo all'ultimo mondo. Nessuna misura su un telefono.
 
 ## Mai provato
-APK su un telefono, app su un Mac, amici in case diverse, UPnP su un router reale, Rivali con più persone, audio dalle casse, controller, `postgres_001_init.sql`, Dockerfile.
+APK su un telefono (da noi), app su un Mac, telefono e PC nella stessa partita, giocatori in case diverse, UPnP su un router reale, IPv6 tra reti diverse, Rivali con più persone, audio dalle casse, controller, `postgres_001_init.sql`, Dockerfile.

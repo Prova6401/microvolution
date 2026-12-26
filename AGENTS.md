@@ -17,3 +17,7 @@
 - `tests/cloud_mock.py`: copia locale di Supabase usata da `friends_flow.py` e `account_flow.py`. Se cambia un file in `backend/sql/`, cambiare anche questa. Le altre prove non raggiungono mai Supabase, tranne `cloud_abuse.py` e le opzioni `--live`.
 - `tests/visual_screens.tscn`, `tests/visual_creatures.tscn`: immagini in `tests/output/`.
 - `tests/spikes.tscn` (picchi della simulazione), `tests/perf.tscn` (fotogrammi), `tests/growth.tscn` (velocità di crescita).
+- `python tests/run_all.py unit3 sea`: solo i gruppi indicati. `python tests/worlds.py`: stesso mondo su motori diversi. `tests/quit.tscn`: uscita pulita.
+- `TestKit.veteran(mondo)` (`tests/kit.gd`): profilo e corpo adatti a un mondo avanzato.
+- Con `--live` ogni prova crea account veri: al massimo 12 registrazioni all'ora per rete, e un giro interrotto li lascia nel database.
+- `python tools/site_logo.py` e `python tools/site_media.py`: logo e immagini del sito (`site/`), prese dal gioco.

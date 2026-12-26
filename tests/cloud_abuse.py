@@ -25,7 +25,9 @@ P='0'*64; doc={'name':'x','xp':0,'dna':2000,'ledger':[{'amount':2000,'type':'gra
 R=lambda n,p=P,d=doc:call('mv_acc_register',{'p_name':n,'p_pass':p,'p_doc':d})[1]
 ck('nome con simboli rifiutato',R("a'; drop--")['error']=='ERR_USERNAME')
 ck('password non impronta rifiutata',R('ProvaAbuso','ciao')['error']=='ERR_PASSWORD')
-ck('DNA inventato alla creazione',R('ProvaAbuso',P,{**doc,'dna':999999})['error']=='ERR_CLOUD_DATA')
+rate=R('ProvaAbuso',P,{**doc,'dna':999999})['error']
+if rate=='ERR_RATE': sys.exit('LIMITE: 12 registrazioni in un\'ora da questa rete già fatte (di solito da altre prove). Riprovare più tardi.')
+ck('DNA inventato alla creazione',rate=='ERR_CLOUD_DATA',rate)
 ck('esperienza impossibile',R('ProvaAbuso',P,{**doc,'xp':10**9})['error']=='ERR_CLOUD_DATA')
 ck('dati di tipo sbagliato',R('ProvaAbuso',P,[1])['error']=='ERR_CLOUD_DATA')
 ck('sessione inventata',call('mv_acc_load',{'p_token':'x','p_rev':0})[1]['error']=='ERR_SESSION')
