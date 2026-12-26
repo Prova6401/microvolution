@@ -18,3 +18,15 @@ Per Android servono `APPDATA=../Microvolution_strumenti/godot_dati` e le variabi
 Prima di ogni pubblicazione aumentare `config/version` (project.godot), le versioni e `version/code` in `export_presets.cfg`, e `Version` in `installer/microvolution.iss`. Le partite tra amici richiedono la stessa versione per tutti.
 
 Le icone si rigenerano con `python tools/gd.py -- -s res://tools/make_icons.gd`.
+
+## iPhone e iPad (test nativi, senza Xcode sul computer locale)
+
+Il workflow manuale [Microvolution iOS (IPA senza firma)](https://github.com/gattomorto24/microvolution/actions/workflows/build-ios.yml) usa un runner macOS 15 con Xcode e Godot 4.7.2, scaricato dalla release ufficiale e verificato tramite SHA-256. Modifica il preset iOS solo nella copia temporanea di CI, genera il progetto Xcode, compila per iPhoneOS ARM64 senza firma e prepara l'artifact `MICROVOLUTION-iOS-unsigned`. Non servono segreti Apple in GitHub, né si modificano gli altri preset.
+
+1. Aprire Actions, selezionare il workflow e premere Run workflow sul ramo main.
+2. A compilazione riuscita, scaricare l'artifact ZIP ed estrarre `MICROVOLUTION.ipa`.
+3. Firmare e installare l'IPA tramite [Sideloadly](https://sideloadly.io/) con il proprio account Apple. Con un account gratuito, la firma normalmente va rinnovata ogni sette giorni.
+
+**Stato:** workflow registrato e attivo il 26/12/2026, ma compilazione non ancora eseguita: l'account GitHub ha un blocco di fatturazione che ha impedito l'avvio di un precedente job. Prima di dichiarare iOS supportato occorre ottenere l'IPA, installarlo su un dispositivo reale e verificare avvio, safe area, touch, grafica, rete, sospensione e salvataggi. Il renderer del progetto non è stato cambiato.
+
+Al cambio di versione Godot, aggiornare anche `GODOT_VERSION` e i due checksum nel workflow, prendendoli dalla release ufficiale.
