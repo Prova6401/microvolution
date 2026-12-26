@@ -3,10 +3,13 @@
 "grazer":       {"stat":"algae_eaten","goal":1000,"dna":250,"xp":300},
 "hunter":       {"stat":"kills","goal":25,"dna":200,"xp":300},
 "apex":         {"stat":"kills","goal":250,"dna":800,"xp":1500},
-"colossus":     {"stat":"max_mass","mode":"max","goal":800,"dna":500,"xp":900},
+"colossus":     {"stat":"max_mass","mode":"max","goal":300,"dna":300,"xp":500},
 "elder":        {"stat":"best_life_s","mode":"max","goal":1800,"dna":400,"xp":800},
 "nomad":        {"stat":"distance","goal":500000,"dna":300,"xp":500},
 "symbiosis":    {"stat":"party_s","goal":3600,"dna":400,"xp":700},
+"seafarer":     {"stat":"max_mass","mode":"max","goal":500,"dna":400,"xp":700},
+"leviathan":    {"stat":"max_mass","mode":"max","goal":10000,"dna":1200,"xp":2500},
+"gourmand":     {"stat":"swallowed","goal":500,"dna":400,"xp":700},
 "architect":    {"stat":"species_created","goal":10,"dna":300,"xp":400},
 "collector":    {"stat":"parts_unlocked","goal":40,"dna":1000,"xp":1500}
 }

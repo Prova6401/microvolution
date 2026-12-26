@@ -6,5 +6,11 @@
 "remains": {"kind": "meat", "mass": 1.6, "energy": 11, "dna": 2, "xp": 3, "radius": 10, "rare": false, "color": "#ff9d8a", "stat": "meat_eaten"},
 "mineral": {"kind": "mineral", "mass": 0.5, "energy": 16, "dna": 2, "xp": 2, "radius": 8, "rare": false, "color": "#ffb45c", "stat": "minerals_eaten"},
 "nectar": {"kind": "any", "mass": 3.2, "energy": 26, "dna": 8, "xp": 12, "radius": 13, "rare": true, "color": "#c9a2ff", "stat": "rare_eaten"},
-"helix": {"kind": "any", "mass": 1.0, "energy": 12, "dna": 14, "xp": 20, "radius": 13, "rare": true, "color": "#7ae9ff", "stat": "rare_eaten"}
+"helix": {"kind": "any", "mass": 1.0, "energy": 12, "dna": 14, "xp": 20, "radius": 13, "rare": true, "color": "#7ae9ff", "stat": "rare_eaten"},
+"seagrass": {"kind": "plant", "mass": 0.6, "energy": 6, "dna": 1, "xp": 1, "radius": 13, "rare": false, "color": "#4fc66a", "stat": "algae_eaten"},
+"kelp": {"kind": "plant", "mass": 1.0, "energy": 8, "dna": 1, "xp": 2, "radius": 16, "rare": false, "color": "#a9a83c", "stat": "algae_eaten"},
+"seafruit": {"kind": "plant", "mass": 1.5, "energy": 10, "dna": 2, "xp": 3, "radius": 15, "rare": false, "color": "#6fdc6a", "stat": "algae_eaten"},
+"fillet": {"kind": "meat", "mass": 1.6, "energy": 11, "dna": 2, "xp": 3, "radius": 15, "rare": false, "color": "#e2574f", "stat": "meat_eaten"},
+"shrimp": {"kind": "meat", "mass": 0.9, "energy": 8, "dna": 1, "xp": 2, "radius": 12, "rare": false, "color": "#ff9a72", "stat": "meat_eaten"},
+"roe": {"kind": "any", "mass": 3.0, "energy": 24, "dna": 8, "xp": 12, "radius": 15, "rare": true, "color": "#ffa630", "stat": "rare_eaten"}
 }

@@ -32,11 +32,12 @@ func _settings() -> void:
 
 ## blend: [[id bioma, peso], ...]
 func set_biomes(blend: Array, instant: bool = false) -> void:
-	var mix := {"deep": Color(0, 0, 0), "mid": Color(0, 0, 0), "light": Color(0, 0, 0), "fog": Color(0, 0, 0), "caustics": 0.0, "rays": 0.0, "particles": 0.0}
+	var mix := {"deep": Color(0, 0, 0), "mid": Color(0, 0, 0), "light": Color(0, 0, 0), "fog": Color(0, 0, 0), "caustics": 0.0, "rays": 0.0, "particles": 0.0, "floor": Color(0, 0, 0), "patch": Color(0, 0, 0), "floor_amt": 0.0}
 	for b: Array in blend:
 		var d: Dictionary = Catalog.biomes[b[0]]
 		for key: String in mix:
-			mix[key] += (Color(d[key]) if mix[key] is Color else float(d[key])) * float(b[1])
+			var value: Variant = d.get(key, "#8a9a7a" if mix[key] is Color else 0.0)
+			mix[key] += (Color(value) if mix[key] is Color else float(value)) * float(b[1])
 	_target = mix
 	if instant or _now.is_empty():
 		_now = mix.duplicate()
@@ -53,7 +54,7 @@ func _process(delta: float) -> void:
 	for key: String in _now:
 		_now[key] = lerp(_now[key], _target[key], k)
 		if key != "particles":
-			material.set_shader_parameter(key, _now[key])
+			material.set_shader_parameter({"floor": "floor_col", "patch": "patch_col"}.get(key, key), _now[key])
 	material.set_shader_parameter("specks", _now.particles * (0.35 if SettingsManager.read("reduced_particles") else 1.0) * minf(float(SettingsManager.read("q_particles")), 1.2))
 	material.set_shader_parameter("view", size)
 	material.set_shader_parameter("cam", cam)

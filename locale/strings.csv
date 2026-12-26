@@ -53,14 +53,21 @@ ACHIEVEMENTS,Obiettivi,Achievements
 ACH_APEX,Superpredatore: 250 vittorie,Apex: 250 kills
 ACH_ARCHITECT,Architetto: 10 specie create,Architect: 10 species created
 ACH_COLLECTOR,Collezionista: 40 sblocchi,Collector: 40 unlocks
-ACH_COLOSSUS,Colosso: massa 800,Colossus: mass 800
+ACH_COLOSSUS,Colosso: massa 300,Colossus: mass 300
 ACH_ELDER,Antico: 30 minuti di vita,Elder: 30 minutes alive
 ACH_FIRST_BITE,Primo boccone,First bite
+ACH_GOURMAND,Gran bocca: 500 prede in un boccone,Big mouth: 500 prey in one bite
 ACH_GRAZER,Brucatore: 1.000 alghe,"Grazer: 1,000 algae"
 ACH_HUNTER,Cacciatore: 25 vittorie,Hunter: 25 kills
+ACH_LEVIATHAN,Leviatano: massa 10.000,"Leviathan: mass 10,000"
 ACH_NOMAD,Nomade: 500.000 unità percorse,"Nomad: 500,000 units travelled"
+ACH_SEAFARER,Benvenuto in mare: massa 500,Welcome to the sea: mass 500
 ACH_SYMBIOSIS,Simbiosi: un'ora in party,Symbiosis: an hour in a party
 ACTIVE,Attiva,Active
+ASCEND_BEGIN,La goccia non ti contiene più,The droplet can't hold you anymore
+ASCEND_BEGIN_D,Stai diventando enorme: tieniti forte,You are becoming huge: hold on
+ASCEND_DONE,Benvenuto in mare,Welcome to the sea
+ASCEND_DONE_D,Chi prima ti dava la caccia ora è un boccone,Those who used to hunt you are now a mouthful
 AVATAR,Avatar,Avatar
 BACK,Indietro,Back
 BACKEND_URL,Indirizzo del servizio online (invio per salvare),Online service address (Enter to save)
@@ -69,9 +76,21 @@ BANNER_EVOLVED,Evoluzione completata,Evolution complete
 BANNER_TIER,Nuovo stadio di crescita,New growth stage
 BIOME_ABYSS,Abisso,Abyss
 BIOME_ABYSS_D,"Buio quasi totale, prede rare e predatori silenziosi.","Near-total darkness, rare prey and silent predators."
+BIOME_DROPOFF,Scarpata profonda,The Drop-off
+BIOME_DROPOFF_D,"Dove la luce finisce. Carne in abbondanza, e chi la cerca.","Where the light ends. Plenty of meat, and those who hunt for it."
 BIOME_FOREST,Foresta di alghe,Algae Forest
 BIOME_FOREST_D,"Rifugi fitti, ideali per nascondersi e tendere agguati.","Dense shelters, ideal for hiding and ambushing."
 BIOME_FRESH,Bioma scoperto,Biome discovered
+BIOME_GORGONIA,Giardino di gorgonie,Sea Fan Garden
+BIOME_GORGONIA_D,Ventagli colorati tra gli scogli. Ricco e molto conteso.,Colorful fans among the rocks. Rich and fiercely contested.
+BIOME_KELPWOOD,Bosco di laminarie,Kelp Wood
+BIOME_KELPWOOD_D,"Alghe alte come alberi: ombra, foglie e agguati.","Kelp as tall as trees: shade, leaves and ambushes."
+BIOME_LAGOON,Laguna di sabbia,Sandy Lagoon
+BIOME_LAGOON_D,"Sabbia chiara e acqua limpida: tanti gamberetti, pochi nascondigli.","Pale sand and clear water: plenty of shrimp, few hiding places."
+BIOME_MEADOW,Prateria di posidonia,Seagrass Meadow
+BIOME_MEADOW_D,"Erba marina al sole, gamberetti e i primi branchi di pesciolini.","Sunlit seagrass, shrimp and the first schools of little fish."
+BIOME_OPENBLUE,Mare aperto,Open Blue
+BIOME_OPENBLUE_D,"Nessun fondale, solo blu: banchi veloci e correnti forti.","No bottom, only blue: fast shoals and strong currents."
 BIOME_REEF,Barriera corallina,Coral Reef
 BIOME_REEF_D,"Passaggi stretti, colori e molta concorrenza.","Narrow passages, colors and fierce competition."
 BIOME_SEDIMENT,Distesa di sedimenti,Sediment Plains
@@ -271,6 +290,7 @@ ERR_CONNECT,Impossibile collegarsi al server,Can't connect to the server
 ERR_CONNECTION_LOST,Connessione persa,Connection lost
 ERR_CREATURE,Creatura non trovata,Creature not found
 ERR_DNA,DNA insufficiente,Not enough DNA
+ERR_DOCK_ASCEND,Stai cambiando stadio: un momento,You are changing stage: just a moment
 ERR_DOCK_COMBAT,Non puoi evolverti durante un combattimento,You can't evolve during combat
 ERR_DOCK_ZONE,Raggiungi una Camera Evolutiva,Reach an Evolution Chamber
 ERR_DRAINING,Il server sta per chiudere,The server is closing
@@ -317,6 +337,7 @@ ERR_SESSION,Sessione non valida,Invalid session
 ERR_SIZE,Dati troppo grandi,Data too large
 ERR_SLOTS,Hai raggiunto il numero massimo di creature,You reached the maximum number of creatures
 ERR_STAT,Classifica non valida,Invalid leaderboard
+ERR_STORE_OFF,I pagamenti non sono ancora attivi: non ti è stato addebitato nulla e non è stato aggiunto nulla.,Payments are not active yet: nothing was charged and nothing was added.
 ERR_STORE_UNAVAILABLE,Acquisti non attivi,Purchases not active
 ERR_TICKET,Accesso al server scaduto: riprova,Server access expired: try again
 ERR_USERNAME,"Usa da 3 a 16 lettere, numeri o spazi","Use 3 to 16 letters, numbers or spaces"
@@ -339,20 +360,28 @@ EVENT_PREDATOR,Predatore antico,Ancient predator
 EVENT_PREDATOR_D,Sconfiggilo in gruppo per una grande ricompensa,Take it down together for a big reward
 EVENT_RARE,DNA alla deriva,Drifting DNA
 EVENT_RARE_D,Eliche di DNA alla deriva,DNA helices adrift
+EVENT_SHOAL,Banco di pesci,Fish shoal
+EVENT_SHOAL_D,Un banco di pesciolini attraversa la zona,A shoal of little fish is passing through
 FILTER_AFFORD,Acquistabili,Affordable
 FILTER_ALL,Tutte,All
 FILTER_OWNED,Sbloccate,Unlocked
 FOOD_ALGAE,Alga,Algae
 FOOD_DETRITUS,Detriti,Detritus
+FOOD_FILLET,Carne,Meat
 FOOD_HELIX,Elica di DNA,DNA helix
+FOOD_KELP,Foglia di laminaria,Kelp leaf
 FOOD_KIND_DETRITUS,Detriti,Detritus
 FOOD_KIND_MEAT,Carne,Meat
 FOOD_KIND_MINERAL,Minerali,Minerals
-FOOD_KIND_PLANT,Alghe,Algae
+FOOD_KIND_PLANT,Alghe e piante,Algae and plants
 FOOD_MINERAL,Minerale,Mineral
 FOOD_NECTAR,Nettare,Nectar
 FOOD_PLANKTON,Plancton,Plankton
 FOOD_REMAINS,Resti organici,Remains
+FOOD_ROE,Uova di pesce,Fish roe
+FOOD_SEAFRUIT,Uva di mare,Sea grapes
+FOOD_SEAGRASS,Posidonia,Seagrass
+FOOD_SHRIMP,Gamberetto,Shrimp
 FOOD_SPORE,Spora,Spore
 FPS_FREE,Nessuno,None
 FRIENDS_EMPTY,Ancora nessun amico: condividi il tuo codice,No friends yet: share your code
@@ -443,7 +472,13 @@ MCAT_WEEKLY,Settimanali,Weekly
 MEMBER_SINCE,Dal %s,Since %s
 MENU,Menu,Menu
 MISSION_B_ABYSS,Sopravvivi 3 minuti nell'Abisso,Survive 3 minutes in the Abyss
+MISSION_B_DROPOFF,Sopravvivi 3 minuti sulla Scarpata profonda,Survive 3 minutes at the Drop-off
 MISSION_B_FOREST,Sopravvivi 4 minuti nella Foresta di alghe,Survive 4 minutes in the Algae Forest
+MISSION_B_GORGONIA,Sopravvivi 4 minuti nel Giardino di gorgonie,Survive 4 minutes in the Sea Fan Garden
+MISSION_B_KELPWOOD,Sopravvivi 4 minuti nel Bosco di laminarie,Survive 4 minutes in the Kelp Wood
+MISSION_B_LAGOON,Sopravvivi 4 minuti nella Laguna di sabbia,Survive 4 minutes in the Sandy Lagoon
+MISSION_B_MEADOW,Sopravvivi 4 minuti nella Prateria di posidonia,Survive 4 minutes in the Seagrass Meadow
+MISSION_B_OPENBLUE,Sopravvivi 4 minuti in Mare aperto,Survive 4 minutes in the Open Blue
 MISSION_B_REEF,Sopravvivi 4 minuti nella Barriera,Survive 4 minutes in the Coral Reef
 MISSION_B_SEDIMENT,Sopravvivi 4 minuti nei sedimenti,Survive 4 minutes in the Sediment Plains
 MISSION_B_VOLCANIC,Sopravvivi 3 minuti alle Bocche idrotermali,Survive 3 minutes at the Hydrothermal Vents
@@ -465,8 +500,13 @@ MISSION_INTRO_FEED,Mangia 10 particelle di cibo,Eat 10 pieces of food
 MISSION_INTRO_GROW,Raggiungi massa 25,Reach mass 25
 MISSION_INTRO_SURVIVE,Sopravvivi 3 minuti,Survive for 3 minutes
 MISSION_P_DOMINANT,Diventa Dominante,Become Dominant
+MISSION_P_FISH,Cattura 25 pesci,Catch 25 fish
 MISSION_P_GIANT,Diventa Gigante,Become Giant
+MISSION_P_GULP,Mangia 60 prede in un solo boccone,Eat 60 prey in a single bite
+MISSION_P_LEVIATHAN,Diventa Leviatano (massa 10.000),"Become a Leviathan (mass 10,000)"
 MISSION_P_PARTS,Sblocca 20 elementi,Unlock 20 items
+MISSION_P_ROAMER,Diventa Imponente (massa 3.000),"Become Imposing (mass 3,000)"
+MISSION_P_SEA,Diventa Gigante e raggiungi il mare,Become Giant and reach the sea
 MISSION_P_SPECIES,Crea 5 specie,Create 5 species
 MISSION_P_UNTOUCHED,Vivi 15 minuti senza morire,Live 15 minutes without dying
 MISSION_W_EVENTS,Partecipa a 8 eventi,Join 8 events
@@ -479,7 +519,7 @@ MODE_BROWSER_D,"Scegli regione, bioma e giocatori","Choose region, biome and pla
 MODE_FRIENDS,Gioca con gli amici,Play with friends
 MODE_FRIENDS_D,"Stesso codice, stesso mondo: il primo che entra ospita","Same code, same world: the first one in hosts"
 MODE_NEEDS_ONLINE,Serve un account online: bastano pochi secondi,Needs an online account: it takes a few seconds
-MODE_OFFLINE,Ecosistema offline,Offline ecosystem
+MODE_OFFLINE,Avventura offline,Offline adventure
 MODE_OFFLINE_D,"Contro i bot, senza connessione","Against bots, no connection needed"
 MODE_OFFLINE_ONLINE_D,Allenamento contro i bot: con un account online non dà DNA né XP.,Training against bots: with an online account it gives no DNA or XP.
 MODE_PARTY,Gioca con amici,Play with friends
@@ -510,6 +550,7 @@ NO_SERVERS,Nessun server disponibile con questi filtri,No servers available with
 OFF,No,Off
 OFFLINE_BIOME,Bioma di partenza,Starting biome
 OFFLINE_DIFFICULTY,Aggressività dei bot,Bot aggression
+OFFLINE_STAGE,Dove cominci,Where you start
 OK,OK,OK
 ON,Sì,On
 ONB_ACCOUNT,Come vuoi giocare?,How do you want to play?
@@ -524,7 +565,7 @@ ONB_GUEST_TEXT,"Account ospite, registrabile in seguito senza perdere nulla","Gu
 ONB_LANGUAGE,Scegli la lingua,Choose your language
 ONB_LANGUAGE_NOTE,Potrai cambiarla quando vuoi dalle impostazioni.,You can change it any time in settings.
 ONB_LOCAL,Gioca offline,Play offline
-ONB_LOCAL_TEXT,Profilo su questo dispositivo: da solo o con gli amici,Profile on this device: solo or with friends
+ONB_LOCAL_TEXT,"Serve solo un nome utente, nessuna registrazione","Just pick a username, no sign-up"
 ONB_LOGIN,Ho già un account,I already have an account
 ONB_LOGIN_TEXT,Accedi con nome utente e password,Sign in with username and password
 ONB_NAME,Come ti chiami?,What's your name?
@@ -583,6 +624,7 @@ PART_EYE_BULGING,Occhio sporgente,Bulging eye
 PART_EYE_CLUSTER,Grappolo di occhi,Eye cluster
 PART_EYE_COMPOUND,Occhio composto,Compound eye
 PART_EYE_DARK,Occhio notturno,Night eye
+PART_EYE_FISH,Occhio di pesce,Fish eye
 PART_EYE_LIGHT,Occhio luminoso,Glowing eye
 PART_EYE_ORNATE,Occhio ornato,Ornate eye
 PART_EYE_SIMPLE,Occhio semplice,Simple eye
@@ -592,17 +634,23 @@ PART_FEELER,Tentacolo sensibile,Feeler
 PART_FILAMENTS,Filamenti,Filaments
 PART_FIN_CAUDAL,Pinna caudale,Tail fin
 PART_FIN_DORSAL,Pinna dorsale,Dorsal fin
+PART_FIN_LUNATE,Coda a falce,Crescent tail
+PART_FIN_PECTORAL,Pinna pettorale,Pectoral fin
+PART_FIN_RIBBON,Pinna a nastro,Ribbon fin
 PART_FIN_SIDE,Pinna laterale,Side fin
+PART_FISH_SCALES,Corazza di squame,Scale armor
 PART_FLAG_DOUBLE,Doppio flagello,Twin flagella
 PART_FLAG_LONG,Flagello lungo,Long flagellum
 PART_FLAG_SHORT,Flagello corto,Short flagellum
 PART_FLAG_SIMPLE,Flagello,Flagellum
 PART_GEL_LAYER,Strato gelatinoso,Gel layer
+PART_GILL_ARCHES,Branchie,Gills
 PART_GLASS_PLUME,Piuma di vetro,Glass plume
 PART_GRASPER,Tentacolo prensile,Grasper
 PART_GUARD_ARMS,Bracci difensivi,Guard arms
 PART_HORN_DECO,Cornetti,Hornlets
 PART_JET_SIPHON,Sifone a getto,Jet siphon
+PART_LATERAL_LINE,Linea laterale,Lateral line
 PART_LEG_PADDLE,Zampa a remo,Paddle leg
 PART_LIGHT_SENSOR,Sensore di luce,Light sensor
 PART_LURE_LIGHT,Esca luminosa,Light lure
@@ -611,9 +659,11 @@ PART_MEMBRANE_WAVE,Membrana ondulante,Rippling membrane
 PART_MITOCHONDRIA,Mitocondri,Mitochondria
 PART_MOUTH_BEAK,Becco,Beak
 PART_MOUTH_CARN,Bocca carnivora,Predator mouth
+PART_MOUTH_CRUSHER,Becco frantumatore,Crushing beak
 PART_MOUTH_DETRITUS,Bocca detritivora,Detritus mouth
 PART_MOUTH_FILTER,Bocca filtrante,Filter mouth
 PART_MOUTH_HERB,Bocca erbivora,Grazing mouth
+PART_MOUTH_JAWS,Mascelle,Jaws
 PART_MOUTH_MANDIBLE,Mandibole,Mandibles
 PART_MOUTH_OMNI,Bocca onnivora,Omnivore mouth
 PART_MOUTH_PARASITE,Bocca parassita,Parasite mouth
@@ -626,6 +676,7 @@ PART_PHOTOPHORES,Fotofori,Photophores
 PART_PROXIMITY_RING,Anello sensore,Proximity ring
 PART_RECEPTOR,Recettori,Receptors
 PART_RING_DECO,Anelli,Rings
+PART_SAIL_CREST,Vela dorsale,Dorsal sail
 PART_SCALE_PLATES,Scaglie dure,Hard scales
 PART_SHELL_DOME,Guscio,Shell
 PART_SLOW_APPARATUS,Filamenti collosi,Sticky filaments
@@ -634,6 +685,8 @@ PART_SPIKE_QUILL,Aculei,Quills
 PART_SPIKE_SHORT,Spina corta,Short spike
 PART_SPOTS,Macchie,Spots
 PART_STRIPE_BAND,Fascia,Stripe band
+PART_SWIM_BLADDER,Vescica natatoria,Swim bladder
+PART_SWORD_BILL,Rostro,Sword bill
 PART_SYMBIONT_POD,Simbionte,Symbiont pod
 PART_TENTACLE_DECO,Tentacoli decorativi,Decorative tentacles
 PART_VEIL,Velo,Veil
@@ -739,6 +792,7 @@ SBX_DUMMY,Bersaglio di prova,Training target
 SBX_EVENT,Avvia un evento,Start an event
 SBX_FOOD,Genera cibo,Spawn food
 SBX_HEAL,Cura completa,Full heal
+SBX_STAGE,Goccia / Mare,Droplet / Sea
 SCOPE_GLOBAL,Tutti,Everyone
 SEARCH,Cerca,Search
 SERVER_BOTS,%d bot,%d bots
@@ -827,10 +881,9 @@ SHOP_EARN_1,Completa missioni e obiettivi,Complete missions and achievements
 SHOP_EARN_2,Scopri biomi e zone speciali,Discover biomes and special zones
 SHOP_EARN_3,Sali di livello e raccogli le eliche di DNA,Level up and collect DNA helices
 SHOP_EARN_4,Sopravvivi e sconfiggi altre creature,Survive and defeat other creatures
+SHOP_LEVELS,Pacchetti livello,Level packs
 SHOP_LOOKS,Aspetto,Looks
 SHOP_LOOKS_TEXT,Solo estetica: nessun vantaggio in partita. Si paga con il DNA guadagnato giocando.,Cosmetic only: no gameplay advantage. Paid with DNA you earn by playing.
-SHOP_SOON,Non attivo,Not active
-SHOP_UNAVAILABLE,Acquisti con denaro reale non attivi in questa versione: nessun pagamento è possibile e nessun costo verrà addebitato.,Real-money purchases are not active in this version: no payment is possible and nothing will be charged.
 SKIP,Salta,Skip
 SPEC_DETRITIVORE,Detritivoro,Detritivore
 SPEC_DETRITIVORE_D,Rende molto dai detriti e resiste all'ambiente.,Thrives on detritus and resists the environment.
@@ -846,6 +899,11 @@ SPEC_SYMBIOTIC,Simbiotico,Symbiotic
 SPEC_SYMBIOTIC_D,"Cura lentamente gli alleati vicini, ma fa meno danno.","Slowly heals nearby allies, but deals less damage."
 SPEC_THERMOTROPH,Termotrofo,Thermotroph
 SPEC_THERMOTROPH_D,Cresci vicino alle bocche idrotermali.,You grow near hydrothermal vents.
+STAGE_DROP,Goccia,Droplet
+STAGE_DROP_D,"Piccolo nella goccia, fino a diventare gigante","Small in the droplet, until you become a giant"
+STAGE_LOCKED,Il mare si apre quando raggiungi la massa 300 nella goccia,The sea opens when you reach mass 300 in the droplet
+STAGE_SEA,Mare,Sea
+STAGE_SEA_D,"Già cresciuto, direttamente in mare","Already grown, straight into the sea"
 START,Inizia,Start
 STATUS_LOCAL,Profilo offline,Offline profile
 STATUS_LOST,Servizio non raggiungibile,Service unreachable
@@ -875,6 +933,13 @@ STAT_SUPPORT,Supporto,Support
 STAT_UPKEEP,Consumo,Upkeep
 STAT_VISION,Vista,Vision
 STAT_WEIGHT,Peso,Weight
+STORE_ASK,Vuoi comprarli?,Do you want to buy them?
+STORE_BUY,Compra,Buy
+STORE_EARN,"Puoi sempre ottenerli giocando: missioni, scoperte e sopravvivenza danno DNA ed esperienza.","You can always earn them by playing: missions, discoveries and survival give DNA and experience."
+STORE_LATER,Non ora,Not now
+STORE_LEVELS_1,1 livello,1 level
+STORE_LEVELS_N,%d livelli,%d levels
+STORE_MISSING,Ti mancano:,You are missing:
 SYM_BI,Doppia,Mirror
 SYM_MULTI,Multipla,Multi
 SYM_NONE,No,Off
@@ -887,8 +952,13 @@ TAB_STATS,Statistiche,Stats
 TIER_DEVELOPED,Sviluppato,Developed
 TIER_DOMINANT,Dominante,Dominant
 TIER_GIANT,Gigante,Giant
+TIER_LEVIATHAN,Leviatano,Leviathan
 TIER_MICRO,Micro,Micro
+TIER_ROAMER,Imponente,Imposing
+TIER_SEABORN,Marino,Seaborn
 TIER_SMALL,Piccolo,Small
+TIER_SWIMMER,Nuotatore,Swimmer
+TIER_TITAN,Titano,Titan
 TIP_1,Le Camere Evolutive sono segnate sulla minimappa: lì puoi cambiare corpo senza perdere la massa.,Evolution Chambers are marked on the minimap: change your body there without losing mass.
 TIP_2,I piccoli si nascondono tra le alghe: i predatori faticano a vederli.,Small creatures can hide among the algae: predators struggle to see them.
 TIP_3,Le spine difendono solo il lato su cui sono montate.,Spikes only protect the side they are mounted on.

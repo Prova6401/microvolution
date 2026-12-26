@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Esegue l'intera batteria. Corsie parallele indipendenti; i test della stessa corsia vanno in fila.
-  python tests/run_all.py            tutto (circa 2 minuti)
+  python tests/run_all.py            tutto (circa 4 minuti)
   python tests/run_all.py --headless solo i test che non aprono finestre
 Risultati completi in tests/output/run/<nome>.txt; riepilogo in tests/output/run/summary.json"""
 import json, os, re, subprocess, sys, threading, time
@@ -15,7 +15,7 @@ LANES = [
      ("translations", [py, "tools/loc.py", "check"], ROOT), ("backend", ["node", "--test", "test/"], os.path.join(ROOT, "backend")), ("security", [py, "tests/security_flow.py"], ROOT)],
     [("net_smoke", [py, "tests/net_smoke.py"], ROOT)],
 ]
-VISUAL = [[flow("first_run", "fr")], [flow("match", "fm"), flow("touch", "ft")]]
+VISUAL = [[flow("first_run", "fr")], [flow("match", "fm"), flow("touch", "ft"), flow("sea", "fs"), flow("store", "fb")]]      # una finestra alla volta: chi perde il fuoco perde i tasti premuti
 LAST = [("online", [py, "tests/online_flow.py"], ROOT)]
 results = {}
 
@@ -45,7 +45,7 @@ start = time.time()
 together(LANES + ([] if headless else VISUAL[:1]))
 if not headless:
     together(VISUAL[1:])
-    lane([("friends", [py, "tests/friends_flow.py"], ROOT)])
+    lane([("friends", [py, "tests/friends_flow.py"], ROOT), ("friends_sea", [py, "tests/friends_flow.py", "--sea"], ROOT)])
     lane(LAST)
 json.dump(results, open(os.path.join(OUT, "summary.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 bad = [n for n, r in results.items() if not r["ok"]]

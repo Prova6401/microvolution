@@ -55,6 +55,12 @@ func dna() -> int:
 	return int(profile.get("dna", 0))
 
 
+## Il mare è già stato raggiunto almeno una volta: da lì in poi si può anche cominciare lì.
+func sea_open() -> bool:
+	var stats: Dictionary = profile.get("stats", {})
+	return float(stats.get("ascensions", 0.0)) >= 1.0 or float(stats.get("max_mass", 0.0)) >= float(Catalog.stage(0).ascend)
+
+
 func creature(id: String) -> Dictionary:
 	for c: Dictionary in profile.get("creatures", []):
 		if c.id == id:

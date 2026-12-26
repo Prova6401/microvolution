@@ -48,6 +48,10 @@ var _death := {}
 var _claimable := 0
 var _ready_world := false
 var _leaving := false
+var _surge := ColorRect.new()           ## ondata che copre il cambio di mondo
+var _swell := -1.0                      ## avanzamento della metamorfosi in secondi, -1 = nessuna
+var _swell_s := 1.0
+var _reveal := false
 
 
 func _ready() -> void:
@@ -61,6 +65,11 @@ func _ready() -> void:
 	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.full(_dark)
 	add_child(_dark)
+	_surge.material = ShaderMaterial.new()
+	_surge.material.shader = preload("res://assets/shaders/surge.gdshader")
+	_surge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_surge.visible = false
+	UI.full(_surge)
 	add_child(controls)
 	controls.to_screen = to_screen
 	controls.acted.connect(_act)
@@ -170,20 +179,13 @@ func _failed(error: String) -> void:
 func _build() -> void:
 	client = NetworkManager.client
 	controls.client = client
-	_bg.world_radius = client.world.radius
-	_decor = WorldDecor.new()
-	add_child(_decor.far)
-	move_child(_decor.far, _space.get_index())
-	_space.add_child(_decor)
-	_decor.build(client.world)
-	WorldMap.paint(client.world)
 	_food = FoodView.new()
 	_space.add_child(_food)
 	creatures.setup(client)
 	_space.add_child(creatures)
 	_fx = FxLayer.new()
 	_space.add_child(_fx)
-	_space.add_child(_decor.front)
+	_build_scenery()
 	overlay.client = client
 	overlay.layer = creatures
 	overlay.to_screen = to_screen
@@ -198,6 +200,8 @@ func _build() -> void:
 	_hud = GameHud.new()
 	_hud.action.connect(_act)
 	add_child(_hud)
+	add_child(_surge)
+	move_child(_surge, _hud.get_index())
 	_hud.setup(client, creatures, overlay, touch)
 	_hud.abilities.used.connect(func(i: int) -> void:
 		if i < 0:
@@ -234,9 +238,10 @@ func _build() -> void:
 	client.food_removed.connect(_on_food_removed)
 	client.game_event.connect(_on_event)
 	client.reconnecting.connect(func() -> void: _notice.visible = true)
-	client.welcomed.connect(func(_w: Dictionary) -> void: _notice.visible = false)
-	for id: int in client.events:
-		_add_zone(client.events[id])
+	client.welcomed.connect(func(w: Dictionary) -> void:
+		_notice.visible = false
+		if w.get("ascended", false):
+			_enter_stage())
 	AudioManager.music("explore")
 	_claimable = _done_missions()
 	_ready_world = true
@@ -244,6 +249,100 @@ func _build() -> void:
 		_tutorial = Tutorial.new()
 		add_child(_tutorial)
 		_tutorial.setup(self, _hud.center)
+
+
+## Fondale, mappa ed eventi del mondo corrente. Richiamata a ogni cambio di stadio.
+func _build_scenery() -> void:
+	if _decor:
+		for n: Node in [_decor.far, _decor.front, _decor]:
+			n.queue_free()
+	_zones.clear()
+	_bg.world_radius = client.world.radius
+	_decor = WorldDecor.new()
+	add_child(_decor.far)
+	move_child(_decor.far, _space.get_index())
+	_space.add_child(_decor)
+	_space.move_child(_decor, 0)
+	_space.add_child(_decor.front)
+	_decor.build(client.world)
+	WorldMap.paint(client.world)
+	for id: int in client.events:
+		_add_zone(client.events[id])
+
+
+# --- metamorfosi --------------------------------------------------------------------------
+
+func _begin_swell(seconds: float) -> void:
+	if panel_id != "" and panel_id != "error":
+		close_panel()
+	_dock_start = -1.0
+	_swell = 0.0
+	_swell_s = maxf(seconds, 0.5)
+	_reveal = false
+	_surge.visible = true
+	_surge.material.set_shader_parameter("open_", 0.0)
+	_surge.material.set_shader_parameter("plain", UI.reduced_motion())
+	AudioManager.sfx("ascend")
+	controls.vibrate(0.5, _swell_s)
+	_hud.banner(tr("ASCEND_BEGIN"), tr("ASCEND_BEGIN_D"), UI.ACCENT_2)
+
+
+## Il server ci ha già spostati nel mondo successivo: si ricostruisce tutto sotto l'ondata.
+func _enter_stage() -> void:
+	if _swell < 0.0:
+		_begin_swell(0.5)
+	_swell = _swell_s
+	_paint_surge(1.0, 0.0)
+	_waypoint = Vector2.INF
+	_hud.map.waypoint = Vector2.INF
+	overlay.guides.clear()
+	_docked = false
+	_build_scenery()
+	await _await_body()
+	if not is_inside_tree() or client == null:
+		return
+	_zoom = _target_zoom() * 2.6      # si parte vicini e ci si allontana: ora si vede l'acqua intera
+	_decor.stream(_cam, size * 0.5 / _target_zoom(), true)
+	_biome = ""
+	_bg.set_biomes(client.world.biome_blend(_cam), true)
+	_set_biome(client.world.biome_at(client.render_pos), false)
+	_reveal = true
+	_hud.banner(tr("ASCEND_DONE"), tr("ASCEND_DONE_D"), UI.ACCENT_2)
+	_hud.count("ascensions")
+
+
+func _paint_surge(cover: float, open_: float) -> void:
+	var m: ShaderMaterial = _surge.material
+	m.set_shader_parameter("view", size)
+	m.set_shader_parameter("center", to_screen(client.render_pos))
+	m.set_shader_parameter("t", Time.get_ticks_msec() * 0.001)
+	m.set_shader_parameter("cover", cover)
+	m.set_shader_parameter("open_", open_)
+
+
+func _update_swell(delta: float, me: CreatureLayer.Body) -> void:
+	var before := _swell
+	_swell += delta
+	var u := clampf(_swell / _swell_s, 0.0, 1.0)
+	if _reveal:
+		var out := clampf((_swell - _swell_s) / 1.5, 0.0, 1.0)
+		_paint_surge(1.0, out * out * (3.0 - 2.0 * out))
+		if out >= 1.0:
+			_swell = -1.0
+			_surge.visible = false
+		return
+	# Onde sempre più fitte attorno alla creatura che si gonfia, poi l'ondata copre tutto.
+	if me and u < 1.0 and int(pow(before / _swell_s, 1.6) * 7.0) != int(pow(u, 1.6) * 7.0):
+		_fx.ring(me.entity.pos, me.radius, me.radius * (4.0 + 5.0 * u), Color(UI.ACCENT_2, 0.85), 0.9, 6.0)
+		_fx.burst(me.entity.pos, 16, Color(0.8, 1.0, 1.0, 0.8), 130.0 + 200.0 * u, 9.0, 1.2, FxLayer.BUBBLE)
+		_shake = maxf(_shake, 0.12 + 0.2 * u)
+	creatures.swell = 1.0 + 0.55 * u * u
+	var c := clampf((u - 0.7) / 0.27, 0.0, 1.0)
+	_paint_surge(c * c, 0.0)
+	if _swell > _swell_s + 6.0:
+		_swell = -1.0       # il passaggio non è arrivato (connessione persa o partita finita)
+		creatures.swell = 1.0
+		_surge.visible = false
 
 
 func _begin_play() -> void:
@@ -266,8 +365,10 @@ func to_screen(p: Vector2) -> Vector2:
 
 
 func _target_zoom() -> float:
-	var half := Protocol.view_half(client.my_mass)
+	var half := Protocol.view_half(client.my_mass, client.world.view)
 	half = minf(half * float(SettingsManager.read("zoom")), half + 190.0)
+	if _swell >= 0.0 and not _reveal:
+		half *= 1.0 + 0.3 * clampf(_swell / _swell_s, 0.0, 1.0)
 	return size.x * 0.5 / half
 
 
@@ -280,7 +381,7 @@ func _process(delta: float) -> void:
 	var me := creatures.body(client.my_id)
 	var alive := client.phase == GameClient.Phase.PLAYING and me != null
 	if NetworkManager.kind == NetworkManager.Kind.FRIENDS:
-		_carry = {"seed": client.world.seed_value, "biome": client.world.main_biome, "coop": NetworkManager.server_info.get("coop", true), "mass": client.my_mass if alive else -1.0}
+		_carry = {"seed": client.world.seed_value, "biome": client.world.main_biome, "coop": NetworkManager.server_info.get("coop", true), "mass": client.my_mass if alive else -1.0, "stage": client.stage}
 	controls.body_px = (me.radius if me else 20.0) * _zoom
 	controls.update(delta)
 	if alive:
@@ -300,6 +401,11 @@ func _process(delta: float) -> void:
 	_bg.cam = cam
 	_bg.zoom = _zoom
 	var half := size * 0.5 / _zoom
+	if _swell >= 0.0:
+		_update_swell(delta, me)
+	else:
+		creatures.swell = 1.0
+	_decor.stream(cam, half)
 	creatures.update(delta, Rect2(cam - half, half * 2.0), time)
 	_atmosphere(delta, alive)
 	_decor.update(size, to_screen(client.render_pos), (me.radius if me else 20.0) * _zoom * 4.5 + 40.0)
@@ -322,8 +428,8 @@ func _atmosphere(delta: float, alive: bool) -> void:
 	var want := clampf((1.0 - float(b.visibility) * murk) * 0.95 + (1.0 - light) * 0.5, 0.0, 0.9)
 	_dark_now = lerpf(_dark_now, want if alive else want * 0.6, 1.0 - exp(-1.4 * delta))
 	if client.my_stats:
-		_sight = lerpf(_sight, client.my_stats.perception(light) * murk + 80.0, 1.0 - exp(-2.0 * delta))
-	overlay.sight = _sight if _dark_now > 0.12 else 5000.0
+		_sight = lerpf(_sight, client.my_stats.perception(light) * murk * client.world.view + 80.0, 1.0 - exp(-2.0 * delta))
+	overlay.sight = _sight if _dark_now > 0.12 else 9000.0
 	creatures.light = lerpf(0.62, 1.0, light)
 	_hurt = maxf(_hurt - delta * 1.5, 0.0)
 	var pulse := 0.0
@@ -348,7 +454,7 @@ func _slow(alive: bool, time: float) -> void:
 		for id: int in creatures.bodies:
 			var o: CreatureLayer.Body = creatures.bodies[id]
 			if id != client.my_id and not o.entity.mate and o.mass > client.my_mass * 1.5 and o.entity.kind != SimCreature.Kind.FAUNA:
-				near = maxf(near, 1.0 - o.entity.pos.distance_to(client.render_pos) / 620.0)
+				near = maxf(near, 1.0 - o.entity.pos.distance_to(client.render_pos) / (620.0 * client.world.view))
 	_danger = maxf(clampf(near, 0.0, 0.7), 1.0 - (time - _last_hit) / 6.0)
 	AudioManager.set_danger(clampf(_danger, 0.0, 1.0) if alive else 0.0)
 	# Camere Evolutive.
@@ -685,6 +791,13 @@ func _on_event(e: Dictionary) -> void:
 				AudioManager.sfx("tier")
 				controls.vibrate(0.4, 0.2)
 				_hud.banner(tr("TIER_" + Progression.tier_id(int(e.tier)).to_upper()), tr("BANNER_TIER"), UI.ACCENT_2)
+		"ascend_begin":
+			if int(e.id) == client.my_id:
+				_begin_swell(float(e.s))
+			else:
+				var b := creatures.body(int(e.id))
+				if b:
+					_fx.ring(b.entity.pos, b.radius, b.radius * 8.0, Color(UI.ACCENT_2, 0.8), 1.4, 7.0)
 		"biome":
 			_set_biome(e.biome, e.fresh)
 		"zone":
@@ -757,6 +870,8 @@ func _done_missions() -> int:
 
 func _on_death(e: Dictionary) -> void:
 	var b := creatures.body(int(e.id))
+	if int(e.get("s", 0)) == 1 and b and _gulp(b, int(e.by)):
+		return
 	creatures.die(int(e.id))
 	if b == null or not b.on_screen:
 		return
@@ -768,6 +883,28 @@ func _on_death(e: Dictionary) -> void:
 		AudioManager.sfx("kill")
 		_hud.count("kills")
 		controls.vibrate(0.5, 0.15)
+
+
+## Preda ingoiata intera: scivola in bocca e sparisce, senza esplosioni.
+func _gulp(prey: CreatureLayer.Body, by: int) -> bool:
+	var eater := creatures.body(by)
+	if eater == null:
+		return false
+	creatures.gulp(prey.id, eater)
+	if not eater.on_screen:
+		return true
+	eater.view.open_mouth(1.6)
+	var ahead := Vector2.from_angle(eater.entity.angle) * eater.radius
+	_fx.burst(eater.entity.pos + ahead, 7, Color(0.8, 1.0, 1.0, 0.7), 60.0, 6.0, 0.7, FxLayer.BUBBLE)
+	if by == client.my_id:
+		AudioManager.sfx("gulp", -4.0, randf_range(0.9, 1.15))
+		_hud.count("swallowed")
+		_hud.count("meat_eaten")
+		_hud.count("food_eaten")
+		controls.vibrate(0.25, 0.06)
+	else:
+		AudioManager.at("gulp", to_screen(eater.entity.pos), -10.0)
+	return true
 
 
 func _on_fx(e: Dictionary) -> void:
@@ -847,6 +984,6 @@ func _add_zone(e: Dictionary) -> void:
 	var mode: int = {"current": 3, "murk": 2, "eruption": 1}.get(e.type, 0)
 	z.material.set_shader_parameter("mode", mode)
 	z.material.set_shader_parameter("dir", Vector2(e.get("fx", 1.0), e.get("fy", 0.0)))
-	z.material.set_shader_parameter("col", {"murk": Color(0.12, 0.13, 0.1), "current": Color(0.75, 1.0, 1.0), "predator": UI.DANGER, "rare": UI.ACCENT_2, "glow": Color("c9a2ff"), "eruption": Color(0.3, 0.4, 0.2)}.get(e.type, UI.DNA))
+	z.material.set_shader_parameter("col", {"murk": Color(0.12, 0.13, 0.1), "current": Color(0.75, 1.0, 1.0), "predator": UI.DANGER, "rare": UI.ACCENT_2, "shoal": Color("a9f5e6"), "glow": Color("c9a2ff"), "eruption": Color(0.3, 0.4, 0.2)}.get(e.type, UI.DNA))
 	_decor.add_child(z)
 	_zones[int(e.id)] = z

@@ -46,5 +46,59 @@
     "current": 20.0, "hazard": 0.0, "ambient": "reef",
     "food": { "plankton": 0.4, "algae": 0.28, "spore": 0.1, "remains": 0.08, "detritus": 0.06, "nectar": 0.05, "helix": 0.03 }, "density": 1.2,
     "plants": 1.7, "rocks": 1.6, "events": ["glow", "bloom", "migration", "rare", "predator"]
+  },
+  "meadow": {
+    "stage": 1, "level": 6, "difficulty": 1, "status": "complete",
+    "deep": "#063f58", "mid": "#1686a0", "light": "#a9f5e6", "fog": "#1a7d8f", "accent": "#c9ffd9", "flora": ["#2f9a4e", "#4fbf5e", "#86d765"], "rock": "#4a6a63",
+    "floor": "#b9c48a", "floor_amt": 0.62, "patch": "#1f6a44",
+    "caustics": 1.0, "rays": 1.0, "visibility": 1.0, "light_level": 1.0, "particles": 0.7,
+    "current": 24.0, "hazard": 0.0, "ambient": "sea",
+    "food": { "seagrass": 0.5, "seafruit": 0.13, "kelp": 0.08, "shrimp": 0.2, "detritus": 0.04, "roe": 0.02, "helix": 0.012 }, "density": 1.0,
+    "plants": 1.5, "rocks": 0.7, "events": ["bloom", "shoal", "current", "rare", "predator"]
+  },
+  "kelpwood": {
+    "stage": 1, "level": 7, "difficulty": 2, "status": "complete",
+    "deep": "#0b2c20", "mid": "#2c6a48", "light": "#e6e98a", "fog": "#28583a", "accent": "#f2ee9a", "flora": ["#7d8a2a", "#a3a535", "#5f8a35"], "rock": "#4a4a30",
+    "floor": "#7d7a48", "floor_amt": 0.4, "patch": "#23401f",
+    "caustics": 0.5, "rays": 1.0, "visibility": 0.88, "light_level": 0.78, "particles": 0.9,
+    "current": 14.0, "hazard": 0.0, "ambient": "kelp",
+    "food": { "kelp": 0.55, "seafruit": 0.14, "seagrass": 0.1, "shrimp": 0.12, "detritus": 0.06, "roe": 0.02, "helix": 0.01 }, "density": 1.2,
+    "plants": 2.4, "rocks": 1.0, "events": ["bloom", "shoal", "predator", "rare"]
+  },
+  "lagoon": {
+    "stage": 1, "level": 7, "difficulty": 2, "status": "complete",
+    "deep": "#0c6480", "mid": "#38b6bf", "light": "#e9fff0", "fog": "#4fb9b8", "accent": "#fff0c2", "flora": ["#59b46a", "#8ccf6d", "#c2d77a"], "rock": "#9a8a6a",
+    "floor": "#efdcA4", "floor_amt": 0.92, "patch": "#c9ad72",
+    "caustics": 1.3, "rays": 0.8, "visibility": 1.0, "light_level": 1.0, "particles": 0.5,
+    "current": 20.0, "hazard": 0.0, "ambient": "sea",
+    "food": { "shrimp": 0.36, "seagrass": 0.24, "detritus": 0.14, "seafruit": 0.12, "mineral": 0.06, "roe": 0.03, "helix": 0.02 }, "density": 0.85,
+    "plants": 0.45, "rocks": 0.7, "events": ["current", "shoal", "rare", "bloom"]
+  },
+  "gorgonia": {
+    "stage": 1, "level": 9, "difficulty": 3, "status": "complete",
+    "deep": "#15245a", "mid": "#2f74a8", "light": "#b7f0ff", "fog": "#33609a", "accent": "#ffc0a8", "flora": ["#ff6a5c", "#ffb13d", "#d15bd6", "#ff8fb8"], "rock": "#6a4a5c",
+    "floor": "#b79a8e", "floor_amt": 0.55, "patch": "#7a3d5a",
+    "caustics": 0.85, "rays": 0.8, "visibility": 0.96, "light_level": 0.88, "particles": 0.8,
+    "current": 18.0, "hazard": 0.0, "ambient": "sea",
+    "food": { "seafruit": 0.28, "seagrass": 0.2, "shrimp": 0.28, "plankton": 0.1, "detritus": 0.05, "roe": 0.05, "helix": 0.03 }, "density": 1.2,
+    "plants": 1.9, "rocks": 1.7, "events": ["glow", "bloom", "shoal", "rare", "predator"]
+  },
+  "openblue": {
+    "stage": 1, "level": 10, "difficulty": 4, "status": "complete",
+    "deep": "#031f58", "mid": "#0f5fae", "light": "#9fdcff", "fog": "#0f55a0", "accent": "#d6f0ff", "flora": ["#3d86a8", "#59a7b8", "#7cc4c0"], "rock": "#2a4a70",
+    "floor": "#2a6fae", "floor_amt": 0.0, "patch": "#0a3f86",
+    "caustics": 0.35, "rays": 1.3, "visibility": 1.0, "light_level": 0.95, "particles": 1.0,
+    "current": 42.0, "hazard": 0.0, "ambient": "sea",
+    "food": { "shrimp": 0.44, "plankton": 0.3, "kelp": 0.08, "seafruit": 0.06, "roe": 0.06, "helix": 0.04 }, "density": 0.8,
+    "plants": 0.12, "rocks": 0.12, "events": ["shoal", "current", "predator", "rare"]
+  },
+  "dropoff": {
+    "stage": 1, "level": 12, "difficulty": 5, "status": "complete",
+    "deep": "#02081c", "mid": "#0c2350", "light": "#6fa0ff", "fog": "#0a1c42", "accent": "#a8c4ff", "flora": ["#7a4fd0", "#3f7fd8", "#c45aa8"], "rock": "#26304e",
+    "floor": "#3a466a", "floor_amt": 0.28, "patch": "#0a1026",
+    "caustics": 0.05, "rays": 0.35, "visibility": 0.7, "light_level": 0.26, "particles": 1.1,
+    "current": 16.0, "hazard": 0.4, "ambient": "deep",
+    "food": { "shrimp": 0.3, "detritus": 0.22, "fillet": 0.2, "plankton": 0.1, "roe": 0.1, "helix": 0.07 }, "density": 0.75,
+    "plants": 0.8, "rocks": 1.5, "events": ["glow", "predator", "rare", "murk"]
   }
 }

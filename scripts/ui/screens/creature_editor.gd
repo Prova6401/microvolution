@@ -366,14 +366,26 @@ func _part_card(def: PartDef, has: bool) -> Control:
 	b.tooltip_text = _part_tooltip(def)
 	b.pressed.connect(func() -> void:
 		if locked:
-			SceneManager.toast(tr("ED_LOCKED") % def.level, "lock", UI.WARN)
-			AudioManager.ui("error")
+			_locked(def.id)
 		else:
 			model.add_part(def.id)
 			AudioManager.ui("snap"))
 	if locked:
 		thumb.modulate = Color(0.45, 0.6, 0.65, 0.65)
 	return b
+
+
+## Voce oltre il proprio livello: su Android si propone ciò che manca, altrove si dice quando si sblocca.
+func _locked(item: String) -> void:
+	var info := Catalog.item_info(item)
+	AudioManager.ui("error")
+	if Store.propose(model.cost() + (0 if model.owned.has(item) else int(info.cost)) - model.dna, int(info.level) - model.level) == null:
+		SceneManager.toast(tr("ED_LOCKED") % int(info.level), "lock", UI.WARN)
+
+
+## Mancano solo DNA o livelli: su Android il tasto resta attivo e apre la proposta d'acquisto.
+func _for_sale(problem: String) -> bool:
+	return Store.offers() and (problem in ["ERR_DNA", "ERR_BP_LEVEL"] or (problem == "ERR_BP_COMPLEXITY" and Store.levels_for(model.bp, model.owned, model.level) > 0))
 
 
 func _price_row(has: bool, locked: bool, cost: int, lvl: int) -> Control:
@@ -534,7 +546,7 @@ func _item_card(item: String, title: String, preview: Control, on: bool, action:
 	b.min_size(98)
 	b.pressed.connect(func() -> void:
 		if locked:
-			SceneManager.toast(tr("ED_LOCKED") % int(info.level), "lock", UI.WARN)
+			_locked(item)
 		else:
 			action.call()
 			_show_category(_category))
@@ -582,7 +594,7 @@ func _bio_card(key: String, item: String, on: bool, action: Callable) -> Control
 	b.set_content(UI.vbox(3, [head, desc]), Vector4(14, 10, 14, 11))
 	b.pressed.connect(func() -> void:
 		if locked:
-			SceneManager.toast(tr("ED_LOCKED") % int(Catalog.item_info(item).level), "lock", UI.WARN)
+			_locked(item)
 		else:
 			action.call()
 			_show_category("diet"))
@@ -764,7 +776,7 @@ func _on_model() -> void:
 	var problem := model.problem()
 	if _status and is_instance_valid(_status):
 		_status.text = problem
-	_confirm.disabled = problem != "" or _saving
+	_confirm.disabled = (problem != "" and not _for_sale(problem)) or _saving
 	_confirm.tooltip_text = tr(problem) if problem != "" else ""
 	if not _name.has_focus() and _name.text != model.bp.name:
 		_name.text = model.bp.name
@@ -829,6 +841,9 @@ func _save(evolve: bool) -> void:
 		return
 	var problem := model.problem()
 	if problem != "":
+		if _for_sale(problem):
+			Store.propose(model.cost() - model.dna, Store.levels_for(model.bp, model.owned, model.level))
+			return
 		SceneManager.check({"error": problem})
 		return
 	var missing := model.missing()

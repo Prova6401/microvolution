@@ -54,6 +54,7 @@ static func level_up_dna(level: int) -> int:
 	return int(e.level_up_dna_base + e.level_up_dna_per_level * level)
 
 
+## Stadio di crescita per massa mostrata (quella della simulazione moltiplicata per la scala dello stadio).
 static func tier_of(mass: float) -> int:
 	var tiers: Array = Catalog.balance.mass.tiers
 	var out := 0

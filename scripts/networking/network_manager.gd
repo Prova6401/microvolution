@@ -45,7 +45,7 @@ func _start_host(p_kind: Kind, options: Dictionary, blueprint: Dictionary) -> vo
 	server = GameServer.new()
 	add_child(server)
 	server.setup(pair[0], AccountBridgeLocal.new(), {"seed": int(options.get("seed", randi() % 1000000)), "biome": options.get("biome", "surface"), "bots": int(options.get("bots", 8 if sandbox else 34)), "fauna": int(options.get("fauna", 20 if sandbox else 46)),
-		"difficulty": float(options.get("difficulty", 1.0)), "rewards": not sandbox and AccountManager.local != null, "dev": sandbox, "mode": "sandbox" if sandbox else "offline", "max_players": 1, "radius": 3000.0 if sandbox else Catalog.num("world/radius")})
+		"difficulty": float(options.get("difficulty", 1.0)), "rewards": not sandbox and AccountManager.local != null, "dev": sandbox, "mode": "sandbox" if sandbox else "offline", "max_players": 1, "radius": 3000.0 if sandbox else float(Catalog.stage(0).radius), "start_stage": int(options.get("stage", 0))})
 	server_info = {"name": "MODE_SANDBOX" if sandbox else "MODE_OFFLINE", "region": "local"}
 	_make_client()
 	client.start_local(pair[1], _hello(blueprint))
@@ -104,7 +104,7 @@ func start_friends(options: Dictionary) -> void:
 		session_failed.emit(res.error)
 		return
 	server_info = {"name": r.code, "code": r.code, "coop": coop if res.role == "host" else bool(res.info.get("coop", true)), "biome": info.biome}
-	var hello := _friend_card({"name": AccountManager.profile.name, "account": AccountManager.profile.id, "discovered": AccountManager.profile.get("discovered", []), "mass": options.get("mass", -1.0)})
+	var hello := _friend_card({"name": AccountManager.profile.name, "account": AccountManager.profile.id, "discovered": AccountManager.profile.get("discovered", []), "mass": options.get("mass", -1.0), "stage": int(options.get("stage", 0))})
 	if res.role == "host":
 		var pair := TransportLocal.pair()
 		var mux := TransportMux.new()
@@ -113,7 +113,7 @@ func start_friends(options: Dictionary) -> void:
 		server = GameServer.new()
 		add_child(server)
 		server.setup(mux, AccountBridgeFriends.new(coop), {"seed": int(options.get("seed", randi() % 1000000)), "biome": info.biome, "bots": int(r._cfg.bots), "fauna": 40,
-			"mode": "friends", "max_players": int(r._cfg.max_coop if coop else r._cfg.max_rivals), "radius": Catalog.num("world/radius")})
+			"mode": "friends", "max_players": int(r._cfg.max_coop if coop else r._cfg.max_rivals), "radius": float(Catalog.stage(0).radius)})
 		_make_client()
 		client.decorate = _friend_request
 		client.start_local(pair[1], hello)

@@ -162,6 +162,21 @@ func _part(inst: PartInstance) -> void:
 		"plates":
 			var n := int(def.p("n", 4))
 			var step := def.p("a") * sl * 1.15 / _shape.length
+			var rows := int(def.p("rows", 1))
+			if rows > 1:
+				# Squame vere: file sfalsate che seguono il fianco, del colore del corpo appena schiarito.
+				step *= 0.8
+				for k in n:
+					for row in rows:
+						var u := (row - (rows - 1) * 0.5) / (rows * 0.5)
+						var tt := inst.t + (n * 0.5 - k - (0.5 if row % 2 == 0 else 0.0)) * step
+						if tt < 0.2 or tt > 0.93:
+							continue      # muso e attacco della coda restano liberi
+						_anchor(tt, clampf(inst.s + u * 0.8, -0.8, 0.8))
+						var tone := c if inst.color.a > 0.0 else (_colors.p as Color).lerp(_colors.s, 0.35 if row % 2 == 0 else 0.6).lightened(0.12)
+						tone.a = c.a
+						_disc(_o, _axis(), def.p("a") * sl, def.p("b") * sw, tone, Kind.PLATE)
+				n = 0
 			for k in n:
 				var tt := clampf(inst.t + (n * 0.5 - k - 0.5) * step, 0.03, 0.97)
 				_anchor(tt, inst.s)

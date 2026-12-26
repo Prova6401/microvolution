@@ -1,6 +1,6 @@
 extends MenuPage
-## Negozio. I pacchetti DNA richiedono un fornitore di pagamento reale: finché non è configurato
-## la pagina lo dice e nessun acquisto viene simulato.
+## Negozio. L'aspetto si paga con il DNA guadagnato giocando. I pacchetti a pagamento compaiono solo dove
+## gli acquisti sono previsti (Store.offers): finché il pagamento non è collegato, provarci lo dice e basta.
 
 
 func build() -> void:
@@ -27,14 +27,12 @@ func build() -> void:
 	if grid.get_child_count() == 0:
 		left.add_child(UI.empty_state("check", "SHOP_ALL_OWNED"))
 	var right := panel(line)
-	right.add_child(UI.label("SHOP_DNA", "heading"))
-	right.add_child(UI.label("SHOP_UNAVAILABLE", "small", UI.WARN, true))
-	for pack: Dictionary in Catalog.shop.dna_packs:
-		var b := UI.button("SHOP_SOON", "", "normal")
-		b.disabled = true
-		var r := MenuPage.row("dna", "%s DNA" % LocalizationManager.number(int(pack.dna)), "", [b], UI.DNA)
-		right.add_child(r)
-	right.add_child(UI.separator())
+	if Store.offers():
+		for group: Array in [["SHOP_DNA", Catalog.shop.dna_packs], ["SHOP_LEVELS", Catalog.shop.level_packs]]:
+			right.add_child(UI.label(group[0], "heading"))
+			for pack: Dictionary in group[1]:
+				right.add_child(Store.pack_row(pack, func(p: Dictionary) -> void: SceneManager.check(Store.buy(p))))
+		right.add_child(UI.separator())
 	right.add_child(UI.label("SHOP_EARN", "heading"))
 	for e: Array in [["missions", "SHOP_EARN_1"], ["map", "SHOP_EARN_2"], ["star", "SHOP_EARN_3"], ["ab_bite", "SHOP_EARN_4"]]:
 		right.add_child(UI.hbox(UI.S3, [UI.icon(e[0], 24, UI.ACCENT), UI.expand(UI.label(e[1], "small", UI.MUTED, true))]))
@@ -52,6 +50,8 @@ func _item(item: String, title: String, preview: Control) -> Control:
 	b.set_content(UI.vbox(3, [preview, name_label, price]), Vector4(8, 8, 8, 9))
 	b.min_size(140)
 	b.pressed.connect(func() -> void:
+		if Store.propose(int(info.cost) - AccountManager.dna(), int(info.level) - AccountManager.level()):
+			return
 		if locked:
 			SceneManager.toast(tr("ED_LOCKED") % int(info.level), "lock", UI.WARN)
 		elif int(info.cost) > AccountManager.dna():

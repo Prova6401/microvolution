@@ -1,0 +1,18 @@
+# Regole per chi modifica il progetto
+
+1. **I numeri stanno in `data/*.json`.** Il codice li legge con `Catalog`. Il backend (`backend/src/rules.js`) applica le stesse regole: dopo ogni modifica eseguire `node tests/unit/parity.mjs`.
+2. **Il server decide.** Client e interfaccia mostrano e chiedono. Mai fidarsi di massa, DNA, esperienza o posizione inviati dal client.
+3. **Un solo percorso.** Offline, amici e server dedicato usano gli stessi `SimWorld`, `GameServer` e `GameClient`; cambia solo il `Transport`.
+4. **Testi solo tramite chiavi** in `locale/strings.csv`: `python tools/loc.py add` (righe `CHIAVE|italiano|inglese`), poi `python tools/loc.py check`.
+5. **Interfaccia solo con i componenti di `UI`**, mai controlli Godot con lo stile predefinito.
+6. **Niente segreti nel codice.** Nel client c'è solo la chiave pubblica della rubrica delle stanze.
+7. **Niente acquisti finti.** `Store.buy` dichiara che i pagamenti non sono attivi finché non lo saranno davvero.
+8. **Cambia il formato di rete?** Aumentare `net/protocol` in `data/balance.json` e `VERSION` in `protocol.gd`.
+9. **Generazione del mondo:** `WorldDef.generate` deve restare deterministica e senza stato condiviso, perché gira anche su un altro thread e client e server devono ottenere lo stesso risultato.
+10. **Dire "provato" solo di ciò che è stato eseguito**, e scriverlo in `TEST_REPORT.md`.
+
+## Attrezzi
+- `python tools/gd.py [--limit N] [--shot] -- res://scena.tscn -- argomenti`: avvia una scena; `--shot` apre la finestra, serve per le immagini.
+- `tests/play_flow.tscn`: gioca attraverso l'interfaccia con tasti, clic e tocchi. Una finestra alla volta: chi perde il fuoco perde i tasti premuti.
+- `tests/visual_screens.tscn`, `tests/visual_creatures.tscn`: immagini in `tests/output/`.
+- `tests/spikes.tscn` (picchi della simulazione), `tests/perf.tscn` (fotogrammi), `tests/growth.tscn` (velocità di crescita).

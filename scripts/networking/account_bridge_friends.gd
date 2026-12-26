@@ -25,11 +25,13 @@ func authenticate(hello: Dictionary) -> Dictionary:
 		return res
 	var found := []
 	if hello.get("discovered") is Array:
-		for b: Variant in (hello.discovered as Array).slice(0, 12):
+		for b: Variant in (hello.discovered as Array).slice(0, 24):
 			found.append(str(b))
 	var mass: Variant = hello.get("mass", -1.0)
+	var stage: Variant = hello.get("stage", 0)
 	res.merge({"account": account, "name": Blueprint.clean_name(str(hello.get("name", "Cell"))), "party": TEAM if coop else "", "discovered": found,
-		"mass": clampf(mass, 10.0, 400.0) if (mass is float or mass is int) and mass > 0 else -1.0})
+		"mass": clampf(mass, 10.0, 600.0) if (mass is float or mass is int) and mass > 0 else -1.0,
+		"stage": clampi(int(stage), 0, Catalog.stages.size() - 1) if stage is float or stage is int else 0})
 	return res
 
 

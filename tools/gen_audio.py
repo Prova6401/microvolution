@@ -136,6 +136,17 @@ def abyss(buf, r, s):
 def reef(buf, r, s):
     for _ in range(90): add(buf, filt(noise(0.02), "band", [2200, 7000]) * env(int(0.02 * SR), 0.001, 0.008, 6), r.uniform(0, s), r.uniform(0.02, 0.09), r.uniform(-1, 1))
 
+def swell(buf, r, s):      # onde lente che passano sopra la testa
+    for _ in range(5):
+        x = filt(noise(5.5), "band", [180, 1500]); add(buf, x * np.sin(np.pi * np.arange(x.size) / x.size) ** 2, r.uniform(0, s), 0.06, r.uniform(-0.6, 0.6))
+def kelp(buf, r, s):       # fronde che strusciano, scricchiolii
+    forest(buf, r, s)
+    for _ in range(14): add(buf, filt(noise(0.05), "band", [300, 1100]) * env(int(0.05 * SR), 0.002, 0.02, 5), r.uniform(0, s), 0.09, r.uniform(-0.9, 0.9))
+def deep(buf, r, s):       # canti lontani nel blu
+    for _ in range(4):
+        t = T(4.2); f = r.uniform(150, 260)
+        add(buf, np.sin(2 * np.pi * f * t + 9 * np.sin(2 * np.pi * r.uniform(0.12, 0.24) * t)) * np.sin(np.pi * t / 4.2) ** 2, r.uniform(0, s), 0.09, r.uniform(-0.8, 0.8))
+
 # --- effetti -------------------------------------------------------------------------------------
 def mix(*parts):
     n = max(int(at * SR) + x.size for x, at, g in parts); b = np.zeros(n)
@@ -150,6 +161,7 @@ J = {
  "music_editor": lambda: music(48, CH_MENU[4:] + CH_MENU[:2], [x + 5 for x in SCALE], 1.5, seed=12, bright=0.12, pulse=0.0),
  "amb_surface": lambda: ambience(0.5, 0.55, 2.4), "amb_forest": lambda: ambience(0.6, 0.4, 1.5, forest, 2), "amb_sediment": lambda: ambience(1.0, 0.2, 1.0, None, 3),
  "amb_volcanic": lambda: ambience(1.0, 0.3, 3.4, volcano, 4), "amb_abyss": lambda: ambience(1.0, 0.08, 0.4, abyss, 5), "amb_reef": lambda: ambience(0.5, 0.45, 1.8, reef, 6),
+ "amb_sea": lambda: ambience(0.7, 0.5, 0.8, swell, 7), "amb_kelp": lambda: ambience(0.75, 0.35, 0.6, kelp, 8), "amb_deep": lambda: ambience(1.0, 0.14, 0.3, deep, 9),
  "ui_hover": lambda: E(sweep(900, 1050, 0.05)) * 0.3, "ui_press": lambda: mix((drop(520, 0.08), 0, 0.8), (E(N(0.02, 1500, 5000), 0.001), 0, 0.15)), "ui_back": lambda: E(sweep(620, 380, 0.11)),
  "ui_confirm": lambda: tail(mix((bell(midi(74), 0.5), 0, 0.6), (bell(midi(81), 0.7), 0.09, 0.7))), "ui_error": lambda: E(mix((sweep(210, 170, 0.12), 0, 1), (sweep(180, 140, 0.16), 0.13, 1))), "ui_snap": lambda: E(sweep(1500, 1900, 0.03)) * 0.5,
  "ui_open": lambda: tail(mix((E(sweep(300, 720, 0.18)), 0, 0.5), (E(N(0.25, 400, 1800), 0.08), 0, 0.12))), "ui_unlock": lambda: tail(mix(*[(bell(midi(n), 1.1), i * 0.08, 0.6) for i, n in enumerate((74, 78, 81, 86, 90))]), 1.0), "ui_coin": lambda: tail(mix((bell(midi(86), 0.4), 0, 0.6), (bell(midi(93), 0.5), 0.06, 0.6))),
@@ -161,6 +173,8 @@ J = {
  "dock": lambda: tail(E(sweep(180, 360, 1.0) + 0.5 * sweep(271, 541, 1.0), 0.3, 0.4, 1.5), 1.0, 0.4), "evolve": lambda: tail(mix((E(sweep(110, 660, 1.6, 1.4), 0.5, 0.5, 1.2), 0, 0.6), *[(bell(midi(n), 1.8), 0.5 + i * 0.12, 0.45) for i, n in enumerate((62, 69, 74, 77, 81, 86, 89))]), 2.0, 0.45),
  "level": lambda: tail(mix(*[(bell(midi(n), 1.6), i * 0.11, 0.5) for i, n in enumerate((69, 74, 78, 81, 86))]), 1.6, 0.4), "tier": lambda: tail(mix((E(sweep(70, 140, 0.9), 0.15, 0.4, 2), 0, 0.9), (bell(midi(74), 1.4), 0.12, 0.4), (bell(midi(79), 1.6), 0.24, 0.4))),
  "ping": lambda: tail(mix((bell(midi(88), 0.6, 0.8), 0, 0.6), (bell(midi(88), 0.7, 0.8), 0.16, 0.5))), "event": lambda: tail(mix((pad(midi(50), 2.2, 0.5), 0, 0.9), (pad(midi(57), 2.2, 0.4), 0.2, 0.7), (bell(midi(77), 1.8), 0.6, 0.4)), 1.6, 0.4), "respawn": lambda: tail(mix((E(sweep(90, 340, 0.9), 0.3, 0.3, 1.5), 0, 0.8), (bell(midi(74), 1.2), 0.5, 0.5))),
+ "gulp": lambda: mix((E(sweep(330, 95, 0.16, 0.6), 0.004, 0.05, 3), 0, 1), (drop(240, 0.1), 0.1, 0.8), (E(N(0.1, 200, 1400), 0.01), 0.02, 0.3)),
+ "ascend": lambda: tail(mix((E(sweep(42, 210, 3.4, 1.8), 2.2, 0.5, 0.6), 0, 0.9), (E(filt(noise(3.6), "band", [250, 3200]) * np.linspace(0, 1, int(3.6 * SR)) ** 2, 2.6, 0.6, 0.4), 0, 0.3), *[(drop(rng.uniform(220, 900), 0.1), 0.4 + 2.8 * (i / 26) ** 0.7, 0.22) for i in range(26)], *[(bell(midi(n), 2.6), 3.1 + i * 0.09, 0.42) for i, n in enumerate((50, 57, 62, 69, 74, 78, 81))]), 2.4, 0.42),
  "bubble": lambda: mix(*[(drop(rng.uniform(300, 800), 0.08), i * 0.06, 0.6) for i in range(4)]), "countdown": lambda: E(sweep(660, 640, 0.09)),
 }
 if __name__ == "__main__":

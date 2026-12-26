@@ -67,15 +67,18 @@ func _process(delta: float) -> bool:
 		last = client.render_pos
 		var best := INF
 		var goal := client.render_pos + Vector2.from_angle(t * 0.4) * 300.0
+		var look := 700.0
 		if a.has("meet"):
+			# Lontani ci si raggiunge; vicini si mangia, perché il bonus conta solo i compagni attivi.
 			for m: Dictionary in client.party:
 				if int(m.id) != client.my_id:
 					goal = Vector2(m.x, m.y)
+					look = 700.0 if goal.distance_to(client.render_pos) < 600.0 else 180.0
 		for id: int in client.food_pos:
 			var d: float = client.food_pos[id].distance_to(client.render_pos)
 			if client.my_stats and SimWorld.food_efficiency_of(client.my_stats, Catalog.foods[Catalog.food_ids[client.food_type[id]]].kind) < 0.05:
 				continue
-			if d < best and d < (180.0 if a.has("meet") else 700.0):
+			if d < best and d < look:
 				best = d
 				goal = client.food_pos[id]
 		client.input_dir = (goal - client.render_pos).normalized()

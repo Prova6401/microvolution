@@ -1,0 +1,26 @@
+{
+"list": [
+  {
+    "id": "drop", "scale": 1.0, "view": 1.0, "pace": 1.0, "main": "surface", "ascend": 300.0,
+    "radius": 5200.0, "lod": 3, "gain": 1.0, "start": 10.0, "decay": 330.0, "food": 2400, "bots": 34, "fauna": 46, "roam": 0.0, "bot_max": 285.0,
+    "chambers": 5, "rich": 7, "niches": 5, "rocks": 1.0, "rock_size": 1.0, "thickets": 1.0, "thicket_size": 1.0, "blend": 700.0,
+    "swallow_ratio": 3.2, "swallow": 0.5,
+    "rare": "nectar", "swap": {},
+    "herds": [
+      {"n": 7, "kinds": ["grazer", "cleaner", "drifter", "grazer"], "level": [1, 6], "mass": [4.5, 13.0], "share": 1.0}
+    ]
+  },
+  {
+    "id": "sea", "scale": 25.0, "start": 20.0, "view": 1.45, "pace": 1.18, "main": "meadow", "ascend": 0.0,
+    "radius": 14000.0, "lod": 6, "gain": 0.45, "decay": 640.0, "food": 3000, "bots": 34, "fauna": 116, "roam": 3900.0, "bot_max": 420.0,
+    "chambers": 14, "rich": 26, "niches": 10, "rocks": 0.42, "rock_size": 1.75, "thickets": 0.42, "thicket_size": 1.6, "blend": 1300.0,
+    "swallow_ratio": 2.5, "swallow": 1.0,
+    "rare": "roe", "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet"},
+    "herds": [
+      {"n": 6, "kinds": ["hunter", "drifter", "grazer", "tank", "cleaner"], "level": [3, 14], "mass": [1.4, 5.0], "share": 0.46, "pace": 0.84, "micro": true},
+      {"n": 7, "kinds": ["fish"], "level": [6, 14], "mass": [2.6, 8.0], "share": 0.45},
+      {"n": 2, "kinds": ["grazer", "cleaner"], "level": [8, 18], "mass": [11.0, 26.0], "share": 0.09}
+    ]
+  }
+]
+}

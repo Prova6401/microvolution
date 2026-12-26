@@ -36,7 +36,9 @@ class Entity:
 
 var phase := Phase.IDLE
 var world: WorldDef
+var stage := 0                       ## stadio del mondo: 0 goccia, 1 mare
 var my_id := 0
+var _next_world: WorldDef.Job        ## mondo della metamorfosi, generato mentre la creatura si gonfia
 var entities := {}                   ## id -> Entity
 var food_pos := {}                   ## id -> Vector2
 var food_type := {}
@@ -145,6 +147,11 @@ func attack() -> void:
 func ability(slot: int) -> void:
 	if slot >= 0 and slot < 3:
 		_action_flags |= Protocol.IN_ABILITY << slot
+
+
+## Massa come la vede il giocatore: prosegue da uno stadio all'altro.
+func shown_mass() -> float:
+	return my_mass * (world.scale if world else 1.0)
 
 
 func server_time() -> float:
@@ -292,8 +299,13 @@ func _on_welcome(w: Dictionary) -> void:
 	_token = w.token
 	persistent = w.persistent
 	mode = w.mode
-	if world == null or world.seed_value != int(w.seed):
-		world = WorldDef.generate(int(w.seed), w.biome, float(w.radius))
+	stage = int(w.get("stage", 0))
+	if world == null or world.seed_value != int(w.seed) or world.stage != stage or world.main_biome != w.biome or absf(world.radius - float(w.radius)) > 0.5:
+		if _next_world and _next_world.key == [int(w.seed), str(w.biome), roundi(float(w.radius)), stage]:
+			world = _next_world.take()
+		else:
+			world = WorldDef.generate(int(w.seed), w.biome, float(w.radius), stage)
+		_next_world = null
 	if w.resumed:
 		_seq = int(w.seq)
 	for id: int in entities.keys():
@@ -313,6 +325,9 @@ func _on_welcome(w: Dictionary) -> void:
 	for e: Dictionary in w.events:
 		events[int(e.id)] = e
 	phase = Phase.PLAYING if w.alive else Phase.DEAD
+	_infos.clear()
+	_err = Vector2.ZERO
+	_err_angle = 0.0
 	welcomed.emit(w)
 
 
@@ -390,6 +405,9 @@ func _apply_info(e: Entity, d: Dictionary) -> void:
 
 func _on_event(e: Dictionary) -> void:
 	match e.t:
+		"ascend_begin":
+			if e.get("w") is Dictionary:
+				_next_world = WorldDef.Job.new(int(e.w.seed), str(e.w.biome), float(e.w.radius), int(e.w.stage))
 		"event":
 			if e.on:
 				events[int(e.e.id)] = e.e

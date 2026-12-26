@@ -18,6 +18,7 @@ extends Resource
 @export var params: Dictionary
 @export var weapon: float
 @export var drain: float
+@export var stage: int            ## stadio del mondo da cui la usano bot e fauna (0 goccia, 1 mare)
 
 
 static func from_dict(p_id: String, d: Dictionary) -> PartDef:
@@ -38,6 +39,7 @@ static func from_dict(p_id: String, d: Dictionary) -> PartDef:
 	def.params = d.get("params", {})
 	def.weapon = float(d.get("weapon", 0.0))
 	def.drain = float(d.get("drain", 0.0))
+	def.stage = int(d.get("st", 0))
 	return def
 
 

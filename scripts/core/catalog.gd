@@ -18,6 +18,7 @@ static var events: Dictionary = {}
 static var achievements: Dictionary = {}
 static var tree: Dictionary = {}
 static var shop: Dictionary = {}
+static var stages: Array = []             ## stadi del mondo, dalla goccia al mare
 static var food_radius := PackedFloat32Array()   ## per indice di tipo
 static var food_reach := 0.0
 
@@ -54,6 +55,7 @@ static func load_all() -> void:
 	achievements = _read("achievements")
 	tree = _read("tree")
 	shop = _read("shop")
+	stages = _read("stages").get("list", [])
 
 
 static func _read(file: String) -> Dictionary:
@@ -86,6 +88,15 @@ static func num(path: String, fallback: float = 0.0) -> float:
 			return fallback
 	_nums[path] = float(node)
 	return float(node)
+
+
+## Stadio del mondo (0 = goccia, 1 = mare). Un indice fuori elenco vale il più vicino valido.
+static func stage(index: int) -> Dictionary:
+	return stages[clampi(index, 0, stages.size() - 1)]
+
+
+static func biome_stage(id: String) -> int:
+	return int(biomes[id].get("stage", 0))
 
 
 static func part(id: String) -> PartDef:

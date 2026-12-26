@@ -18,7 +18,7 @@ var territorial := 0.0
 var cooperation := 0.3
 var skill := 1.0
 
-var _next_think := 0.0
+var _next_think := -1.0      ## < 0: appena nato, il primo pensiero cade in un istante casuale
 var _goal_until := 0.0
 var _wander := 0.0
 var _side := 1.0
@@ -53,25 +53,26 @@ func _init(rng: RandomNumberGenerator, p_mode: Mode, difficulty: float) -> void:
 func on_hurt(by: int, time: float) -> void:
 	_hurt_by = by
 	_hurt_time = time
-	_next_think = minf(_next_think, time + 0.12)
+	_next_think = minf(_next_think, time + 0.12) if _next_think >= 0.0 else time + 0.12
 
 
 func update(sim: SimWorld, c: SimCreature, dt: float) -> void:
 	if mode == Mode.DUMMY:
 		c.dir = Vector2.ZERO
 		return
+	if _next_think < 0.0:
+		_next_think = sim.time + sim.rng.randf() * 0.5
 	if sim.time >= _next_think:
 		var base := 0.55 / skill if mode != Mode.FAUNA else 1.0
 		_next_think = sim.time + base * sim.rng.randf_range(0.7, 1.3) * (3.0 if c.far else 1.0)
 		_think(sim, c)
-	if not c.far or sim.tick_count % 3 == 0:
-		_steer(sim, c, dt)
+	_steer(sim, c, dt)
 
 
 func _think(sim: SimWorld, c: SimCreature) -> void:
 	var p := c.pos()
 	var biome: Dictionary = Catalog.biomes[sim.world.biome_at(p)]
-	var sight := c.stats.perception(float(biome.light_level)) * float(biome.visibility) * sim.events.visibility_at(p)
+	var sight := c.stats.perception(float(biome.light_level)) * float(biome.visibility) * sim.events.visibility_at(p) * sim.world.view
 	var forward := Vector2.from_angle(c.motion.angle)
 	var half_fov := cos(deg_to_rad(105.0 + 70.0 * c.stats.fov))
 	var hp := c.health / c.stats.max_health(c.mass)
@@ -149,7 +150,7 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 			next = Goal.REST
 			tpos = shelter
 	if next != Goal.FLEE:
-		var food := _best_food(sim, c, minf(sight, 520.0))
+		var food := _best_food(sim, c, minf(sight, 520.0 * sim.world.view))
 		if food != Vector2.INF:
 			var u := 0.36 + 0.5 * hunger + (0.12 if mode == Mode.FAUNA else 0.0)
 			if u > best:
@@ -159,9 +160,8 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 		elif best < 0.4 and mode == Mode.BOT and sim.time > _goal_until:
 			# Nessun cibo utile percepito: migrazione verso una zona ricca conosciuta.
 			next = Goal.MIGRATE
-			var spots := sim.world.hotspots
-			tpos = spots[sim.rng.randi() % spots.size()].pos + Vector2.from_angle(sim.rng.randf() * TAU) * 150.0
-			_goal_until = sim.time + 14.0
+			tpos = sim.near_hotspot(p) + Vector2.from_angle(sim.rng.randf() * TAU) * 150.0
+			_goal_until = sim.time + clampf(p.distance_to(tpos) / 150.0, 8.0, 26.0)
 		elif goal == Goal.MIGRATE and sim.time < _goal_until and best < 0.4:
 			next = Goal.MIGRATE
 			tpos = target_pos
@@ -246,7 +246,7 @@ func _steer(sim: SimWorld, c: SimCreature, dt: float) -> void:
 				if d < reach and absf(angle_difference(want.angle(), c.motion.angle)) < 0.6:
 					sim.try_attack(c)
 			else:
-				_next_think = 0.0
+				_next_think = sim.time
 				goal = Goal.EXPLORE
 		Goal.REST:
 			want = target_pos - p

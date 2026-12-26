@@ -176,11 +176,13 @@ static func sandbox(client: GameClient) -> Control:
 		var m := {"r": "dev", "cmd": cmd}
 		m.merge(extra)
 		client.request(m)
+	# Massa mostrata: da 10 a 1500 nella goccia, da 500 a 75.000 in mare.
+	var shown := func(x: float) -> float: return 10.0 * pow(150.0, x) * client.world.scale
 	var start := clampf(log(maxf(client.my_mass, 10.0) / 10.0) / log(150.0), 0.0, 1.0)
 	var mass := GlassSlider.make(0.0, 1.0, start, 0.01)
-	var ml := UI.label(TranslationServer.translate("MASS_N") % roundi(client.my_mass), "small", UI.MUTED)
-	mass.value_changed.connect(func(x: float) -> void: ml.text = TranslationServer.translate("MASS_N") % roundi(10.0 * pow(150.0, x)))
-	mass.drag_ended.connect(func() -> void: dev.call("mass", {"v": 10.0 * pow(150.0, mass.value)}))
+	var ml := UI.label(TranslationServer.translate("MASS_N") % roundi(client.shown_mass()), "small", UI.MUTED)
+	mass.value_changed.connect(func(x: float) -> void: ml.text = TranslationServer.translate("MASS_N") % roundi(shown.call(x)))
+	mass.drag_ended.connect(func() -> void: dev.call("mass", {"v": shown.call(mass.value)}))
 	v.add_child(ml)
 	v.add_child(mass)
 	var small := func(text: String, icon_name: String, action: Callable) -> GlassButton:
@@ -188,7 +190,8 @@ static func sandbox(client: GameClient) -> Control:
 		b.set_padding(Vector4(12, 6, 14, 6))
 		return b
 	var diet := {"i": 0}
-	var foods := ["algae", "remains", "detritus", "mineral", "helix"]
+	var foods := ["algae", "remains", "detritus", "mineral", "helix", "kelp", "seafruit", "shrimp", "roe"]
+	v.add_child(small.call("SBX_STAGE", "evolution", func() -> void: dev.call("stage", {"v": 1 - client.stage})))
 	v.add_child(small.call("SBX_HEAL", "heart", func() -> void: dev.call("heal")))
 	v.add_child(small.call("SBX_FOOD", "diet", func() -> void:
 		dev.call("food", {"v": foods[diet.i % foods.size()]})

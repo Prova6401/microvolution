@@ -15,6 +15,8 @@ class Body:
 
 var client: GameClient
 var bodies := {}
+var swell := 1.0                      ## gonfiore della propria creatura durante la metamorfosi
+var _gulped: Array[Array] = []        ## [Body preda, Body predatore, tempo]
 var light := 1.0                      ## luce ambientale del bioma
 var _leaving: Array[Body] = []
 var _dead := {}                       ## id -> istante della morte
@@ -72,9 +74,20 @@ func die(id: int) -> void:
 		b.view.dissolve()
 
 
+## La preda resta visibile per un attimo mentre viene risucchiata nella bocca.
+func gulp(id: int, by: Body) -> void:
+	var b: Body = bodies.get(id)
+	if b:
+		bodies.erase(id)
+		_gulped.append([b, by, 0.0])
+
+
 func reset() -> void:
 	for b: Body in bodies.values() + _leaving:
 		b.view.queue_free()
+	for g in _gulped:
+		g[0].view.queue_free()
+	_gulped.clear()
 	bodies.clear()
 	_leaving.clear()
 	_dead.clear()
@@ -97,7 +110,7 @@ func update(delta: float, view_rect: Rect2, time: float) -> void:
 		b.view.visible = b.on_screen
 		if not b.on_screen:
 			continue
-		var s := e.stats.body_scale(b.mass)
+		var s := e.stats.body_scale(b.mass) * (swell if id == client.my_id else 1.0)
 		b.view.position = e.pos
 		b.view.scale = Vector2(s, s)
 		b.view.set_fade(b.fade)
@@ -115,6 +128,20 @@ func update(delta: float, view_rect: Rect2, time: float) -> void:
 		if b.fade <= 0.0 or b.view.is_dissolved():
 			b.view.queue_free()
 			_leaving.remove_at(i)
+	for i in range(_gulped.size() - 1, -1, -1):
+		var prey: Body = _gulped[i][0]
+		var by: Body = _gulped[i][1]
+		_gulped[i][2] += delta / 0.2
+		var u := minf(_gulped[i][2], 1.0)
+		if u >= 1.0 or not is_instance_valid(by.view):
+			prey.view.queue_free()
+			_gulped.remove_at(i)
+			continue
+		var mouth := by.entity.pos + Vector2.from_angle(by.entity.angle) * by.radius * lerpf(1.1, 0.55, u)
+		prey.view.position = prey.view.position.lerp(mouth, u)
+		var s := prey.entity.stats.body_scale(prey.mass) * (1.0 - 0.75 * u)
+		prey.view.scale = Vector2(s, s)
+		prey.view.animate(delta, lerp_angle(prey.entity.angle, (mouth - prey.view.position).angle() if u < 0.5 else by.entity.angle, u), 1.0, calm)
 	_sort_in -= delta
 	if _sort_in <= 0.0:
 		_sort_in = 0.5
@@ -126,7 +153,7 @@ func _sort() -> void:
 	var list := bodies.values()
 	list.sort_custom(func(a: Body, b: Body) -> bool: return a.mass > b.mass)
 	for i in list.size():
-		if list[i].view.get_index() != i:
+		if i < get_child_count() and list[i].view.get_index() != i:
 			move_child(list[i].view, i)
 
 

@@ -4,5 +4,10 @@
   {"id":"dna_1500","dna":1500,"sku":"com.cronogames.microvolution.dna1500"},
   {"id":"dna_4000","dna":4000,"sku":"com.cronogames.microvolution.dna4000"},
   {"id":"dna_10000","dna":10000,"sku":"com.cronogames.microvolution.dna10000"}
+],
+"level_packs": [
+  {"id":"level_1","levels":1,"sku":"com.cronogames.microvolution.level1"},
+  {"id":"level_5","levels":5,"sku":"com.cronogames.microvolution.level5"},
+  {"id":"level_10","levels":10,"sku":"com.cronogames.microvolution.level10"}
 ]
 }

@@ -262,17 +262,18 @@ func _process(delta: float) -> void:
 	if client.phase == GameClient.Phase.PLAYING:
 		count("survival_s", delta)
 		if client.persistent:
-			MissionRules.live["max_mass"] = maxf(MissionRules.live.get("max_mass", 0.0), client.my_mass)
+			MissionRules.live["max_mass"] = maxf(MissionRules.live.get("max_mass", 0.0), client.shown_mass())
 	_tick -= delta
 	if _tick > 0.0:
 		return
 	_tick = 0.2
-	var tier := Progression.tier_of(client.my_mass)
+	var mass := client.shown_mass()
+	var tier := Progression.tier_of(mass)
 	var tiers: Array = Catalog.balance.mass.tiers
 	var lo := float(tiers[tier].min)
-	var hi := float(tiers[tier + 1].min) if tier + 1 < tiers.size() else client.my_mass
-	_growth.value = 1.0 if tier + 1 >= tiers.size() else inverse_lerp(lo, hi, client.my_mass)
-	_mass.text = LocalizationManager.number(floorf(client.my_mass))
+	var hi := float(tiers[tier + 1].min) if tier + 1 < tiers.size() else mass
+	_growth.value = 1.0 if tier + 1 >= tiers.size() else inverse_lerp(lo, hi, mass)
+	_mass.text = LocalizationManager.number(floorf(mass))
 	_tier.text = tr("TIER_" + Progression.tier_id(tier).to_upper())
 	var me: GameClient.Entity = client.entities.get(client.my_id)
 	if me and me.blueprint.has("name"):
@@ -363,7 +364,10 @@ func _fill_party() -> void:
 		var p := _party_box.get_child(i)
 		var m: Dictionary = others[i]
 		p.get_meta("h").value = m.h
-		p.get_meta("info").text = "%d · %d" % [int(m.m), roundi(Vector2(m.x, m.y).distance_to(client.render_pos) / 10.0)]
+		if int(m.get("st", 0)) != client.stage:
+			p.get_meta("info").text = "%s · %s" % [LocalizationManager.number(int(m.m)), tr("STAGE_SEA" if int(m.st) > 0 else "STAGE_DROP")]
+			continue
+		p.get_meta("info").text = "%s · %d" % [LocalizationManager.number(int(m.m)), roundi(Vector2(m.x, m.y).distance_to(client.render_pos) / 10.0)]
 
 
 ## Le tre missioni attive più vicine al completamento.

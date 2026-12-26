@@ -1,11 +1,12 @@
 extends Node
 ## Gioca davvero attraverso l'interfaccia: tasti, clic, trascinamenti e tocchi passano dal normale
-## percorso degli input. Scenario come argomento: first_run | match | touch | online_<ruolo>.
+## percorso degli input. Scenario come argomento: first_run | match | touch | sea | store | online_<ruolo>.
 ## Usa profili temporanei propri, mai quello del giocatore.
 
 var failed := 0
 var tag := "flow"
 var _held := {}
+var _still := {"at": Vector2.INF, "since": 0, "dodge": 0, "side": 1.0}
 
 
 func _ready() -> void:
@@ -145,10 +146,23 @@ func click(text: String, seconds: float = 6.0) -> bool:
 	await pause(0.25)       # animazione di comparsa
 	if not is_instance_valid(b):
 		b = find(text)
-	var p := b.get_global_rect().get_center()
-	await mouse(p)
-	await mouse(p, true)
-	await mouse(p, false)
+	# Con due finestre aperte il fuoco può passare all'altra a metà clic: solo in quel caso si ripete.
+	for attempt in 3:
+		var got := [false]
+		var mark := func() -> void: got[0] = true
+		b.pressed.connect(mark, CONNECT_ONE_SHOT)
+		var focused := DisplayServer.window_is_focused()
+		var p := b.get_global_rect().get_center()
+		await mouse(p)
+		await mouse(p, true)
+		await mouse(p, false)
+		if got[0] or not is_instance_valid(b) or b.disabled:
+			break
+		b.pressed.disconnect(mark)
+		if focused and DisplayServer.window_is_focused():
+			break
+		print("   clic su «%s» perso con il fuoco, ripeto" % text)
+		await pause(0.3)
 	return true
 
 
@@ -182,7 +196,21 @@ func me() -> SimCreature:
 	return NetworkManager.server.sessions.values()[0].creature
 
 
+## Se un sasso lo blocca, gira di lato per un attimo, come farebbe chi gioca.
 func food_dir(c: GameClient) -> Vector2:
+	var now := Time.get_ticks_msec()
+	if c.render_pos.distance_to(_still.at) > 25.0:
+		_still.at = c.render_pos
+		_still.since = now
+	elif now - int(_still.since) > 700:
+		_still.since = now
+		_still.dodge = now + 900
+		_still.side = -_still.side
+	var straight := _nearest_food(c)
+	return straight.rotated(1.9 * float(_still.side)) if now < int(_still.dodge) else straight
+
+
+func _nearest_food(c: GameClient) -> Vector2:
 	var best := INF
 	var out := Vector2.RIGHT
 	for id: int in c.food_pos:
@@ -229,6 +257,9 @@ func run_first_run() -> bool:
 	check("filmato saltabile", await until(func() -> bool: return onb.step == "language", 2.0))
 	await click("Italiano")
 	check("scelta della lingua", await until(func() -> bool: return onb.step == "account", 3.0))
+	await pause(0.6)
+	check("offline è il primo tasto della scelta iniziale", _first_button(onb._box) == tr("ONB_LOCAL"), _first_button(onb._box))
+	await snap("choice")
 	await click("ONB_LOCAL")
 	await until(func() -> bool: return onb.step == "name", 3.0)
 	await pause(0.3)
@@ -401,6 +432,213 @@ func run_match() -> bool:
 	return true
 
 
+func _hunter(level_xp: int = 0) -> void:
+	AccountManager.create_local("Nilo")
+	if level_xp > 0:
+		AccountManager.local.add_xp(level_xp)
+	var bp := Blueprint.default_creature("Primordia")
+	for p: Dictionary in bp.parts:
+		if Catalog.part(p.id).category == "mouth":
+			p.id = "mouth_omni"
+	bp.diet = "omni"
+	AccountManager.local.d.owned.append("mouth_omni")
+	AccountManager.save_creature(bp, true)
+	AccountManager.set_active(AccountManager.profile.creatures[0].id)
+
+
+## Titolo del pulsante più in alto; prefix limita la ricerca alle voci con quelle chiavi.
+func _first_button(root: Node, prefix: String = "") -> String:
+	var keys := ["MODE_OFFLINE", "MODE_FRIENDS", "MODE_QUICK", "MODE_BROWSER", "MODE_PARTY", "MODE_SANDBOX"] if prefix != "" else []
+	var top := INF
+	var out := ""
+	for b: BaseButton in root.find_children("*", "BaseButton", true, false):
+		if not b.is_visible_in_tree() or b.global_position.y >= top:
+			continue
+		for l: Label in b.find_children("*", "Label", true, false):
+			if keys.is_empty() or l.text in keys or keys.any(func(k: String) -> bool: return tr(k) == l.text):
+				top = b.global_position.y
+				out = tr(l.text)
+				break
+	return out
+
+
+func _press_offline() -> void:
+	SceneManager.go("menu", {"page": "play"})
+	await screen_is("menu")
+	await pause(0.6)
+	check("offline è il primo tasto di Gioca", _first_button(SceneManager.current._body if "_body" in SceneManager.current else SceneManager.current, "MODE_") == tr("MODE_OFFLINE"))
+	await snap("play_page")
+	await click("MODE_OFFLINE")
+	await pause(0.5)
+
+
+func _modal_text() -> String:
+	var out := PackedStringArray()
+	if SceneManager.has_modal():
+		for l: Label in SceneManager._stack.back().find_children("*", "Label", true, false):
+			out.append(tr(l.text))
+	return " | ".join(out)
+
+
+## Dalla goccia al mare: crescita, metamorfosi, prede da un boccone, morte e ritorno, partenza diretta dal mare.
+func run_sea() -> bool:
+	SettingsManager.write("move_mode", "keys")
+	_hunter()
+	await _press_offline()
+	check("il mare è chiuso finché non lo si raggiunge", _modal_text().contains(tr("STAGE_LOCKED")) and find("STAGE_SEA") == null)
+	await click("START")
+	if not check("ingresso nella goccia", await enter_world()):
+		return false
+	var w := world()
+	var c := w.client
+	check("si comincia nella goccia", c.stage == 0 and c.world.scale == 1.0)
+	var drop_radius := c.world.radius
+	me().protect_until = INF
+	me().mass = float(Catalog.stage(0).ascend) - 0.4
+	await pause(0.8)
+	var view_before := w.size.x / w._zoom / me().radius()
+	check("mangiando si supera il livello massimo e parte la metamorfosi", await graze(func() -> bool: return w._swell >= 0.0, 40.0), "massa %.1f" % c.my_mass)
+	var old_dna := c.my_dna
+	await until(func() -> bool: return w._surge.material.get_shader_parameter("cover") > 0.4, 5.0)
+	await snap("surge")
+	var frames := {"worst": 0, "last": Time.get_ticks_usec(), "at": 0}
+	check("arrivo in mare", await until(func() -> bool:
+		var now := Time.get_ticks_usec()
+		if now - frames.last > frames.worst:
+			frames.worst = now - frames.last
+			frames.at = c.stage
+		frames.last = now
+		return c.stage == 1 and w._swell < 0.0, 12.0), "stadio %d" % c.stage)
+	check("nessun blocco sensibile durante la metamorfosi", frames.worst < 250000, "pausa massima %d ms (stadio %d)" % [frames.worst / 1000, frames.at])
+	await until(func() -> bool: return absf(w._zoom - w._target_zoom()) < 0.02, 6.0)
+	await snap("arrived")
+	check("mappa molto più grande", c.world.radius > drop_radius * 2.0, "%d → %d" % [drop_radius, c.world.radius])
+	check("ambiente marino", Catalog.biome_stage(w._biome) == 1, w._biome)
+	check("la massa mostrata prosegue", c.shown_mass() >= 500.0 and w._hud._tier.text == tr("TIER_SEABORN"), "%.0f %s" % [c.shown_mass(), w._hud._tier.text])
+	var view_now := w.size.x / w._zoom / me().radius()
+	check("inquadratura molto più ampia rispetto al corpo", view_now > view_before * 1.6, "%.0f → %.0f raggi" % [view_before, view_now])
+	check("comandi attivi e vista pulita", w.controls.enabled and not w._surge.visible)
+	check("il DNA guadagnato non si perde", c.my_dna >= old_dna + Catalog.num("ascend/dna") - 1.0, "%.0f → %.0f" % [old_dna, c.my_dna])
+	check("pesci e piccole prede attorno", NetworkManager.server.world_at(1).creatures.values().filter(func(o: SimCreature) -> bool: return o.fish and o.pos().distance_to(me().pos()) < 2500.0).size() >= 3)
+
+	# Caccia con la tastiera: solo contatto, nessun tasto d'attacco.
+	var mouthful := func() -> bool: return float(me().counters.get("swallowed", 0.0)) + float(me().life.get("gulps", 0.0)) > 0.0 or AccountManager.profile.get("stats", {}).get("swallowed", 0.0) > 0.0
+	var end := Time.get_ticks_msec() + 45000
+	while not mouthful.call() and Time.get_ticks_msec() < end:
+		var near := INF
+		var dir := Vector2.ZERO
+		for id: int in c.entities:
+			var e: GameClient.Entity = c.entities[id]
+			if id != c.my_id and e.mass * float(Catalog.stage(1).swallow_ratio) < c.my_mass * 0.95:
+				var d: Vector2 = e.pos + Vector2.from_angle(e.angle) * e.speed * 0.3 - c.render_pos
+				if d.length() < near:
+					near = d.length()
+					dir = d.normalized()
+		steer(dir if near < INF else food_dir(c), near < 420.0 and c.my_energy > 25.0)
+		await get_tree().process_frame
+	halt()
+	check("preda ingoiata in un boccone, solo toccandola", mouthful.call())
+	await snap("hunt")
+
+	await key(KEY_M)
+	await pause(0.6)
+	check("mappa del mare", w.panel_id == "map")
+	await snap("map")
+	await key(KEY_ESCAPE)
+	await pause(0.4)
+	me().protect_until = 0.0
+	me().health = -9999.0
+	check("morte in mare", await until(func() -> bool: return w.panel_id == "death", 6.0))
+	await pause(0.4)
+	await snap("death")
+	await click("RESPAWN")
+	check("si rinasce in mare", await until(func() -> bool: return c.phase == GameClient.Phase.PLAYING and w.controls.enabled and me().health > 0.0, 5.0) and c.stage == 1 and c.shown_mass() >= 499.0, "stadio %d, massa %.0f" % [c.stage, c.shown_mass()])
+	await pause(0.4)
+	await key(KEY_ESCAPE)
+	await click("LEAVE_MATCH")
+	await screen_is("menu")
+	var stats: Dictionary = AccountManager.profile.stats
+	check("metamorfosi e massa registrate", stats.get("ascensions", 0.0) == 1.0 and stats.get("max_mass", 0.0) >= 500.0, stats.get("max_mass", 0.0))
+
+	await _press_offline()
+	await click("STAGE_SEA")
+	await pause(0.3)
+	await snap("choice")
+	await click("START")
+	check("ora si può cominciare direttamente dal mare", await enter_world() and world().client.stage == 1, world().client.stage if world() and world().client else -1)
+	check("un solo mondo attivo", NetworkManager.server.sims.size() == 1)
+	return true
+
+
+## Proposta d'acquisto: su Android quando mancano DNA o livelli, mai su PC, e senza mai accreditare nulla.
+func run_store() -> bool:
+	OS.set_environment("MV_TEST_STORE", "android")
+	_hunter()
+	var dna := AccountManager.dna()
+	var level := AccountManager.level()
+	var bp: Dictionary = AccountManager.active_creature().blueprint
+	SceneManager.go("editor", {"blueprint": bp, "baseline": bp})
+	await screen_is("editor")
+	await pause(0.6)
+	var ed: CreatureEditor = SceneManager.current
+	await click("CAT_MOUTH")
+	await pause(0.4)
+	await click(Catalog.part("mouth_mandible").title_key())
+	await pause(0.4)
+	check("parte oltre il livello: ti mancano, vuoi comprarli?", _modal_text().contains(tr("STORE_MISSING")) and _modal_text().contains(tr("STORE_ASK")), _modal_text())
+	check("la proposta dice quanti livelli mancano", _modal_text().contains(tr("STORE_LEVELS_N") % (Catalog.part("mouth_mandible").level - level)))
+	await snap("propose")
+	await click("STORE_BUY")
+	await pause(0.3)
+	check("comprare dice che i pagamenti non sono attivi", _modal_text().contains(tr("ERR_STORE_OFF")))
+	await snap("not_active")
+	check("nessun accredito", AccountManager.dna() == dna and AccountManager.level() == level, "%d DNA, livello %d" % [AccountManager.dna(), AccountManager.level()])
+	await click("STORE_LATER")
+	await pause(0.4)
+	check("la proposta si chiude", not SceneManager.has_modal())
+	# Creatura troppo cara: il tasto di conferma resta vivo e spiega cosa manca.
+	AccountManager.local.d.dna = 10
+	AccountManager.profile.dna = 10
+	ed.model.dna = 10
+	ed.model.add_part("spike_short")
+	await pause(0.4)
+	check("mancano solo i DNA", ed.model.problem() == "ERR_DNA" and not ed._confirm.disabled, ed.model.problem())
+	await click("ED_CONFIRM")
+	await pause(0.4)
+	check("conferma senza DNA: proposta con la cifra esatta", _modal_text().contains("%d DNA" % (ed.model.cost() - 10)), _modal_text())
+	await click("STORE_LATER")
+	await pause(0.3)
+	SceneManager.go("menu", {"page": "shop"})
+	await screen_is("menu")
+	await pause(0.5)
+	check("negozio Android: pacchetti DNA e livelli", find("STORE_BUY") != null)
+	await snap("shop_android")
+
+	# PC: niente proposta e niente pacchetti, in nessun punto.
+	OS.set_environment("MV_TEST_STORE", "")
+	SceneManager.go("menu", {"page": "home"})
+	await pause(0.8)
+	SceneManager.go("menu", {"page": "shop"})
+	await screen_is("menu")
+	await pause(0.5)
+	check("negozio PC: nessun pacchetto a pagamento", find("STORE_BUY") == null and find("SHOP_DNA") == null)
+	await snap("shop_pc")
+	SceneManager.go("editor", {"blueprint": bp, "baseline": bp})
+	await screen_is("editor")
+	await pause(0.6)
+	ed = SceneManager.current
+	await click("CAT_MOUTH")
+	await pause(0.4)
+	await click(Catalog.part("mouth_mandible").title_key())
+	await pause(0.4)
+	check("editor PC: solo l'avviso del livello, nessuna proposta", not SceneManager.has_modal())
+	ed.model.dna = 10
+	ed.model.add_part("spike_short")
+	await pause(0.4)
+	check("editor PC: conferma spenta senza DNA", ed._confirm.disabled and ed.model.problem() == "ERR_DNA")
+	return true
+
+
 ## Comandi touch: due dita insieme, pulsanti e disposizione personalizzata.
 func run_touch() -> bool:
 	SettingsManager.write("touch", "on")
@@ -501,6 +739,9 @@ func sign_in(player: String) -> bool:
 	await click("ED_CONFIRM")
 	check("prima creatura salvata online", await screen_is("menu") and AccountManager.profile.creatures.size() == 1)
 	await click("TUT_SKIP")
+	await pause(0.6)
+	check("offline è il primo tasto anche con l'account online", _first_button(SceneManager.current, "MODE_") == tr("MODE_OFFLINE"))
+	await snap("menu")
 	return true
 
 
@@ -700,6 +941,53 @@ func run_friends_b() -> bool:
 
 func run_friends_c() -> bool:
 	return await _friend("c", "Gamma")
+
+
+## Due amici in stadi diversi: chi è ospite passa in mare, chi ospita resta nella goccia e poi esce.
+func run_crossing_a() -> bool:
+	if not await join_room("Alfa"):
+		return false
+	var c := world().client
+	share("a_in", c.world.seed_value)
+	check("l'amico è arrivato", await until(func() -> bool: return mates_in(c) == 1, 60.0))
+	var guest: Session = NetworkManager.server.sessions.values().filter(func(s: Session) -> bool: return s.creature != me())[0]
+	guest.creature.protect_until = INF
+	guest.creature.mass = float(Catalog.stage(0).ascend) - 0.2
+	check("l'amico passa in mare", await until(func() -> bool: return guest.stage == 1, 45.0), "massa %.1f" % guest.creature.mass)
+	check("chi ospita resta nella goccia, con due mondi vivi", c.stage == 0 and me().alive and NetworkManager.server.sims.size() == 2)
+	check("i due non sono nello stesso mondo", not c.entities.has(guest.creature.id) or c.entities[guest.creature.id].name != "Beta")
+	check("l'amico resta nella squadra, segnato in mare", await until(func() -> bool: return c.party.any(func(m: Dictionary) -> bool: return int(m.get("st", 0)) == 1), 5.0), c.party)
+	var t := NetworkManager.server.world_at(1).time
+	await graze(func() -> bool: return false, 4.0)
+	check("entrambi i mondi avanzano", NetworkManager.server.world_at(1).time > t + 2.0, "%.1f ms per tick" % NetworkManager.server.metrics().tick_ms)
+	await snap("host")
+	check("l'amico ha giocato in mare", await shared("b_sea", 40.0) != null)
+	await leave_online()
+	return true
+
+
+func run_crossing_b() -> bool:
+	var seed_value: Variant = await shared("a_in", 60.0)
+	if not await join_room("Beta"):
+		return false
+	var w := world()
+	var c := w.client
+	check("ospite nella goccia", not NetworkManager.is_host() and c.stage == 0)
+	check("si cresce fino alla metamorfosi", await graze(func() -> bool: return c.stage == 1, 45.0))
+	check("il mare è lo stesso per tutti", c.world.seed_value == int(seed_value) and c.world.stage == 1 and c.world.radius > 10000.0, c.world.radius)
+	check("comandi di nuovo attivi", await until(func() -> bool: return w._swell < 0.0 and w.controls.enabled, 10.0))
+	await graze(func() -> bool: return false, 5.0)
+	check("si nuota e si vedono altre creature", c.entities.size() > 1, c.entities.size())
+	await snap("guest")
+	var mass := c.my_mass
+	share("b_sea", mass)
+	check("l'host esce: si rientra da soli, in mare", await rejoined(c.get_instance_id(), 60.0) and world().client.stage == 1, world().client.stage if world() and world().client else -1)
+	c = world().client
+	check("massa conservata", c.my_mass > mass * 0.6 and c.shown_mass() >= 400.0, "%.1f → %.1f" % [mass, c.my_mass])
+	check("ora ospita chi è rimasto", NetworkManager.is_host())
+	await leave_online()
+	check("metamorfosi salvata sul dispositivo dell'ospite", AccountManager.sea_open(), AccountManager.profile.stats.get("ascensions", 0.0))
+	return true
 
 
 func _friend(role: String, player: String) -> bool:

@@ -55,6 +55,9 @@ var recent_kills := {}      ## chiave vittima -> ultimo tempo
 var visited := {}
 var seen_biomes := {}
 var last_tier := 0
+var fish := false
+var pace := 1.0             ## andatura dello stadio o del branco
+var ascend_at := -1.0       ## istante della metamorfosi; >= 0 mentre è in corso
 
 var brain: AiBrain
 var far := false            ## lontano da ogni giocatore: simulazione ridotta
@@ -68,9 +71,10 @@ func radius() -> float:
 	return stats.radius(mass)
 
 
-func set_blueprint(d: Dictionary) -> void:
+## ready: statistiche già calcolate per lo stesso progetto (i membri di un branco le condividono).
+func set_blueprint(d: Dictionary, ready: CreatureStats = null) -> void:
 	blueprint = d
-	stats = StatsCalculator.compute(d)
+	stats = ready if ready else StatsCalculator.compute(d)
 	bp_version = (bp_version + 1) % 256
 
 
@@ -93,7 +97,7 @@ func count_max(stat: String, value: float) -> void:
 func speed_mult(time: float) -> float:
 	if docked or time < stun_until:
 		return 0.0
-	var m := 1.0
+	var m := pace
 	if time < slow_until:
 		m *= 1.0 - slow_amount
 	if time < fortify_until:

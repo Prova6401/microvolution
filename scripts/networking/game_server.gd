@@ -5,7 +5,10 @@ extends Node
 
 signal log_line(text: String)
 
-var sim: SimWorld
+var sims := {}                     ## stadio -> SimWorld; quelli successivi nascono quando qualcuno ci arriva
+var _coming := {}                  ## stadio -> WorldDef.Job: mondi che stanno per servire
+var sim: SimWorld:                 ## mondo di partenza
+	get: return null if sims.is_empty() else sims.values()[0]
 var transport: Transport
 var bridge: AccountBridge
 var config := {}
@@ -26,7 +29,59 @@ func setup(p_transport: Transport, p_bridge: AccountBridge, p_config: Dictionary
 	config = p_config
 	_dt = 1.0 / float(config.get("tick_rate", Catalog.num("net/tick_rate")))
 	match_id = Crypto.new().generate_random_bytes(8).hex_encode()
-	sim = SimWorld.new(config)
+	world_at(int(config.get("start_stage", 0)))
+
+
+## Mondo di uno stadio, creato alla prima richiesta. Le dimensioni in config valgono per la goccia:
+## gli altri stadi le seguono in proporzione.
+func world_at(stage: int) -> SimWorld:
+	if not sims.has(stage):
+		var c := _world_config(stage)
+		if _coming.has(stage):      # già in preparazione su un altro thread
+			c["world"] = (_coming[stage] as WorldDef.Job).take()
+			_coming.erase(stage)
+			c["lazy"] = true
+		sims[stage] = SimWorld.new(c)
+	return sims[stage]
+
+
+func _world_config(stage: int) -> Dictionary:
+	var c := config.duplicate()
+	c["stage"] = stage
+	if stage > 0:
+		var base := Catalog.stage(0)
+		var def := Catalog.stage(stage)
+		var k := float(config.get("radius", base.radius)) / float(base.radius)
+		c["radius"] = float(def.radius) * k
+		c["food"] = int(float(def.food) * k * k)
+		c["bots"] = roundi(float(def.bots) * float(config.get("bots", base.bots)) / float(base.bots))
+		c["fauna"] = roundi(float(def.fauna) * float(config.get("fauna", base.fauna)) / float(base.fauna))
+		c["biome"] = str(config.get("sea", def.main))
+	return c
+
+
+## Metamorfosi in arrivo: il mondo successivo si genera adesso, così al momento del passaggio è pronto.
+func _foresee(stage: int) -> Dictionary:
+	var c := _world_config(stage)
+	var info := {"seed": int(c.get("seed", 1)), "biome": str(c.biome), "radius": float(c.radius), "stage": stage}
+	if not sims.has(stage) and not _coming.has(stage):
+		_coming[stage] = WorldDef.Job.new(info.seed, info.biome, info.radius, stage)
+	return info
+
+
+func _grow_worlds() -> void:
+	for stage: int in _coming.keys():
+		if (_coming[stage] as WorldDef.Job).ready():
+			world_at(stage)
+			return
+	for w: SimWorld in sims.values():
+		if w.players == 0 and w.filling():
+			w.fill(4000)
+			return
+
+
+func _sim(s: Session) -> SimWorld:
+	return world_at(s.stage)
 
 
 func max_players() -> int:
@@ -38,7 +93,7 @@ func player_count() -> int:
 
 
 func _process(delta: float) -> void:
-	if sim == null:
+	if sims.is_empty():
 		return
 	_clock += delta
 	_poll()
@@ -178,6 +233,7 @@ func _hello(s: Session, msg: Dictionary) -> void:
 	for b: String in auth.get("discovered", []):
 		s.discovered[b] = true
 	s.token = Crypto.new().generate_random_bytes(18).hex_encode()
+	s.stage = clampi(int(auth.get("stage", config.get("start_stage", 0))), 0, Catalog.stages.size() - 1)
 	_spawn(s, true, float(auth.get("mass", -1.0)))
 	_welcome(s, false)
 	log_line.emit("ingresso account=%s nome=%s party=%s" % [s.account, s.display, s.party])
@@ -196,12 +252,7 @@ func _resume(s: Session, token: String) -> bool:
 			old.peer = s.peer
 			old.last_recv = _clock
 			old.phase = Session.Phase.PLAYING if old.creature and old.creature.alive else Session.Phase.DEAD
-			old.known.clear()
-			old.cells.clear()
-			old.history.clear()
-			old.ack_snap = Protocol.NO_BASE
-			old.inputs.clear()
-			old.debt = 0
+			old.forget_view()
 			sessions[s.peer] = old
 			_welcome(old, true)
 			_flush_commits(old)
@@ -210,18 +261,19 @@ func _resume(s: Session, token: String) -> bool:
 	return false
 
 
-func _welcome(s: Session, resumed: bool) -> void:
+func _welcome(s: Session, resumed: bool, ascended: bool = false) -> void:
 	var active := []
-	for e in sim.events.active:
-		active.append(sim.events.public_info(e))
+	var here := _sim(s)
+	for e in here.events.active:
+		active.append(here.events.public_info(e))
 	transport.send(s.peer, Protocol.pack_json(Protocol.WELCOME, {
-		"seed": sim.world.seed_value, "biome": sim.world.main_biome, "radius": sim.world.radius, "tick": roundi(1.0 / _dt),
-		"id": s.creature.id if s.creature else 0, "token": s.token, "time": sim.time, "resumed": resumed, "alive": s.phase == Session.Phase.PLAYING,
+		"seed": here.world.seed_value, "biome": here.world.main_biome, "radius": here.world.radius, "stage": s.stage, "ascended": ascended, "tick": roundi(1.0 / _dt),
+		"id": s.creature.id if s.creature else 0, "token": s.token, "time": here.time, "resumed": resumed, "alive": s.phase == Session.Phase.PLAYING,
 		"seq": s.last_seq, "persistent": bridge.persistent(), "mode": config.get("mode", "ecosystem"), "events": active, "party": s.party}), true)
 
 
 func _spawn(s: Session, near_party: bool = true, mass: float = -1.0) -> void:
-	s.creature = sim.add_player(s.account, s.display, s.blueprint, s.level, s.party if near_party else "", mass)
+	s.creature = _sim(s).add_player(s.account, s.display, s.blueprint, s.level, s.party if near_party else "", mass)
 	s.creature.party = s.party
 	s.peak_mass = s.creature.mass
 	s.phase = Session.Phase.PLAYING
@@ -229,8 +281,33 @@ func _spawn(s: Session, near_party: bool = true, mass: float = -1.0) -> void:
 	s.debt = 0
 
 
+## Metamorfosi: il giocatore lascia il suo mondo e ricomincia, enorme, in quello successivo.
+func _ascend(s: Session) -> void:
+	var c := s.creature
+	if c == null or not c.alive or s.stage + 1 >= Catalog.stages.size():
+		return
+	_change_stage(s, s.stage + 1)
+	log_line.emit("metamorfosi account=%s stadio=%d" % [s.account, s.stage])
+
+
+func _start_mass(s: Session) -> float:
+	return float(Catalog.stage(s.stage).start)
+
+
+func _change_stage(s: Session, stage: int) -> void:
+	var old := s.creature
+	var from := _sim(s)
+	from.remove_creature(old.id)
+	s.stage = stage
+	s.creature = _sim(s).adopt(old, from.time)
+	s.peak_mass = s.creature.mass
+	s.forget_view()
+	_welcome(s, true, true)
+
+
 func _request(s: Session, msg: Dictionary) -> void:
 	var c := s.creature
+	var here := _sim(s)
 	match str(msg.get("r", "")):
 		"respawn":
 			if s.phase == Session.Phase.DEAD:
@@ -242,15 +319,15 @@ func _request(s: Session, msg: Dictionary) -> void:
 				if s.phase != Session.Phase.DEAD:
 					return
 				var bonus := minf(s.peak_mass * 0.05, Catalog.num("mass/respawn_bonus_max"))
-				_spawn(s, bool(msg.get("party", false)), Catalog.num("mass/start") + bonus)
+				_spawn(s, bool(msg.get("party", false)), _start_mass(s) + bonus)
 				_event(s, {"t": "respawned", "id": s.creature.id})
 		"dock":
 			if s.phase == Session.Phase.PLAYING:
-				var err := sim.begin_dock(c)
+				var err := here.begin_dock(c)
 				_event(s, {"t": "dock_begin" if err == "" else "error", "error": err})
 		"undock":
 			if s.phase == Session.Phase.PLAYING and c.docked:
-				sim.undock(c)
+				here.undock(c)
 				_event(s, {"t": "undocked"})
 		"evolve":
 			if s.phase == Session.Phase.PLAYING and c.docked:
@@ -259,19 +336,19 @@ func _request(s: Session, msg: Dictionary) -> void:
 					s.blueprint = got.blueprint
 					s.level = int(got.get("level", s.level))
 					c.level = s.level
-					sim.evolve(c, got.blueprint)
+					here.evolve(c, got.blueprint)
 				else:
 					_event(s, {"t": "error", "error": str(got.get("error", "ERR_CREATURE"))})
 		"ping":
 			var kind := str(msg.get("k", "")).left(12)
 			if kind in ["follow", "danger", "food", "help", "retreat", "attack", "evolve", "done", "mark"] and s.party != "":
-				var p := Vector2(_num(msg, "x", 0), _num(msg, "y", 0)).limit_length(sim.world.radius)
+				var p := Vector2(_num(msg, "x", 0), _num(msg, "y", 0)).limit_length(here.world.radius)
 				for o: Session in sessions.values():
-					if o.party == s.party:
+					if o.party == s.party and o.stage == s.stage:
 						_event(o, {"t": "ping", "k": kind, "x": p.x, "y": p.y, "from": s.display, "id": c.id if c else 0})
 		"report":
 			for o: Session in sessions.values():
-				if o != s and o.creature and o.creature.id == roundi(_num(msg, "id", 0)) and not s.reported.has(o.account) and s.reported.size() < 5:
+				if o != s and o.stage == s.stage and o.creature and o.creature.id == roundi(_num(msg, "id", 0)) and not s.reported.has(o.account) and s.reported.size() < 5:
 					s.reported[o.account] = true
 					bridge.report(s.account, o.account, "in-game")
 					log_line.emit("segnalazione da=%s verso=%s" % [s.account, o.account])
@@ -300,16 +377,21 @@ func _dev(s: Session, msg: Dictionary) -> void:
 	var c := s.creature
 	if c == null:
 		return
+	var sim := _sim(s)
 	var ahead := c.pos() + Vector2.from_angle(c.motion.angle) * (c.radius() + 260.0)
 	match str(msg.get("cmd", "")):
-		"mass": c.mass = clampf(_num(msg, "v", 10), 6.0, 2500.0)
+		"mass": c.mass = clampf(_num(msg, "v", 10) / sim.world.scale, 6.0, 2500.0)
+		"stage":
+			var next := clampi(roundi(_num(msg, "v", 1)), 0, Catalog.stages.size() - 1)
+			if next != s.stage and c.alive and not c.docked:
+				_change_stage(s, next)
 		"heal":
 			c.health = c.stats.max_health(c.mass)
 			c.energy = c.stats.max_energy()
 		"food":
 			for i in 40:
 				sim.add_food(sim.world.resolve(ahead + Vector2(sim.rng.randfn(), sim.rng.randfn()) * 130.0, 10.0), str(msg.get("v", "algae")))
-		"bot": sim.spawn_custom(CreatureGenerator.random(sim.rng.randi(), 10, str(msg.get("v", ""))), c.mass * _num(msg, "m", 1.0), ahead, SimCreature.Kind.BOT, AiBrain.Mode.BOT)
+		"bot": sim.spawn_custom(CreatureGenerator.random(sim.rng.randi(), 10, str(msg.get("v", "")), {}, sim.world.stage), c.mass * _num(msg, "m", 1.0), ahead, SimCreature.Kind.BOT, AiBrain.Mode.BOT)
 		"dummy": sim.spawn_custom(CreatureGenerator.random(sim.rng.randi(), 5, "tank"), c.mass * 1.5, ahead, SimCreature.Kind.BOT, AiBrain.Mode.DUMMY)
 		"event":
 			if Catalog.events.types.has(str(msg.get("v", ""))):
@@ -339,7 +421,7 @@ func _drop(s: Session) -> void:
 func _end_session(s: Session) -> void:
 	_queue_commit(s)
 	if s.creature and s.creature.alive:
-		sim.remove_creature(s.creature.id)
+		_sim(s).remove_creature(s.creature.id)
 	if s.account != "":
 		bridge.notify_leave(s.account)
 	s.creature = null
@@ -348,7 +430,7 @@ func _end_session(s: Session) -> void:
 ## Trasferisce dalla creatura al registro delle transazioni. Le frazioni restano per il prossimo invio.
 func _queue_commit(s: Session) -> void:
 	var c := s.creature
-	if c == null or not sim.rewards_enabled:
+	if c == null or not _sim(s).rewards_enabled:
 		return
 	var dna := int(c.pending_dna)
 	var xp := int(c.pending_xp)
@@ -417,8 +499,10 @@ func shutdown() -> void:
 			await get_tree().create_timer(0.03).timeout
 	transport.poll()
 	transport.close()
-	sim.dispose()
-	sim = null
+	for w: SimWorld in sims.values():
+		w.dispose()
+	sims.clear()
+	_coming.clear()
 
 
 # --- tick -----------------------------------------------------------------------
@@ -427,14 +511,20 @@ func _tick() -> void:
 	var t0 := Time.get_ticks_usec()
 	for s: Session in sessions.values():
 		_apply_inputs(s)
-	sim.tick(_dt)
+	# Un mondo rimasto senza giocatori si ferma, tranne quando è l'unico.
+	var live := sims.values().filter(func(w: SimWorld) -> bool: return w.players > 0 or sims.size() == 1 or not w.out.is_empty())
+	for w: SimWorld in live:
+		w.tick(_dt)
 	for s: Session in sessions.values():
 		if s.creature and s.phase == Session.Phase.PLAYING:
 			s.peak_mass = maxf(s.peak_mass, s.creature.mass)
-	_dispatch_events()
+	for w: SimWorld in live:
+		_dispatch_events(w)
 	var t1 := Time.get_ticks_usec()
-	_broadcast()
-	sim.foods.flush()
+	for w: SimWorld in live:
+		_broadcast(w)
+		w.foods.flush()
+	_grow_worlds()
 	var t2 := Time.get_ticks_usec()
 	stats.ticks += 1
 	stats.tick_ms = lerpf(stats.tick_ms, (t2 - t0) / 1000.0, 0.05)
@@ -451,6 +541,7 @@ func _apply_inputs(s: Session) -> void:
 	var c := s.creature
 	if s.phase != Session.Phase.PLAYING or c == null or not c.alive:
 		return
+	var sim := _sim(s)
 	var steps := 2 if s.inputs.size() > 2 else 1
 	var moved := false
 	while steps > 0 and not s.inputs.is_empty():
@@ -484,14 +575,16 @@ func _event(s: Session, data: Dictionary) -> void:
 	transport.send(s.peer, Protocol.pack_json(Protocol.EVENT, [data]), true)
 
 
-func _dispatch_events() -> void:
+func _dispatch_events(sim: SimWorld) -> void:
 	if sim.out.is_empty():
 		return
 	var by_creature := {}
-	for s: Session in sessions.values():
+	var here := sessions.values().filter(func(s: Session) -> bool: return s.stage == sim.world.stage)
+	for s: Session in here:
 		if s.creature:
 			by_creature[s.creature.id] = s
 	var batches := {}
+	var ascending: Array[Session] = []
 	for e in sim.out:
 		match e.t:
 			"death":
@@ -500,22 +593,32 @@ func _dispatch_events() -> void:
 					_on_player_death(s, e)
 				elif e.cause == "combat" or e.by != 0:
 					for g in _grace:
-						if g.creature and g.creature.id == e.id:
+						if g.stage == sim.world.stage and g.creature and g.creature.id == e.id:
 							_queue_commit(g)
-				for o: Session in sessions.values():
-					if o.creature and (o.creature.pos().distance_to(e.p) < Protocol.view_half(o.creature.mass) * 1.4 or o == s):
-						_batch(batches, o, {"t": "death", "id": e.id, "x": roundi(e.p.x), "y": roundi(e.p.y), "by": e.by})
+				for o: Session in here:
+					if o.creature and (o.creature.pos().distance_to(e.p) < Protocol.view_half(o.creature.mass, sim.world.view) * 1.4 or o == s):
+						_batch(batches, o, {"t": "death", "id": e.id, "x": roundi(e.p.x), "y": roundi(e.p.y), "by": e.by, "s": 1 if e.cause == "swallow" else 0})
 			"fx", "evolve", "tier":
 				var data: Dictionary = e.duplicate()
 				data["x"] = roundi(e.p.x)
 				data["y"] = roundi(e.p.y)
 				data.erase("p")
-				for o: Session in sessions.values():
-					if o.creature and o.creature.pos().distance_to(e.p) < Protocol.view_half(o.creature.mass) * 1.4:
+				for o: Session in here:
+					if o.creature and o.creature.pos().distance_to(e.p) < Protocol.view_half(o.creature.mass, sim.world.view) * 1.4:
 						_batch(batches, o, data)
 			"event":
-				for o: Session in sessions.values():
+				for o: Session in here:
 					_batch(batches, o, e)
+			"ascend_begin":
+				var s: Session = by_creature.get(e.id)
+				if s and s.stage + 1 < Catalog.stages.size():
+					var data: Dictionary = e.duplicate()
+					data["w"] = _foresee(s.stage + 1)
+					_batch(batches, s, data)
+			"ascend":
+				var s: Session = by_creature.get(e.id)
+				if s:
+					ascending.append(s)
 			"biome":
 				var s: Session = by_creature.get(e.id)
 				if s:
@@ -533,6 +636,8 @@ func _dispatch_events() -> void:
 	sim.out.clear()
 	for s: Session in batches:
 		transport.send(s.peer, Protocol.pack_json(Protocol.EVENT, batches[s]), true)
+	for s in ascending:
+		_ascend(s)
 
 
 func _batch(batches: Dictionary, s: Session, e: Dictionary) -> void:
@@ -546,6 +651,7 @@ func _on_player_death(s: Session, e: Dictionary) -> void:
 	s.phase = Session.Phase.DEAD
 	_queue_commit(s)
 	var l := c.life
+	var sim := _sim(s)
 	_event(s, {"t": "dead", "killer": e.killer, "cause": e.cause, "time": sim.time - c.born, "max_mass": l.max_mass, "xp": roundi(l.xp), "dna": roundi(l.dna),
 		"kills": l.kills, "food": l.food, "biomes": l.biomes, "events": l.events, "party_xp": roundi(l.party_xp), "rank": sim.rank_of(c), "volatile": not bridge.persistent()})
 
@@ -554,6 +660,7 @@ func _self_state(s: Session) -> Array:
 	var c := s.creature
 	if c == null or not c.alive:
 		return []
+	var sim := _sim(s)
 	var cds := [maxf(float(c.cooldowns.get("bite", 0.0)) - sim.time, 0.0), 0.0, 0.0, 0.0]
 	for i in c.stats.abilities.size():
 		cds[i + 1] = maxf(float(c.cooldowns.get(c.stats.abilities[i], 0.0)) - sim.time, 0.0)
@@ -561,17 +668,17 @@ func _self_state(s: Session) -> Array:
 		c.life.dna, c.life.xp, clampi(roundi(c.speed_mult(sim.time) * 200.0), 0, 255), cds]
 
 
-func _broadcast() -> void:
+func _broadcast(sim: SimWorld) -> void:
 	# Stato quantizzato calcolato una sola volta per tutti i client.
 	var q := {}
 	for c: SimCreature in sim.creatures.values():
 		if not c.far:
 			q[c.id] = Protocol.quantize(c, sim.world.radius, sim.time)
 	for s: Session in sessions.values():
-		if s.phase != Session.Phase.PLAYING and s.phase != Session.Phase.DEAD or s.creature == null:
+		if s.stage != sim.world.stage or s.creature == null or (s.phase != Session.Phase.PLAYING and s.phase != Session.Phase.DEAD):
 			continue
 		var center := s.creature.motion.pos
-		var view := Protocol.view_half(s.creature.mass) + Catalog.num("net/view_margin")
+		var view := Protocol.view_half(s.creature.mass, sim.world.view) + Catalog.num("net/view_margin")
 		var visible := {}
 		var infos := 0
 		for c: SimCreature in sim.grid.query(center, view):
@@ -594,10 +701,10 @@ func _broadcast() -> void:
 		transport.send(s.peer, SnapshotCodec.encode(s.snap_seq, base, sim.time, s.last_seq, _self_state(s), visible, s.history.get(base, {})), false)
 		s.history[s.snap_seq] = visible
 		s.history.erase((s.snap_seq - int(Catalog.num("net/history")) + 0xFFFF) % 0xFFFF)
-		_send_food(s, center, view)
+		_send_food(sim, s, center, view)
 
 
-func _send_food(s: Session, center: Vector2, view: float) -> void:
+func _send_food(sim: SimWorld, s: Session, center: Vector2, view: float) -> void:
 	var b := StreamPeerBuffer.new()
 	b.put_u8(Protocol.FOOD)
 	var fresh: Array[Vector2i] = []
@@ -624,7 +731,7 @@ func _send_food(s: Session, center: Vector2, view: float) -> void:
 		b.put_16(cell.y)
 		b.put_u16(ids.size())
 		for id in ids:
-			_put_food(b, id)
+			_put_food(sim, b, id)
 	b.put_u16(gone.size())
 	for cell in gone:
 		b.put_16(cell.x)
@@ -636,7 +743,7 @@ func _send_food(s: Session, center: Vector2, view: float) -> void:
 			adds.append(id)
 	b.put_u16(adds.size())
 	for id in adds:
-		_put_food(b, id)
+		_put_food(sim, b, id)
 	var count_at := b.get_position()
 	var removed := 0
 	b.put_u16(0)
@@ -653,7 +760,7 @@ func _send_food(s: Session, center: Vector2, view: float) -> void:
 	transport.send(s.peer, b.data_array, true)
 
 
-func _put_food(b: StreamPeerBuffer, id: int) -> void:
+func _put_food(sim: SimWorld, b: StreamPeerBuffer, id: int) -> void:
 	var p := sim.foods.pos[id]
 	b.put_u16(id)
 	b.put_16(roundi(p.x * 4.0) if sim.world.radius < 8000.0 else roundi(p.x))
@@ -663,17 +770,20 @@ func _put_food(b: StreamPeerBuffer, id: int) -> void:
 
 
 func _housekeeping() -> void:
-	if sim.tick_count % 20 == 0:
-		var board := Protocol.pack_json(Protocol.BOARD, {"top": sim.leaderboard(), "n": sim.players, "bots": sim.creatures.size() - sim.players})
+	if stats.ticks % 20 == 0:
+		var boards := {}
+		for stage: int in sims:
+			var w: SimWorld = sims[stage]
+			boards[stage] = Protocol.pack_json(Protocol.BOARD, {"top": w.leaderboard(), "n": w.players, "bots": w.creatures.size() - w.players})
 		for s: Session in sessions.values():
 			if s.phase == Session.Phase.PLAYING or s.phase == Session.Phase.DEAD:
-				transport.send(s.peer, board, true)
+				transport.send(s.peer, boards[s.stage], true)
 			if _clock - s.last_recv > Catalog.num("net/timeout_s"):
 				transport.kick(s.peer)
 				_drop(s)
-	if sim.tick_count % 10 == 0:
+	if stats.ticks % 10 == 0:
 		_send_parties()
-	if sim.tick_count % 400 == 0:
+	if stats.ticks % 400 == 0:
 		for s: Session in sessions.values():
 			if s.phase == Session.Phase.PLAYING:
 				_queue_commit(s)
@@ -699,8 +809,9 @@ func _send_parties() -> void:
 		for s: Session in groups[party]:
 			var c := s.creature
 			if c:
+				var sim := _sim(s)
 				list.append({"a": s.account, "id": c.id, "n": s.display, "h": snappedf(clampf(c.health / c.stats.max_health(c.mass), 0, 1), 0.01), "e": snappedf(c.energy / c.stats.max_energy(), 0.01),
-					"m": roundi(c.mass), "x": roundi(c.pos().x), "y": roundi(c.pos().y),
+					"m": roundi(sim.shown(c)), "st": s.stage, "x": roundi(c.pos().x), "y": roundi(c.pos().y),
 					"s": "away" if s.phase == Session.Phase.GRACE else ("dead" if not c.alive else ("evolving" if c.docked else ("fighting" if sim.time - c.last_combat < 4.0 else "ok")))})
 		var data := Protocol.pack_json(Protocol.PARTY, list)
 		for s: Session in groups[party]:
@@ -710,6 +821,13 @@ func _send_parties() -> void:
 
 ## Metriche pubbliche per health check e strumenti di debug.
 func metrics() -> Dictionary:
-	return {"match": match_id, "players": sessions.size(), "grace": _grace.size(), "creatures": sim.creatures.size(), "food": sim.foods.count, "tick_ms": snappedf(stats.tick_ms, 0.01),
-		"tick_max_ms": snappedf(stats.tick_max_ms, 0.01), "snap_ms": snappedf(stats.snap_ms, 0.01), "ai_ms": sim.ai_time_us / 1000.0, "ticks": stats.ticks, "bytes_in": transport.bytes_in, "bytes_out": transport.bytes_out,
+	var creatures := 0
+	var food := 0
+	var ai := 0
+	for w: SimWorld in sims.values():
+		creatures += w.creatures.size()
+		food += w.foods.count
+		ai += w.ai_time_us
+	return {"match": match_id, "players": sessions.size(), "grace": _grace.size(), "worlds": sims.size(), "creatures": creatures, "food": food, "tick_ms": snappedf(stats.tick_ms, 0.01),
+		"tick_max_ms": snappedf(stats.tick_max_ms, 0.01), "snap_ms": snappedf(stats.snap_ms, 0.01), "ai_ms": ai / 1000.0, "ticks": stats.ticks, "bytes_in": transport.bytes_in, "bytes_out": transport.bytes_out,
 		"rejected": stats.rejected, "suspicious": stats.suspicious, "uptime": roundi(_clock), "draining": draining}

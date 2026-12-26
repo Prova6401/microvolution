@@ -16,7 +16,7 @@ Il server decide sempre movimento, morsi, crescita e ricompense; il client invia
 2. `NatProbe` scopre con STUN l'indirizzo Internet della porta di gioco. ENet riusa la stessa porta locale.
 3. L'host invia piccoli pacchetti a chi sta entrando (ogni 1,5 s) per aprire il passaggio nel proprio router. `PortOpener` prova anche UPnP, disattivabile nelle Impostazioni.
 4. Chi entra prova gli indirizzi: rete locale se l'IP pubblico coincide, altrimenti UPnP, IP pubblico e infine rete locale (utile con Radmin VPN, Hamachi, Tailscale).
-5. Se l'host esce, si toglie dalla rubrica e avvisa: gli altri rientrano con lo stesso codice, il primo ospita, con lo stesso seme del mondo e la massa di ciascuno. Se sparisce di colpo, la stanza scade dopo 12 secondi. Bot, cibo ed eventi ripartono da zero.
+5. Se l'host esce, si toglie dalla rubrica e avvisa: gli altri rientrano con lo stesso codice, il primo ospita, con lo stesso seme del mondo, lo stadio (goccia o mare) e la massa di ciascuno. Se sparisce di colpo, la stanza scade dopo 12 secondi. Bot, cibo ed eventi ripartono da zero.
 
 ### Limiti e sicurezza
 - Con un router "simmetrico" (tipico delle reti cellulari) il collegamento diretto può fallire: il gioco lo dice. Non c'è un server di rilancio.

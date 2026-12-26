@@ -12,7 +12,20 @@ const ARCHETYPES := {
 }
 
 
-static func random(seed_value: int, level: int, archetype: String = "", owned: Dictionary = {}) -> Dictionary:
+## Pesci: tavolozze [corpo, dorso, macchie, pinne].
+const FISH_COLORS := [
+	["#a9c6dc", "#2f5f8c", "#f2fbff", "#cfe4f2"], ["#ff8a2a", "#b8430e", "#ffffff", "#ffb35c"], ["#ffd23d", "#1f4fb0", "#fff3b0", "#ffe27a"], ["#3f7fe8", "#10245e", "#ffd23d", "#ffd84d"],
+	["#4fc58a", "#1d6a6a", "#ff8fb0", "#8ff0c0"], ["#e8564a", "#8a1f2a", "#ffd9c2", "#ff9a7a"], ["#f3f0d8", "#2a2a33", "#ffe45c", "#f5f0c0"], ["#9a6be0", "#3c2278", "#ffc44d", "#d0a8ff"]]
+## Sagome dal muso alla coda: aringa, castagnola, pesce palla.
+const FISH_BODIES := [[9, 16, 19, 18, 14, 9], [10, 21, 27, 25, 16, 9], [15, 27, 31, 26, 12]]
+
+static var _stage := 0                  ## stadio per cui si genera: nella goccia non esistono pinne da pesce
+
+
+static func random(seed_value: int, level: int, archetype: String = "", owned: Dictionary = {}, stage: int = 0) -> Dictionary:
+	if archetype == "fish":
+		return fish(seed_value)
+	_stage = stage
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var kinds: Array = ARCHETYPES.keys()
@@ -54,8 +67,36 @@ static func random(seed_value: int, level: int, archetype: String = "", owned: D
 	return Blueprint.sanitize(d)
 
 
+## Piccolo pesce: corpo affusolato, coda, pinne e squame. hunter: bocca da predatore.
+static func fish(seed_value: int, hunter: bool = false) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var kind := rng.randi() % (2 if hunter else FISH_BODIES.size())
+	var widths: Array = FISH_BODIES[kind]
+	var nodes := []
+	var gap := rng.randf_range(15.0, 19.0) * (1.25 if hunter else 1.0)
+	for w: float in widths:
+		nodes.append({"g": gap, "w": w * rng.randf_range(0.94, 1.06), "y": 0.0, "a": 0.0})
+	var both := Blueprint.SYM_BILATERAL
+	var parts := [
+		Blueprint.new_part("mouth_jaws" if hunter else "mouth_omni", 0.02, 0.0, 0, {"sc": 0.62}),
+		Blueprint.new_part("eye_simple", 0.17, 0.66, both, {"sc": rng.randf_range(0.8, 1.05)}),
+		Blueprint.new_part("fin_lunate" if hunter else "fin_caudal", 1.0, 0.0, 0, {"sc": rng.randf_range(0.62, 0.8), "wid": rng.randf_range(0.7, 1.0), "var": rng.randi() % 2}),
+		Blueprint.new_part("fin_side", 0.36, 1.0, both, {"sc": rng.randf_range(0.62, 0.85), "rot": 14.0}),
+		Blueprint.new_part("fin_side", 0.72, 1.0, both, {"sc": 0.42, "rot": 14.0}),
+		Blueprint.new_part("fin_dorsal", rng.randf_range(0.4, 0.5), 0.0, 0, {"sc": rng.randf_range(0.7, 0.95), "len": 0.6})]
+	var c: Array = FISH_COLORS[rng.randi() % FISH_COLORS.size()]
+	var pattern: String = ["scales", "scales", "striped", "none"][rng.randi() % 4]
+	return Blueprint.sanitize({"v": Blueprint.SCHEMA, "id": Blueprint.new_id(), "name": random_name(rng), "diet": "carn" if hunter else "omni", "spec": "none",
+		"body": {"nodes": nodes}, "parts": parts,
+		"colors": {"p": c[0], "s": c[1], "t": c[2], "app": c[3], "eye": "#14202c", "mem": c[3], "glow": c[2]},
+		"pattern": {"id": pattern, "scale": rng.randf_range(1.9, 2.5) if pattern == "scales" else rng.randf_range(0.7, 1.1), "density": 0.55, "rot": 90.0 if pattern == "striped" else 0.0, "contrast": 0.8, "dist": 0.9, "intensity": 0.75, "seed": rng.randi_range(0, 999), "warp": 0.05},
+		"material": {"id": "chitin", "grad": 0, "amt": 0.7, "alpha": 1.0, "iri": 0.12, "gloss": 0.8, "glow": 0.0}})
+
+
 ## Mutazione incrementale di un blueprint esistente: aggiunge organi finché la complessità lo consente.
-static func evolve(d: Dictionary, rng: RandomNumberGenerator, level: int) -> Dictionary:
+static func evolve(d: Dictionary, rng: RandomNumberGenerator, level: int, stage: int = 0) -> Dictionary:
+	_stage = stage
 	var out := d.duplicate(true)
 	var budget := Progression.complexity_limit(level)
 	for i in 5:
@@ -94,6 +135,7 @@ static func _place_random(rng: RandomNumberGenerator, def: PartDef) -> Dictionar
 		"head":
 			t = 0.05
 			s = 0.0
+			sym = Blueprint.SYM_NONE
 	if def.category == "sensory" and def.zone == "edge":
 		t = rng.randf_range(0.04, 0.16)
 	if def.shape in ["shell", "plates", "stripe"] or def.id in ["fin_dorsal", "crest"]:
@@ -108,6 +150,8 @@ static func _place_random(rng: RandomNumberGenerator, def: PartDef) -> Dictionar
 
 
 static func _allowed(item: String, level: int, owned: Dictionary) -> bool:
+	if owned.is_empty() and Catalog.parts.has(item) and Catalog.part(item).stage > _stage:
+		return false
 	return int(Catalog.item_info(item).get("level", 999)) <= level and (owned.is_empty() or owned.has(item))
 
 

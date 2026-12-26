@@ -143,12 +143,13 @@ func _show(id: String) -> void:
 	SceneManager._focus_first.call_deferred(v)
 
 
-func _choice_button(icon_name: String, title: String, text: String, action: Callable) -> GlassButton:
-	var info := UI.vbox(2, [UI.label(title, "body"), UI.label(text, "small", UI.MUTED, true)])
+func _choice_button(icon_name: String, title: String, text: String, action: Callable, kind: String = "normal") -> GlassButton:
+	var main := kind == "primary"
+	var info := UI.vbox(2, [UI.label(title, "body"), UI.label(text, "small", UI.TEXT if main else UI.MUTED, true)])
 	UI.expand(info)
 	var b := GlassButton.new()
-	b.setup("")
-	b.set_content(UI.hbox(UI.S4, [UI.icon(icon_name, 30, UI.ACCENT), info]), Vector4(18, 14, 18, 14))
+	b.setup("", "", kind)
+	b.set_content(UI.hbox(UI.S4, [UI.icon(icon_name, 30, UI.TEXT if main else UI.ACCENT), info]), Vector4(18, 14, 18, 14))
 	b.pressed.connect(action)
 	return b
 
@@ -195,11 +196,12 @@ func _step_account(v: VBoxContainer) -> void:
 				SceneManager.go("menu", {}))
 	guest.disabled = true
 	login.disabled = true
+	v.add_child(_choice_button("play", "ONB_LOCAL", "ONB_LOCAL_TEXT", func() -> void:
+		_choice = "local"
+		_show("name"), "primary"))
+	v.add_child(UI.separator())
 	v.add_child(guest)
 	v.add_child(login)
-	v.add_child(_choice_button("offline", "ONB_LOCAL", "ONB_LOCAL_TEXT", func() -> void:
-		_choice = "local"
-		_show("name")))
 	v.add_child(status)
 	var ok := await AccountManager.check_backend()
 	if is_instance_valid(status):

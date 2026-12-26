@@ -35,7 +35,7 @@ func _init() -> void:
 			items.append("spec:" + s)
 		var a := deg_to_rad(float(b.angle))
 		var pts := PackedVector2Array()
-		var reach := 250.0 + items.size() * 62.0
+		var reach := 270.0 + items.size() * 52.0
 		for k in 41:
 			var u := k / 40.0
 			pts.append(Vector2.from_angle(a + sin(u * 4.4 + a * 3.0) * 0.055 * u) * (60.0 + reach * u))
@@ -83,9 +83,19 @@ func first_match() -> String:
 	return ""
 
 
+## Inquadra tutto l'albero, etichette dei rami comprese.
 func fit() -> void:
-	zoom = clampf(minf(size.x, size.y) / 2050.0, 0.28, 0.8)
-	pan = Vector2.ZERO
+	var box := Rect2()
+	for n in _nodes:
+		box = box.expand(n.pos)
+	for s in _stems:
+		var end: Vector2 = s.pts[s.pts.size() - 1]
+		var half := UI.font("bold").get_string_size(tr(s.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 34) * 0.5
+		var at := end + end.normalized() * 50.0
+		box = box.expand(at - half).expand(at + half)
+	box = box.grow(NODE_R)
+	zoom = clampf(minf(size.x / box.size.x, size.y / box.size.y), 0.26, 0.8)
+	pan = -box.get_center() * zoom
 
 
 func _zoom_by(f: float, at: Vector2) -> void:

@@ -5,6 +5,7 @@ const BIOMES := ["surface", "forest", "reef", "sediment", "volcanic", "abyss"]
 
 static var offline_biome := "surface"
 static var offline_difficulty := 1.0
+static var start_stage := 0
 
 
 func build() -> void:
@@ -20,19 +21,18 @@ func build() -> void:
 	side.custom_minimum_size.x = 420 if not menu.compact else 350
 	v.add_child(UI.label("NAV_PLAY", "heading"))
 	var online := AccountManager.mode == AccountManager.Mode.ONLINE
-	var quick := _mode("friends", "MODE_FRIENDS", "MODE_FRIENDS_D", _friends, "primary")
-	v.add_child(quick)
+	var first := _mode("play", "MODE_OFFLINE", "MODE_OFFLINE_D" if not online else "MODE_OFFLINE_ONLINE_D", _offline, "primary")
+	v.add_child(first)
+	v.add_child(UI.separator())
+	v.add_child(_mode("friends", "MODE_FRIENDS", "MODE_FRIENDS_D", _friends))
 	if online:
-		quick = _mode("play", "MODE_QUICK", "MODE_QUICK_D", _quick_play, "primary")
-		v.add_child(quick)
+		v.add_child(_mode("globe", "MODE_QUICK", "MODE_QUICK_D", _quick_play))
 		v.add_child(_mode("server", "MODE_BROWSER", "MODE_BROWSER_D", _browser))
 		v.add_child(_mode("party", "MODE_PARTY", "MODE_PARTY_D", func() -> void: menu.open("party")))
-	v.add_child(UI.separator())
-	v.add_child(_mode("offline", "MODE_OFFLINE", "MODE_OFFLINE_D" if not online else "MODE_OFFLINE_ONLINE_D", _offline))
 	v.add_child(_mode("test", "MODE_SANDBOX", "MODE_SANDBOX_D", func() -> void: SceneManager.go("world", {"sandbox": true, "blueprint": AccountManager.active_creature().blueprint})))
 	if not SettingsManager.read("tutorial_done"):
 		v.add_child(_mode("info", "TUT_TITLE", "TUT_SHORT", func() -> void: SceneManager.go("world", {"offline": {"bots": 16, "difficulty": 0.6, "biome": "surface"}, "tutorial": true})))
-	quick.grab_focus.call_deferred()
+	first.grab_focus.call_deferred()
 
 
 func _creature_caption() -> Control:
@@ -92,6 +92,7 @@ func _friends() -> void:
 	var seg := Segmented.new([[true, "FR_COOP"], [false, "FR_RIVALS"]], state.coop)
 	seg.selected.connect(func(x: bool) -> void: state.coop = x)
 	v.add_child(seg)
+	_stage_choice(v)
 	v.add_child(UI.label("FR_PRIVACY", "caption", UI.FAINT, true))
 	if AccountManager.local == null:
 		v.add_child(UI.label("MODE_OFFLINE_ONLINE_D", "small", UI.WARN, true))
@@ -103,7 +104,7 @@ func _friends() -> void:
 		SettingsManager.write("room_code", f.text)
 		SettingsManager.write("room_coop", state.coop)
 		SceneManager.close(root)
-		SceneManager.go("world", {"friends": {"code": f.text, "coop": state.coop, "biome": offline_biome}})
+		SceneManager.go("world", {"friends": {"code": f.text, "coop": state.coop, "biome": offline_biome, "stage": start_stage}})
 	f.text_submitted.connect(go)
 	v.add_child(UI.hbox(UI.S3, [UI.spacer(), UI.button("CANCEL", "", "normal", func() -> void: SceneManager.close(root)), UI.button("FR_ENTER", "play", "primary", go)]))
 
@@ -116,8 +117,32 @@ func _quick_play() -> void:
 	SceneManager.go("world", {"online": true, "prefs": {"pings": NetworkManager.known_pings, "region": SettingsManager.read("region")}})
 
 
+## Da dove si parte. Il mare si sceglie solo dopo averlo raggiunto almeno una volta.
+func _stage_choice(v: Control, changed: Callable = Callable()) -> void:
+	var open := AccountManager.sea_open()
+	if not open:
+		start_stage = 0
+	v.add_child(UI.label("OFFLINE_STAGE", "small", UI.MUTED))
+	if not open:
+		v.add_child(UI.hbox(UI.S2, [UI.icon("lock", 18, UI.MUTED), UI.expand(UI.label("STAGE_LOCKED", "small", UI.MUTED, true))]))
+		return
+	var note := UI.label("STAGE_SEA_D" if start_stage > 0 else "STAGE_DROP_D", "caption", UI.FAINT)
+	var seg := Segmented.new([[0, "STAGE_DROP"], [1, "STAGE_SEA"]], start_stage)
+	seg.selected.connect(func(x: int) -> void:
+		start_stage = x
+		note.text = "STAGE_SEA_D" if x > 0 else "STAGE_DROP_D"
+		if changed.is_valid():
+			changed.call())
+	v.add_child(seg)
+	v.add_child(note)
+
+
 func _offline() -> void:
-	var v := UI.vbox(UI.S3, [UI.label("MODE_OFFLINE", "heading"), UI.label("OFFLINE_BIOME", "small", UI.MUTED)])
+	var v := UI.vbox(UI.S3, [UI.label("MODE_OFFLINE", "heading")])
+	var places := UI.vbox(UI.S3, [UI.label("OFFLINE_BIOME", "small", UI.MUTED)])
+	_stage_choice(v, func() -> void: places.visible = start_stage == 0)
+	places.visible = start_stage == 0
+	v.add_child(places)
 	var g := UI.grid(2, UI.S2)
 	var group := ButtonGroup.new()
 	for id: String in BIOMES:
@@ -131,7 +156,7 @@ func _offline() -> void:
 		b.tooltip_text = tr("BIOME_%s_D" % id.to_upper()) if not locked else tr("ED_LOCKED") % int(d.level)
 		UI.expand(b)
 		g.add_child(b)
-	v.add_child(g)
+	places.add_child(g)
 	v.add_child(UI.label("OFFLINE_DIFFICULTY", "small", UI.MUTED))
 	var seg := Segmented.new([[0.6, "DIFF_CALM"], [1.0, "DIFF_NORMAL"], [1.45, "DIFF_WILD"]], offline_difficulty)
 	seg.selected.connect(func(x: float) -> void: offline_difficulty = x)
@@ -141,7 +166,7 @@ func _offline() -> void:
 	var root: Control = SceneManager.modal(v, 520)
 	v.add_child(UI.hbox(UI.S3, [UI.spacer(), UI.button("CANCEL", "", "normal", func() -> void: SceneManager.close(root)), UI.button("START", "play", "primary", func() -> void:
 		SceneManager.close(root)
-		SceneManager.go("world", {"offline": {"biome": offline_biome, "difficulty": offline_difficulty}}))]))
+		SceneManager.go("world", {"offline": {"biome": offline_biome, "difficulty": offline_difficulty, "stage": start_stage}}))]))
 
 
 func _browser() -> void:

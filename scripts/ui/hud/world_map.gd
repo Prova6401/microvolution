@@ -23,7 +23,7 @@ static var _tex_seed := -1
 
 ## Mappa dei biomi calcolata una volta per mondo.
 static func paint(world: WorldDef) -> ImageTexture:
-	var key := hash([world.seed_value, world.radius, world.main_biome])
+	var key := hash([world.seed_value, world.radius, world.main_biome, world.stage])
 	if _tex and _tex_seed == key:
 		return _tex
 	var img := Image.create(RES, RES, false, Image.FORMAT_RGBA8)
@@ -61,7 +61,7 @@ func _process(_d: float) -> void:
 
 
 func _scale() -> float:
-	return (minf(size.x, size.y) * 0.5 / client.world.radius) * 0.96 * _zoom if full else minf(size.x, size.y) * 0.5 / span
+	return (minf(size.x, size.y) * 0.5 / client.world.radius) * 0.96 * _zoom if full else minf(size.x, size.y) * 0.5 / (span * client.world.view)
 
 
 func _at(p: Vector2) -> Vector2:
@@ -135,7 +135,12 @@ func _draw() -> void:
 			uvs.append(((client.render_pos + v / k) / w.radius) * 0.5 + Vector2(0.5, 0.5))
 		draw_colored_polygon(pts, Color(0.01, 0.07, 0.1, 0.72))
 		draw_colored_polygon(pts, Color(1, 1, 1, 0.8), uvs, paint(w))
-	for i in w.chambers.size():
+	# Nella minimappa bastano le camere più vicine: in mare sono molte e affollerebbero il bordo.
+	var near := range(w.chambers.size())
+	if not full:
+		near.sort_custom(func(i: int, j: int) -> bool: return w.chambers[i].distance_squared_to(client.render_pos) < w.chambers[j].distance_squared_to(client.render_pos))
+		near = near.slice(0, 5)
+	for i: int in near:
 		_dot(w.chambers[i], half, "chamber", UI.ACCENT, 20.0 if full else 17.0)
 	for id: int in client.events:
 		var e: Dictionary = client.events[id]
@@ -147,10 +152,10 @@ func _draw() -> void:
 		for id: int in layer.bodies:
 			var b: CreatureLayer.Body = layer.bodies[id]
 			var d := b.entity.pos.distance_to(client.render_pos)
-			if id != client.my_id and not b.entity.mate and d < overlay.sight * 1.05 and b.fade > 0.5 and d < span:
+			if id != client.my_id and not b.entity.mate and d < overlay.sight * 1.05 and b.fade > 0.5 and d < span * client.world.view:
 				draw_circle(_at(b.entity.pos), 2.6 if b.mass < client.my_mass * 1.6 else 4.0, Color(UI.bad() if b.mass > client.my_mass * 1.6 else UI.TEXT, 0.85))
 	for m: Dictionary in client.party:
-		if int(m.id) != client.my_id:
+		if int(m.id) != client.my_id and int(m.get("st", 0)) == client.stage:
 			var p := Vector2(m.x, m.y)
 			_dot(p, half, "", UI.ACCENT if m.s != "dead" else UI.FAINT, 11.0)
 			if full:

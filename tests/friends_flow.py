@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Partita tra amici completa: tre giochi veri con interfaccia, il primo ospita, poi esce; il secondo host
 viene chiuso di colpo. Rubrica delle stanze e STUN sono copie locali con le stesse regole di
-backend/sql/supabase_rooms.sql: la prova non usa Internet. Durata: circa un minuto e mezzo."""
+backend/sql/supabase_rooms.sql: la prova non usa Internet. Durata: circa un minuto e mezzo.
+Con --sea: due giocatori in stadi diversi."""
 import http.server, json, os, re, socket, subprocess, sys, tempfile, threading, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 from gd import godot, ROOT, FATAL, refresh_classes
@@ -59,10 +60,11 @@ if "--live" in sys.argv:      # rubrica Supabase e STUN veri, sempre su questo P
     env["MV_FLOW_CODE"] = "T" + os.urandom(5).hex()
 exe = os.path.join(ROOT, "builds", "prove", "prove.exe")      # --release: preset "Prove Windows", motore finale
 GAME = ([exe] if "--release" in sys.argv else [godot(), "--path", ROOT, "res://tests/play_flow.tscn"]) + ["--position", "6000,6000", "--audio-driver", "Dummy"]
-procs, killed, failed = {}, None, 0
+sea = "--sea" in sys.argv      # due giocatori, uno passa in mare e poi l'host esce
+procs, killed, failed = {}, "" if sea else None, 0
 try:
-    for role in "abc":
-        p = subprocess.Popen(GAME + ["--", f"friends_{role}", f"tag=am_{role}"], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    for role in "ab" if sea else "abc":
+        p = subprocess.Popen(GAME + ["--", f"{'crossing' if sea else 'friends'}_{role}", f"tag={'cr' if sea else 'am'}_{role}"], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
         p.lines = []
         def read(p=p):
             for line in p.stdout:
@@ -87,7 +89,7 @@ try:
             if l.startswith(("PASS", "FAIL", "FLOW")) or "ERROR" in l or ("res://" in l and "at:" in l): print(l.rstrip()[:220])
         bad = any(l.startswith("FAIL") or "SCRIPT ERROR" in l for l in p.lines)
         failed += 1 if bad or (role != killed and not (done and any("FLOW" in l and ": OK" in l for l in p.lines))) else 0
-    if not killed: failed += 1; print("FAIL passaggio dell'host mai avvenuto")
+    if not killed and not sea: failed += 1; print("FAIL passaggio dell'host mai avvenuto")
 finally:
     for p in procs.values():
         if p.poll() is None: p.kill()

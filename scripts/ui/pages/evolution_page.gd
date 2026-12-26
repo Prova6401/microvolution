@@ -81,9 +81,11 @@ func _show_detail() -> void:
 	_detail.add_child(UI.hbox(UI.S2, [UI.expand(UI.label("ED_UNLOCK", "body", UI.MUTED)), MenuPage.dna_label(int(info.cost))]))
 	var locked := int(info.level) > AccountManager.level()
 	var buy := UI.button(tr("ED_LOCKED") % int(info.level) if locked else "ED_UNLOCK", "lock" if locked else "dna", "primary", func() -> void:
+		if Store.propose(int(info.cost) - AccountManager.dna(), int(info.level) - AccountManager.level()):
+			return
 		if SceneManager.check(await AccountManager.buy([selected]), "UNLOCKED"):
 			AudioManager.ui("unlock"))
-	buy.disabled = locked or int(info.cost) > AccountManager.dna()
+	buy.disabled = not Store.offers() and (locked or int(info.cost) > AccountManager.dna())
 	_detail.add_child(buy)
 	if not locked and int(info.cost) > AccountManager.dna():
 		_detail.add_child(UI.label(tr("DNA_MISSING") % (int(info.cost) - AccountManager.dna()), "small", UI.WARN, true))

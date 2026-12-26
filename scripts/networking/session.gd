@@ -12,6 +12,7 @@ var level := 1
 var party := ""
 var blueprint: Dictionary = {}
 var creature: SimCreature
+var stage := 0               ## mondo in cui si trova: 0 goccia, 1 mare
 var token := ""              ## per la riconnessione
 var last_recv := 0.0
 var grace_until := 0.0
@@ -37,5 +38,15 @@ var pending_commits: Array[Dictionary] = []
 var committing := false
 var discoveries: Array[String] = []
 var discovered := {}
-var peak_mass := 10.0
+var peak_mass := 10.0             ## massa di simulazione nello stadio corrente
 var rtt := 0.0
+
+
+## Il client riparte da zero: nessuna entità, cella o istantanea è più valida.
+func forget_view() -> void:
+	known.clear()
+	cells.clear()
+	history.clear()
+	ack_snap = Protocol.NO_BASE
+	inputs.clear()
+	debt = 0

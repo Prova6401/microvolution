@@ -73,5 +73,18 @@
 "ring_deco":        {"cat":"deco","shape":"ring","cost":50,"cx":0,"rar":0,"lvl":1,"zone":"any","layer":1,"cos":true,"stats":{},"params":{"r":13}},
 "lure_light":       {"cat":"deco","shape":"antenna","cost":180,"cx":0,"rar":2,"lvl":5,"zone":"edge","layer":-1,"cos":true,"stats":{},"params":{"len":54,"w":2.4,"bulb":8,"glow":1}},
 "photophores":      {"cat":"deco","shape":"bulb","cost":140,"cx":0,"rar":1,"lvl":4,"zone":"any","layer":1,"cos":true,"stats":{},"params":{"r":4,"n":5,"spread":22,"line":1}},
-"glass_plume":      {"cat":"deco","shape":"tailfin","cost":160,"cx":0,"rar":2,"lvl":6,"zone":"tail","layer":-1,"cos":true,"stats":{},"params":{"len":74,"w":40,"fork":0.7,"rays":10}}
+"glass_plume":      {"cat":"deco","shape":"tailfin","cost":160,"cx":0,"rar":2,"lvl":6,"zone":"tail","layer":-1,"cos":true,"stats":{},"params":{"len":74,"w":40,"fork":0.7,"rays":10}},
+
+"mouth_jaws":       {"st":1,"cat":"mouth","shape":"mouth","cost":780,"cx":9,"rar":2,"lvl":12,"zone":"head","layer":1,"stats":{"damage":1.35,"upkeep":0.07,"weight":0.03},"diet":{"plant":0.0,"meat":1.5,"detritus":0.4},"params":{"r":14,"style":2,"teeth":15}},
+"mouth_crusher":    {"st":1,"cat":"mouth","shape":"beak","cost":620,"cx":7,"rar":2,"lvl":11,"zone":"head","layer":1,"stats":{"damage":0.6,"defense":0.08},"diet":{"plant":1.6,"meat":0.4,"detritus":0.6,"mineral":0.6},"params":{"len":28,"w":22}},
+"eye_fish":         {"st":1,"cat":"eye","shape":"eye","cost":360,"cx":4,"rar":1,"lvl":8,"zone":"any","layer":1,"stats":{"vision":0.46,"fov":0.2},"params":{"r":13,"style":2}},
+"fin_lunate":       {"st":1,"cat":"propulsion","shape":"tailfin","cost":640,"cx":7,"rar":2,"lvl":10,"zone":"tail","layer":-1,"stats":{"speed":0.62,"accel":0.2,"upkeep":0.05},"params":{"len":78,"w":86,"fork":0.78,"rays":12}},
+"fin_pectoral":     {"st":1,"cat":"propulsion","shape":"fin","cost":520,"cx":6,"rar":1,"lvl":9,"zone":"edge","layer":-1,"stats":{"agility":0.44,"speed":0.14,"stability":0.2,"upkeep":0.02},"params":{"len":70,"w":48,"sweep":0.85,"rays":9}},
+"fin_ribbon":       {"st":1,"cat":"propulsion","shape":"frill","cost":720,"cx":7,"rar":2,"lvl":13,"zone":"edge","layer":-1,"stats":{"agility":0.5,"accel":0.26,"stability":0.3,"upkeep":0.03},"params":{"h":32,"span":0.78,"waves":4.5}},
+"fish_scales":      {"st":1,"cat":"defense","shape":"plates","cost":820,"cx":8,"rar":2,"lvl":14,"zone":"any","layer":1,"stats":{"defense":0.42,"weight":0.07,"upkeep":0.03},"params":{"a":10,"b":8.5,"n":8,"rows":5}},
+"sword_bill":       {"st":1,"cat":"attack","shape":"spike","cost":980,"cx":9,"rar":3,"lvl":16,"zone":"head","layer":-1,"stats":{"damage":0.95,"weight":0.03,"upkeep":0.03},"params":{"len":96,"w":12,"n":1},"weapon":1.6},
+"lateral_line":     {"st":1,"cat":"sensory","shape":"bulb","cost":560,"cx":5,"rar":1,"lvl":11,"zone":"any","layer":1,"stats":{"sense":0.75,"fov":0.3},"params":{"r":4,"n":6,"spread":15,"line":1}},
+"swim_bladder":     {"st":1,"cat":"support","shape":"bulb","cost":540,"cx":5,"rar":1,"lvl":10,"zone":"any","layer":1,"stats":{"metabolism":0.25,"energy":0.3,"stability":0.2},"params":{"r":15,"n":1}},
+"gill_arches":      {"st":1,"cat":"support","shape":"gland","cost":460,"cx":5,"rar":1,"lvl":9,"zone":"any","layer":1,"stats":{"regen":0.4,"energy":0.3},"params":{"r":13}},
+"sail_crest":       {"st":1,"cat":"deco","shape":"fin","cost":220,"cx":0,"rar":2,"lvl":9,"zone":"any","layer":1,"cos":true,"stats":{},"params":{"len":46,"w":70,"sweep":0.8,"rays":9}}
 }

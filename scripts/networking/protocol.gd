@@ -2,7 +2,7 @@ class_name Protocol
 extends RefCounted
 ## Formato dei messaggi. Binario per i flussi ad alta frequenza, JSON per i messaggi rari.
 
-const VERSION := 1
+const VERSION := 2
 
 # client -> server
 const HELLO := 1
@@ -81,5 +81,5 @@ static func dequantize_mass(v: int) -> float:
 
 
 ## Semi-larghezza visibile (unità mondo) in funzione della massa: usata da telecamera e interest management.
-static func view_half(mass: float) -> float:
-	return Catalog.num("net/view_base") * clampf(pow(maxf(mass, 1.0) / 10.0, 0.2), 0.95, 2.3) * 0.82
+static func view_half(mass: float, view_scale: float = 1.0) -> float:
+	return Catalog.num("net/view_base") * clampf(pow(maxf(mass, 1.0) / 10.0, 0.2), 0.95, 2.3) * 0.82 * view_scale

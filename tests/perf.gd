@@ -1,6 +1,6 @@
 extends Node
 ## Tempi di fotogramma misurati nel gioco reale (offline: client e server nello stesso processo), vsync spento.
-## Argomenti: profili di qualità da misurare (predefinito tutti), secs=, mass=, biome=
+## Argomenti: profili di qualità da misurare (predefinito tutti), secs=, mass=, biome=, stage=
 
 var rows := []
 
@@ -15,17 +15,19 @@ func _ready() -> void:
 	var mass := 90.0
 	var biome := "forest"
 	var profiles := []
+	var stage := 0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("secs="): secs = float(a.substr(5))
 		elif a.begins_with("mass="): mass = float(a.substr(5))
 		elif a.begins_with("biome="): biome = a.substr(6)
+		elif a.begins_with("stage="): stage = int(a.substr(6))
 		elif not a.contains("/"): profiles.append(a)
 	if profiles.is_empty():
 		profiles = ["low", "medium", "high", "ultra"]
 	AccountManager.create_local("Perf")
 	AccountManager.save_creature(Blueprint.default_creature("Perf"), true)
 	SettingsManager.write("quality", profiles[0])
-	SceneManager.go("world", {"offline": {"biome": biome, "seed": 4242, "bots": 34}})
+	SceneManager.go("world", {"offline": {"biome": biome, "seed": 4242, "bots": 34, "stage": stage}})
 	var end := Time.get_ticks_msec() + 25000
 	while (SceneManager.current_id != "world" or SceneManager.current.client == null or SceneManager.current._loading) and Time.get_ticks_msec() < end:
 		await get_tree().process_frame

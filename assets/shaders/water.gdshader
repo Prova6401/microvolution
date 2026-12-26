@@ -9,6 +9,9 @@ uniform vec4 deep : source_color = vec4(0.016, 0.19, 0.29, 1.0);
 uniform vec4 mid : source_color = vec4(0.043, 0.435, 0.525, 1.0);
 uniform vec4 light : source_color = vec4(0.373, 0.89, 0.863, 1.0);
 uniform vec4 fog : source_color = vec4(0.05, 0.357, 0.447, 1.0);
+uniform vec4 floor_col : source_color = vec4(0.7, 0.75, 0.5, 1.0);
+uniform vec4 patch_col : source_color = vec4(0.1, 0.4, 0.25, 1.0);
+uniform float floor_amt = 0.0;     // 0 = acqua aperta senza fondo visibile
 uniform float caustics = 1.0;
 uniform float rays = 1.0;
 uniform float specks = 1.0;
@@ -50,13 +53,28 @@ void fragment() {
 	float v = UV.y;
 	vec3 col = mix(mid.rgb, deep.rgb, smoothstep(-0.05, 0.95, v * 0.72 + n * 0.42));
 	col = mix(col, fog.rgb, 0.45 * smoothstep(0.35, 0.85, fbm(far * 0.8 - 5.0)));
+	if (floor_amt > 0.01) {
+		// Fondale: sabbia a dune e macchie di prateria, appena sotto il piano di gioco.
+		vec2 g = s / zoom + cam * 0.94;
+		float big = fbm(g / 1500.0 + 11.0);
+		float bed = smoothstep(0.52, 0.66, big);
+		vec3 sand = floor_col.rgb;
+		if (quality >= 1) {
+			float bend = noise(g / 340.0) * 7.0;
+			float ripple = sin((g.x * 0.5 + g.y * 0.86) / 21.0 + bend);
+			sand *= 0.86 + 0.13 * ripple * smoothstep(0.25, 0.6, noise(g / 520.0 + 4.0)) + 0.14 * fbm(g / 85.0);
+			if (bed > 0.01) bed = clamp(bed + (fbm(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * g / 75.0) - 0.5) * 0.8 * bed, 0.0, 1.0);
+		}
+		vec3 ground = mix(sand, patch_col.rgb * (0.7 + 0.6 * (quality >= 1 && bed > 0.01 ? fbm(mat2(vec2(0.6, 0.8), vec2(-0.8, 0.6)) * g * vec2(1.0, 0.45) / 38.0) : 0.5)), bed * 0.85);
+		col = mix(col, ground * mix(mid.rgb * 1.5 + 0.1, vec3(1.0), 0.6) * 0.86, floor_amt * (1.1 - 0.3 * v));
+	}
 	if (quality >= 1) {
 		float mass_a = fbm((s + cam * 0.45) / 620.0 + vec2(3.0, 9.0));
-		col = mix(col, deep.rgb * 0.55, 0.5 * smoothstep(0.5, 0.78, mass_a));
+		col = mix(col, deep.rgb * 0.55, 0.5 * (1.0 - floor_amt) * smoothstep(0.5, 0.78, mass_a));
 		if (caustics > 0.01) {
 			float c = caustic((s * 0.9 + cam * 0.8) / 210.0, t);
 			if (quality >= 3) c = c * 0.7 + 0.6 * caustic((s + cam * 0.62) / 120.0 + 31.0, t * 1.2);
-			col += light.rgb * c * 0.20 * caustics * (0.3 + 0.7 * n) * (1.15 - 0.7 * v);
+			col += light.rgb * c * (0.20 - 0.05 * floor_amt) * caustics * (0.3 + 0.7 * n) * (1.15 - 0.7 * v);
 		}
 	}
 	if (rays > 0.01 && quality >= 1) {
