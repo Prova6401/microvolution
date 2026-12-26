@@ -25,11 +25,17 @@ Ultimo giro: 16 gruppi su 16 in 325 s. Dopo il giro sono cambiati solo due messa
 `account`, `open`, `friends` e `friends_sea` usano una copia locale di Supabase (`tests/cloud_mock.py`).
 
 ## Supabase vero
-Le funzioni di `supabase_accounts.sql` e `supabase_play.sql` **non sono ancora installate né provate** sul database: al 26/12/2026 il servizio risponde 404. Quelle delle stanze tra amici erano state provate con la 0.3.0.
+Installate il 26/12/2026 le funzioni di `supabase_accounts.sql` e `supabase_play.sql`; da allora provato attraverso Internet, sempre su questo PC:
+- `python tests/account_flow.py --live`: 28 passaggi su 28, anche con `--release`.
+- `python tests/friends_flow.py --open --live`: tre giocatori con il solo tasto "Gioca", cambio di host e rientro, anche con `--release`.
+- `python tests/friends_flow.py --live --release`: tre amici con lo stesso codice, host chiuso di colpo.
+- `python tests/cloud_abuse.py`: 20 su 20. Tabelle irraggiungibili, DNA ed esperienza inventati rifiutati, blocco dopo 10 password sbagliate, cinque "Gioca" simultanei nella stessa partita.
+
+Dopo le prove il database non conteneva account né stanze di prova.
 
 ## Eseguibile finale (motore di rilascio)
-- `account` e `open`: superati sulla versione definitiva 0.4.0, con la copia locale del servizio.
-- Primo avvio, mare, partita, tocco e amici con la rubrica vera: superati con la 0.3.0, non ripetuti.
+- `account` e `open`: superati sulla versione definitiva 0.4.0, con la copia locale e con Supabase vero.
+- Amici con la rubrica vera: superato con la 0.4.0. Primo avvio, mare, partita e tocco: superati con la 0.3.0, non ripetuti.
 - `store` non può girare sul motore di rilascio: la modalità Android simulata esiste solo nelle versioni di sviluppo.
 
 ## Pacchetti
