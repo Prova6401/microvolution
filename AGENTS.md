@@ -21,4 +21,5 @@
 - `TestKit.veteran(mondo)` (`tests/kit.gd`): profilo e corpo adatti a un mondo avanzato.
 - Con `--live` ogni prova crea account veri: al massimo 12 registrazioni all'ora per rete, e un giro interrotto li lascia nel database.
 - `python tools/site_logo.py` e `python tools/site_media.py`: logo e immagini del sito (`site/`), prese dal gioco.
-- `python tools/publish_site.py`: pubblica `site/` (ramo `gh-pages`, letto da GitHub Pages). GitHub Actions non è usabile su questo account, quindi niente flussi automatici.
+- `python tools/build_web.py`: versione per il browser (`builds/web`) e sito completo da provare (`builds/sito`). La pagina è `site/play/index.html`.
+- `python tools/publish_site.py`: pubblica `site/` e il gioco di `builds/web` in `/play` (ramo `gh-pages`, letto da GitHub Pages). GitHub Actions non è usabile su questo account, quindi niente flussi automatici.

@@ -111,7 +111,9 @@ func reset_group(keys: Array) -> void:
 
 
 func _guess_quality() -> String:
-	if OS.has_feature("mobile") or OS.has_feature("web"):
+	if OS.has_feature("web"):      # il browser non dice quanti processori ci sono
+		return "low" if uses_touch() else "medium"
+	if OS.has_feature("mobile"):
 		return "medium" if OS.get_processor_count() >= 8 else "low"
 	return "high" if OS.get_processor_count() >= 6 else "medium"
 
@@ -137,7 +139,8 @@ func apply_scale() -> void:
 
 
 func uses_touch() -> bool:
-	return values.touch == "on" or (values.touch == "auto" and (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")))
+	return values.touch == "on" or (values.touch == "auto" and (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+			or OS.has_feature("web_macos") and DisplayServer.is_touchscreen_available()))      # un iPad si presenta come Mac
 
 
 # --- comandi ----------------------------------------------------------------------

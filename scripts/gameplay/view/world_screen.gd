@@ -313,6 +313,7 @@ func _build_scenery() -> void:
 	_space.add_child(_decor.front)
 	_decor.build(client.world)
 	WorldMap.prepare(client.world)
+	AudioManager.warm(client.world)
 	for id: int in client.events:
 		_add_zone(client.events[id])
 

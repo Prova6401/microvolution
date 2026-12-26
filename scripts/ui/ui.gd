@@ -310,6 +310,7 @@ static func field(placeholder: String, secret: bool = false) -> LineEdit:
 	f.custom_minimum_size = Vector2(0, TOUCH)
 	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.context_menu_enabled = false
+	WebText.attach(f)
 	return f
 
 

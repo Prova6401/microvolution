@@ -14,6 +14,7 @@
 - Inviare meno dati con 16 giocatori nella stessa zona.
 
 ## Rete
+- Giocare con altri dal browser: serve WebRTC, oggi assente anche nelle versioni per computer e Android.
 - Un punto di appoggio per le reti che rifiutano il collegamento diretto (alcune reti mobili).
 - Server sempre acceso e backend pubblico, schema Postgres, Dockerfile da provare ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 

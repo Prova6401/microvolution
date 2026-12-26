@@ -643,6 +643,7 @@ MODE_PARTY_D,Party da 2 a 5 con bonus XP,Parties of 2 to 5 with XP bonus
 MODE_PLAY,Gioca,Play
 MODE_PLAY_D,"Entri nella partita di chi sta già giocando. Se non c'è nessuno la apri tu, e gli altri ti raggiungono.","Join whoever is already playing. If nobody is, you open the match and others join you."
 MODE_PLAY_SOLO_D,Giochi da solo contro i bot. Per incontrare altri giocatori attiva «Partita aperta» nelle impostazioni.,"You play alone against bots. To meet other players turn on ""Open match"" in settings."
+MODE_PLAY_WEB_D,Giochi da solo contro i bot. Per incontrare altri giocatori serve la versione per computer o Android.,You play alone against bots. To meet other players you need the desktop or Android version.
 MODE_QUICK,Partita rapida,Quick play
 MODE_QUICK_D,Entra nel server migliore per te,Join the best server for you
 MODE_SANDBOX,Sandbox,Sandbox

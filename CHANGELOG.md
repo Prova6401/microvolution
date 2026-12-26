@@ -1,5 +1,11 @@
 # Registro delle modifiche
 
+## 0.5.0 nel browser — 26/12/2026
+- Si gioca anche da https://gattomorto24.github.io/microvolution/play/, senza installare niente: pensato per iPhone e iPad. Solo contro i bot: il browser non permette il collegamento diretto tra giocatori.
+- Al tocco di una casella di testo si apre un campo in alto, sopra la tastiera del telefono.
+- Dopo la prima volta il gioco resta sul dispositivo: parte subito e anche senza rete.
+- I pacchetti per Windows, Mac e Android non cambiano.
+
 ## 0.5.0 — 26/12/2026
 - Cinque mondi al posto di due: Goccia, Acque basse, Costa, Barriera, Oceano. La crescita è continua e il traguardo passa da 10.000 a 100.000.
 - Quando un mondo non basta più si apre da solo l'editor e bisogna cambiare corpo: le parti da piccolo organismo non reggono, servono coda, pinne, branchie, spina dorsale, fino a un pesce vero.

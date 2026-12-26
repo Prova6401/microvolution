@@ -13,11 +13,13 @@ Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto 
 - Lista amici: codice, richiesta, accettazione, presenza, "Raggiungi" (`python tests/friends_flow.py --mates`), anche con `--live --release`.
 - Partite private tra amici, uscita dell'host e chiusura di colpo, amici in mondi diversi (`python tests/friends_flow.py`, `--sea`).
 - Account: creazione, salvataggio, secondo dispositivo, progressi diversi, recupero, sessione scaduta, profilo truccato, cancellazione (`python tests/account_flow.py`), anche con `--live --release`.
+- Versione per il browser su `/play`: primo avvio, scrittura, editor, partita a tocco, salvataggi, avvio senza rete, nel motore Chromium.
 - Installer Windows: installazione, avvio e disinstallazione.
 - Database Supabase: tabelle chiuse alla chiave pubblica, dati inventati e tentativi ripetuti respinti (`python tests/cloud_abuse.py`).
 - Server dedicato, backend, party e account online: provati in locale.
 
 ## Non ancora provato
+- `/play` su un iPhone vero e con Safari; account dal browser.
 - Partita aperta o tra amici tra due case diverse, tramite Internet; UPnP su un router reale; modalità Rivali con più persone.
 - Prestazioni e passaggio tra i mondi su un telefono; proposta d'acquisto su un telefono vero.
 - Telefono e PC nella stessa partita.

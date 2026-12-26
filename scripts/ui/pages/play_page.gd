@@ -19,7 +19,8 @@ func build() -> void:
 	side.custom_minimum_size = Vector2(420 if not menu.compact else 350, 0)
 	var dedicated := AccountManager.mode == AccountManager.Mode.ONLINE
 	var open := NetworkManager.can_open()
-	var first := _mode("play", "MODE_PLAY", "MODE_QUICK_D" if dedicated else ("MODE_PLAY_D" if open else "MODE_PLAY_SOLO_D"), _quick_play if dedicated else _play, "primary", 46)
+	var alone := "MODE_PLAY_WEB_D" if OS.has_feature("web") else "MODE_PLAY_SOLO_D"
+	var first := _mode("play", "MODE_PLAY", "MODE_QUICK_D" if dedicated else ("MODE_PLAY_D" if open else alone), _quick_play if dedicated else _play, "primary", 46)
 	v.add_child(first)
 	v.add_child(_mode("friends", "MODE_FRIENDS", "MODE_FRIENDS_D", _friends, "normal", 38))
 	if dedicated:

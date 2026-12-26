@@ -2,7 +2,7 @@
 
 ![Cinque creature, dalla goccia all'oceano](site/img/anteprima.jpg)
 
-**[Sito](https://gattomorto24.github.io/microvolution/)** · **[Scarica la 0.5 per Windows, Mac e Android](https://github.com/gattomorto24/microvolution/releases/tag/v0.5.0)** · [English](#english)
+**[Gioca nel browser](https://gattomorto24.github.io/microvolution/play/)** · **[Sito](https://gattomorto24.github.io/microvolution/)** · **[Scarica la 0.5 per Windows, Mac e Android](https://github.com/gattomorto24/microvolution/releases/tag/v0.5.0)** · [English](#english)
 
 Gioco di evoluzione acquatica di Crono Games Studio. Si costruisce una creatura pezzo per pezzo, la si fa crescere mangiando e le si cambia corpo ogni volta che l'acqua intorno non basta più: goccia, acque basse, costa, barriera, oceano. Da soli contro il computer, con chi sta giocando in quel momento o con gli amici. Gratis, in italiano e inglese.
 
@@ -14,6 +14,7 @@ Gioco di evoluzione acquatica di Crono Games Studio. Si costruisce una creatura 
 | Windows 10/11, 64 bit | `MICROVOLUTION-0.5.0-Windows-Setup.exe` | Se compare "PC protetto": Ulteriori informazioni, poi Esegui comunque |
 | Android 7+ | `MICROVOLUTION-0.5.0-Android.apk` | Consentire l'installazione da questa origine |
 | Mac Intel e Apple Silicon | `MICROVOLUTION-0.5.0-Mac.zip` | Impostazioni di Sistema, Privacy e sicurezza, Apri comunque |
+| iPhone, iPad, browser | [/play](https://gattomorto24.github.io/microvolution/play/) | Niente da installare. Solo contro i bot |
 
 Per giocare insieme serve la stessa versione. Il collegamento è diretto tra i giocatori: chi gioca con te può vedere il tuo indirizzo Internet ([privacy](https://gattomorto24.github.io/microvolution/privacy.html)).
 
@@ -49,4 +50,4 @@ Servono Python 3.12 e Node 24. `tools/gd.py` cerca Godot da solo o tramite la va
 ## English
 An aquatic evolution game by Crono Games Studio. Build a creature piece by piece, grow it by eating, and give it a new body every time the water around it becomes too small: droplet, shallows, coast, reef, ocean. Alone against the computer, with whoever is playing right now, or with friends. Free, in Italian and English.
 
-This is a **beta**: we have never run it on a real Mac. [Download it here](https://github.com/gattomorto24/microvolution/releases/tag/v0.5.0). Playing together requires the same version, and connections are direct: people in your match can see your Internet address. Found a bug? [Open an issue](https://github.com/gattomorto24/microvolution/issues), in English or Italian. The source is public to read, not under an open licence.
+This is a **beta**: we have never run it on a real Mac. [Download it here](https://github.com/gattomorto24/microvolution/releases/tag/v0.5.0) or [play in the browser](https://gattomorto24.github.io/microvolution/play/), alone against bots. Playing together requires the same version, and connections are direct: people in your match can see your Internet address. Found a bug? [Open an issue](https://github.com/gattomorto24/microvolution/issues), in English or Italian. The source is public to read, not under an open licence.

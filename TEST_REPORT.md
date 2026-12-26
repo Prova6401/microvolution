@@ -37,6 +37,11 @@ Dopo la correzione sono stati rifatti `unit1`–`unit4`, `parity` e `first_run`;
 ## Stesso mondo su dispositivi diversi
 `python tests/worlds.py`: 5 semi per 5 mondi calcolati su Windows e con la versione per browser (altro compilatore e altro processore virtuale): 25 impronte su 25 uguali. È la prova più vicina a un telefono fatta finora. Se un dispositivo calcolasse un mondo diverso, chi ospita gli invia la mappa esatta.
 
+## Versione per il browser (`/play`)
+Provata a mano nel browser dell'app (motore Chromium, che si presenta come telefono Android, schermo 740×342), con tocchi simulati: primo avvio, nome utente, editor, partita con due dita, livello e DNA ancora presenti dopo il ricaricamento, avviso in verticale, avvio a server spento.
+- 75 fotogrammi al secondo in partita su questo PC, fotogramma peggiore 62 ms in 24 secondi. Prima del precaricamento dei suoni d'ambiente c'erano fermi di 400 e 800 ms.
+- **Mai aperta su un iPhone o con Safari.** Account dal browser: controllato solo che Supabase accetti richieste da altri siti, nessun accesso provato.
+
 ## Pacchetti
 - Windows: installato, avviato e disinstallato. Durante la prova l'eseguibile è rimasto nella cartella dopo la disinstallazione, lanciata subito dopo aver chiuso il gioco; causa probabile, non dimostrata: il file ancora in uso.
 - Android: firma valida, archivio integro. Mac: archivio integro, due architetture. **Verificati come file. Mai avviati da noi su un telefono o su un Mac.**
@@ -51,4 +56,4 @@ Dopo la correzione sono stati rifatti `unit1`–`unit4`, `parity` e `first_run`;
 p99 tra 8,3 e 14,6 ms. Un passo di simulazione dura in media 3,7 – 6,3 – 6,0 – 7,1 – 8,3 ms dal primo all'ultimo mondo. Nessuna misura su un telefono.
 
 ## Mai provato
-APK su un telefono (da noi), app su un Mac, telefono e PC nella stessa partita, giocatori in case diverse, UPnP su un router reale, IPv6 tra reti diverse, Rivali con più persone, audio dalle casse, controller, `postgres_001_init.sql`, Dockerfile.
+`/play` su un iPhone, APK su un telefono (da noi), app su un Mac, telefono e PC nella stessa partita, giocatori in case diverse, UPnP su un router reale, IPv6 tra reti diverse, Rivali con più persone, audio dalle casse, controller, `postgres_001_init.sql`, Dockerfile.

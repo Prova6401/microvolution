@@ -129,6 +129,18 @@ func ambience(biome: String) -> void:
 	_swap(_ambience, "" if biome == "" else "amb_" + biome, -2.0)
 
 
+## Nel browser un suono lungo si decodifica tutto al primo ascolto e ferma il gioco per qualche decimo: qui lo si fa
+## mentre c'è la schermata di caricamento.
+func warm(world: WorldDef) -> void:
+	if not OS.has_feature("web"):
+		return
+	for site: Dictionary in world.sites:
+		var s := _stream("amb_" + str(Catalog.biomes[site.biome].ambient)) as AudioStreamOggVorbis
+		if s and not AudioServer.is_stream_registered_as_sample(s):
+			s.loop = true
+			AudioServer.register_stream_as_sample(s)
+
+
 ## 0 = quiete, 1 = combattimento: alza lo strato di tensione sincronizzato.
 func set_danger(v: float) -> void:
 	_danger = v
