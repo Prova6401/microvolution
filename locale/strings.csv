@@ -9,12 +9,12 @@ AB_GRAB,Presa,Grab
 AB_GRAB_D,Attira a te la preda davanti e la rallenta.,Pulls the prey in front of you and slows it.
 AB_HEAL,Rigenerazione,Regenerate
 AB_HEAL_D,Cura te e gli alleati vicini.,Heals you and nearby allies.
-AB_HIDE,Mimetismo,Hide
-AB_HIDE_D,Ti rende difficile da vedere finché non attacchi.,Makes you hard to see until you attack.
 AB_JET,Getto,Jet
 AB_JET_D,Scatto improvviso in avanti.,Sudden forward burst.
 AB_SHOCK,Scarica,Shock
 AB_SHOCK_D,Stordisce e ferisce chi ti sta vicino.,Stuns and damages nearby creatures.
+AB_SURGE,Slancio,Surge
+AB_SURGE_D,"Per pochi secondi nuoti molto più veloce, lasciando una scia di bolle.","For a few seconds you swim much faster, leaving a trail of bubbles."
 ACCEPT,Accetta,Accept
 ACC_CLOUD_TITLE,Account: %s,Account: %s
 ACC_CLOUD_WHY,"Con un account ritrovi creature, DNA e livello su qualsiasi dispositivo, anche se cambi telefono. I progressi che hai già vengono con te.","With an account you find your creatures, DNA and level on any device, even if you change phone. The progress you already have comes with you."
@@ -753,7 +753,7 @@ PARTY_SIZE,%d membri,%d members
 PART_ANTENNA,Antenna,Antenna
 PART_ARMOR_PLATE,Placca,Armor plate
 PART_BARBELS,Barbigli,Barbels
-PART_CAMO_SKIN,Pelle mimetica,Camouflage skin
+PART_CAMO_SKIN,Pelle a impulsi,Pulse skin
 PART_CILIA_ROW,Fila di ciglia,Cilia row
 PART_CONTACT_BLADES,Lame,Blades
 PART_CREST,Cresta,Crest
@@ -860,7 +860,7 @@ PART_VEIL,Velo,Veil
 PART_VERTEBRAE,Vertebre,Vertebrae
 PART_VIBRATION_ORGAN,Organo vibratorio,Vibration organ
 PATTERN_ASYMMETRIC,Asimmetrico,Asymmetric
-PATTERN_CAMO,Mimetico,Camouflage
+PATTERN_CAMO,A chiazze,Blotched
 PATTERN_CELLULAR,Cellulare,Cellular
 PATTERN_CHEVRONS,Frecce,Chevrons
 PATTERN_CONSTELLATION,Costellazione,Constellation
@@ -1097,7 +1097,6 @@ STATUS_LOST,Servizio non raggiungibile,Service unreachable
 STATUS_ONLINE,Online,Online
 STAT_ACCEL,Accelerazione,Acceleration
 STAT_AGILITY,Agilità,Agility
-STAT_CAMO,Mimetismo,Camouflage
 STAT_DAMAGE,Danno,Damage
 STAT_DARK,Visione al buio,Dark vision
 STAT_DEFENSE,Difesa,Defense
@@ -1152,7 +1151,7 @@ TIER_SMALL,Piccolo,Small
 TIER_TADPOLE,Girino,Tadpole
 TIER_TITAN,Titano,Titan
 TIP_1,Le Camere Evolutive sono segnate sulla minimappa: lì puoi cambiare corpo senza perdere la massa.,Evolution Chambers are marked on the minimap: change your body there without losing mass.
-TIP_2,I piccoli si nascondono tra le alghe: i predatori faticano a vederli.,Small creatures can hide among the algae: predators struggle to see them.
+TIP_2,Tra le alghe i predatori ti inseguono da meno lontano: è un buon rifugio quando sei piccolo.,Among the algae predators chase you from a shorter distance: a good shelter while you are small.
 TIP_3,Le spine difendono solo il lato su cui sono montate.,Spikes only protect the side they are mounted on.
 TIP_4,Una creatura grande è più lenta e consuma di più.,A bigger creature is slower and burns more energy.
 TIP_5,Le nicchie rocciose nascoste sono accessibili solo finché sei piccolo.,Hidden rock niches are only reachable while you are small.

@@ -407,8 +407,11 @@ func _request(s: Session, msg: Dictionary) -> void:
 					s.reported[o.account] = true
 					bridge.report(s.account, o.account, "in-game")
 					log_line.emit("segnalazione da=%s verso=%s" % [s.account, o.account])
-		"info":
-			s.known.erase(roundi(_num(msg, "id", 0)))
+		"info":      # il client non ha più l'aspetto di queste creature
+			if msg.get("ids") is Array:
+				for id: Variant in (msg.ids as Array).slice(0, 32):
+					if id is float or id is int:
+						s.known.erase(roundi(id))
 		"leave":
 			_end_session(s)
 			if msg.get("wait", false):
@@ -675,7 +678,7 @@ func _dispatch_events(sim: SimWorld) -> void:
 							_queue_commit(g)
 				for o: Session in here:
 					if o.creature and (o.creature.pos().distance_to(e.p) < sim.world.view_half(o.creature.mass) * 1.4 or o == s):
-						_batch(batches, o, {"t": "death", "id": e.id, "x": roundi(e.p.x), "y": roundi(e.p.y), "by": e.by, "s": 1 if e.cause == "swallow" else 0})
+						_batch(batches, o, {"t": "death", "id": e.id, "x": roundi(e.p.x), "y": roundi(e.p.y), "by": e.by, "s": 1 if e.cause == "swallow" else 0, "m": roundi(float(e.get("m", 0.0)) * sim.world.scale)})
 			"fx", "evolve", "tier":
 				var data: Dictionary = e.duplicate()
 				data["x"] = roundi(e.p.x)
@@ -747,33 +750,32 @@ func _self_state(s: Session) -> Array:
 
 
 func _broadcast(sim: SimWorld) -> void:
-	# Stato quantizzato calcolato una sola volta per tutti i client.
-	var q := {}
-	for c: SimCreature in sim.creatures.values():
-		if not c.far:
-			q[c.id] = Protocol.quantize(c, sim.time)
+	var q := {}      # stato quantizzato, calcolato una sola volta per tutti i client
 	for s: Session in sessions.values():
 		if s.stage != sim.world.stage or s.creature == null or (s.phase != Session.Phase.PLAYING and s.phase != Session.Phase.DEAD):
 			continue
 		var center := s.creature.motion.pos
 		var view := sim.world.view_half(s.creature.mass) + Catalog.num("net/view_margin")
 		var visible := {}
-		var infos := 0
+		var strangers := []      # [distanza, creatura]: di queste il client non conosce ancora l'aspetto
+		# Tutto ciò che è entro la vista viene trasmesso, senza eccezioni: nessuno deve poter mordere senza essere visto.
 		for c: SimCreature in sim.grid.query(center, view):
-			if not c.alive or not q.has(c.id):
+			if not c.alive:
 				continue
 			var d := c.motion.pos.distance_to(center)
 			if d > view + c.radius():
 				continue
-			var mate := c == s.creature or (s.party != "" and c.party == s.party)
-			# Un organismo mimetizzato e lontano non viene trasmesso: nessun client può rivelarlo.
-			if not mate and d > 240.0 + c.radius() + s.creature.radius() and c.stealth(sim.time) > 0.7:
-				continue
+			if not q.has(c.id):
+				q[c.id] = Protocol.quantize(c, sim.time)
 			visible[c.id] = q[c.id]
-			if int(s.known.get(c.id, -1)) != c.bp_version and infos < 4:
-				infos += 1
-				s.known[c.id] = c.bp_version
-				transport.send(s.peer, Protocol.pack_json(Protocol.INFO, {"id": c.id, "v": c.bp_version, "n": c.name, "k": c.kind, "l": c.level, "p": mate and c != s.creature, "b": c.blueprint}), true)
+			if int(s.known.get(c.id, -1)) != c.bp_version:
+				strangers.append([d if c != s.creature else -1.0, c])
+		if strangers.size() > 6:
+			strangers.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])      # prima i più vicini
+		for row: Array in strangers.slice(0, 6):
+			var c: SimCreature = row[1]
+			s.known[c.id] = c.bp_version
+			transport.send(s.peer, Protocol.pack_json(Protocol.INFO, {"id": c.id, "v": c.bp_version, "n": c.name, "k": c.kind, "l": c.level, "p": c != s.creature and s.party != "" and c.party == s.party, "b": c.blueprint}), true)
 		s.snap_seq = (s.snap_seq + 1) % 0xFFFF
 		var base := s.ack_snap if s.history.has(s.ack_snap) else Protocol.NO_BASE
 		transport.send(s.peer, SnapshotCodec.encode(s.snap_seq, base, sim.time, s.last_seq, _self_state(s), visible, s.history.get(base, {})), false)

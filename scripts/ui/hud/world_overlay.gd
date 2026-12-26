@@ -6,7 +6,6 @@ var client: GameClient
 var layer: CreatureLayer
 var to_screen: Callable
 var guides: Array[Dictionary] = []      ## {p, icon, color, text, always} indicatori di direzione
-var sight := 600.0                      ## raggio di percezione in unità mondo
 var _floats: Array[Dictionary] = []
 var _pings: Array[Dictionary] = []
 
@@ -80,8 +79,6 @@ func _names() -> void:
 			continue
 		var mine := id == client.my_id
 		var a := clampf(b.fade * 1.4 - 0.3, 0.0, 1.0)
-		if not mine and not e.mate:
-			a *= 1.0 - smoothstep(sight * 0.75, sight * 1.1, e.pos.distance_to(client.render_pos))
 		if a < 0.03:
 			continue
 		var r := b.radius * zoom

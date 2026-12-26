@@ -26,6 +26,7 @@ class Entity:
 	var blueprint: Dictionary = {}
 	var stats: CreatureStats
 	var version := -1
+	var seen := 0.0
 	var samples: Array[Array] = []    ## [tempo, pos, angolo, velocità]
 	var pos := Vector2.ZERO
 	var angle := 0.0
@@ -404,6 +405,7 @@ func _on_snapshot(data: PackedByteArray) -> void:
 	_time_offset = offset if absf(offset - _time_offset) > 0.5 else lerpf(_time_offset, offset, 0.06)
 
 	var state: Dictionary = snap.state
+	var faceless := []      # in vista ma senza aspetto: senza rimedio resterebbero invisibili
 	for id: int in entities.keys():
 		if not state.has(id):
 			entities.erase(id)
@@ -415,9 +417,12 @@ func _on_snapshot(data: PackedByteArray) -> void:
 			e = Entity.new()
 			e.id = id
 			entities[id] = e
-			if _infos.has(id):
+			e.seen = snap.time
+		if e.version != q[7]:
+			if _infos.has(id) and int(_infos[id].v) == q[7]:
 				_apply_info(e, _infos[id])
-				_infos.erase(id)
+			elif e.version < 0 and snap.time - e.seen > 0.6:
+				faceless.append(id)
 		var p := Protocol.dequantize_pos(q)
 		e.samples.append([snap.time, p, q[2] / 256.0 * TAU, q[3] / 0.35])
 		if e.samples.size() > 12:
@@ -425,21 +430,26 @@ func _on_snapshot(data: PackedByteArray) -> void:
 		e.mass = Protocol.dequantize_mass(q[4])
 		e.health = q[5] / 255.0
 		e.flags = q[6]
+	if not faceless.is_empty() and absf(snap.time - _asked) > 0.5:
+		_asked = snap.time
+		request({"r": "info", "ids": faceless.slice(0, 32)})
 	if snap.self.size() > 0:
 		_reconcile(snap.self, snap.ack)
 
 
-var _infos := {}
+var _infos := {}                      ## id -> aspetto ricevuto: chi esce dalla vista e poi torna si riconosce subito
+var _asked := 0.0
 
 
 func _on_info(d: Dictionary) -> void:
-	var e: Entity = entities.get(int(d.id))
+	var id := int(d.id)
+	_infos.erase(id)      # chi arriva va in fondo: si dimenticano i più vecchi
+	_infos[id] = d
+	if _infos.size() > 600:
+		_infos.erase(_infos.keys()[0])
+	var e: Entity = entities.get(id)
 	if e:
 		_apply_info(e, d)
-	else:
-		_infos[int(d.id)] = d
-		if _infos.size() > 64:
-			_infos.erase(_infos.keys()[0])
 
 
 func _apply_info(e: Entity, d: Dictionary) -> void:

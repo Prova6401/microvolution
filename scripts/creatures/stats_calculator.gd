@@ -81,7 +81,6 @@ static func compute(d: Dictionary, shape: BodyShape = null) -> CreatureStats:
 	st.fov = clampf(float(raw.get("fov", 0.0)), 0.0, 1.0)
 	st.sense = _curve(raw, "sense")
 	st.resist = clampf(_curve(raw, "resist") + float(sp.get("resist", 0.0)), 0.0, 0.85)
-	st.camo = _curve(raw, "camo")
 	st.support = _curve(raw, "support") + float(sp.get("support", 0.0))
 	st.reach = clampf(float(raw.get("reach", 0.0)), 0.0, 0.8)
 	st.slow = clampf(float(raw.get("slow", 0.0)), 0.0, 0.5)
@@ -137,5 +136,5 @@ static func summary(st: CreatureStats) -> Dictionary:
 		"HEALTH": st.max_health(10.0) / 190.0, "SPEED": (st.speed - 0.35) / 1.2, "ACCEL": (st.accel - 0.3) / 1.4,
 		"AGILITY": (st.agility - 0.3) / 1.5, "DAMAGE": st.damage / 2.6, "DEFENSE": st.defense / 0.62,
 		"ENERGY": (st.energy - 0.5) / 1.4, "EFFICIENCY": 1.0 - clampf((st.upkeep - 0.7) / 0.9, 0.0, 1.0),
-		"FEEDING": best / 2.2, "PERCEPTION": st.perception() / 850.0, "RESIST": st.resist / 0.85, "CAMO": st.camo / 0.65,
+		"FEEDING": best / 2.2, "PERCEPTION": st.perception() / 850.0, "RESIST": st.resist / 0.85,
 	}

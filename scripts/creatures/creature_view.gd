@@ -4,6 +4,7 @@ extends Node2D
 ## riceve blueprint e stato di movimento e li traduce in uniform dello shader.
 
 const SHADER := preload("res://assets/shaders/creature.gdshader")
+const SOLID := 0.72                ## opacità minima del corpo: anche il materiale più trasparente deve vedersi
 
 var blueprint: Dictionary = {}
 var shape: BodyShape
@@ -64,7 +65,7 @@ func _apply_look() -> void:
 	_u("pattern_id", int(Catalog.patterns[p.id].i))
 	_u("pat_a", Vector4(p.scale, p.density, deg_to_rad(p.rot), p.contrast))
 	_u("pat_b", Vector4(p.dist, p.intensity, p.seed, p.warp))
-	_u("mat_a", Vector4(m.grad, m.amt, float(mat.alpha) * float(m.alpha), clampf(float(mat.iri) + float(m.iri), 0.0, 1.0)))
+	_u("mat_a", Vector4(m.grad, m.amt, maxf(float(mat.alpha) * float(m.alpha), SOLID), clampf(float(mat.iri) + float(m.iri), 0.0, 1.0)))
 	_u("mat_b", Vector4(clampf(float(mat.gloss) * 0.5 + float(m.gloss) * 0.6, 0.0, 1.0), m.glow, mat.sss, float(blueprint.get("era", 0))))
 	_u("body_len", shape.length)
 	_u("body_w", shape.max_width)

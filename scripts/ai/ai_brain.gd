@@ -1,7 +1,7 @@
 class_name AiBrain
 extends RefCounted
 ## Utility AI. Ogni organismo decide a intervalli irregolari usando solo ciò che può percepire:
-## raggio e campo visivo derivano dalle sue statistiche, mimetismo e vegetazione lo ingannano.
+## raggio e campo visivo derivano dalle sue statistiche, la vegetazione lo inganna.
 
 enum Mode { BOT, FAUNA, GUARDIAN, BOSS, DUMMY }
 enum Goal { EXPLORE, FEED, FLEE, HUNT, REST, MIGRATE, DEFEND, GROUP }
@@ -90,7 +90,7 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 			continue
 		var rel := o.pos() - p
 		var d := rel.length()
-		var limit := sight * (1.0 - o.stealth(sim.time))
+		var limit := sight * (1.0 - o.shelter())
 		if d > limit:
 			continue
 		if d > 1.0 and rel.dot(forward) / d < half_fov and d > limit * (0.35 + 0.4 * c.stats.sense):
@@ -296,7 +296,7 @@ func _abilities(sim: SimWorld, c: SimCreature, hp: float) -> void:
 		match c.stats.abilities[i]:
 			"jet": use = (goal == Goal.FLEE and d < 260.0) or (goal == Goal.HUNT and d > 120.0 and d < 300.0)
 			"fortify": use = goal == Goal.FLEE and d < 90.0
-			"hide": use = goal == Goal.FLEE and d > 160.0 and d < 420.0
+			"surge": use = (goal == Goal.FLEE and d < 380.0) or (goal == Goal.HUNT and d > 140.0 and d < 420.0)
 			"grab": use = goal == Goal.HUNT and d < 200.0
 			"shock": use = d < 90.0 + c.radius() and (goal == Goal.HUNT or goal == Goal.FLEE)
 			"cloud": use = d < 170.0 and goal == Goal.FLEE

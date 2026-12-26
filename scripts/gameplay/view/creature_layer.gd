@@ -101,9 +101,7 @@ func update(delta: float, view_rect: Rect2, time: float) -> void:
 		b.mass = lerpf(b.mass, e.mass, 1.0 - exp(-7.0 * delta))
 		b.radius = e.stats.radius(b.mass)
 		var target := 1.0
-		if e.flags & SimCreature.Flag.HIDDEN:
-			target = 0.42 if id == client.my_id or e.mate else 0.14
-		elif e.flags & SimCreature.Flag.PROTECTED:
+		if e.flags & SimCreature.Flag.PROTECTED:
 			target = 0.72 + 0.2 * sin(time * 9.0)
 		b.fade = lerpf(b.fade, target, 1.0 - exp(-8.0 * delta))
 		b.on_screen = view_rect.grow(b.radius * 3.5).has_point(e.pos)
@@ -166,7 +164,7 @@ func _interest(b: Body) -> Vector2:
 			continue
 		var o: Body = bodies[id]
 		var d := o.entity.pos.distance_squared_to(b.entity.pos)
-		if d < best and not o.entity.flags & SimCreature.Flag.HIDDEN:
+		if d < best:
 			best = d
 			out = o.entity.pos
 	return out if out != Vector2.INF else b.entity.pos + Vector2.from_angle(b.entity.angle) * 300.0

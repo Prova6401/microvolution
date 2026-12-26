@@ -3,7 +3,7 @@ extends RefCounted
 ## Stato autorevole di un organismo nella simulazione.
 
 enum Kind { PLAYER, BOT, FAUNA, BOSS }
-enum Flag { SPRINT = 1, ATTACK = 2, HIDDEN = 4, FORTIFY = 8, STUN = 16, PROTECTED = 32, DOCKED = 64, SLOWED = 128 }
+enum Flag { SPRINT = 1, ATTACK = 2, SURGE = 4, FORTIFY = 8, STUN = 16, PROTECTED = 32, DOCKED = 64, SLOWED = 128 }
 
 var id := 0
 var kind := Kind.BOT
@@ -31,7 +31,8 @@ var cooldowns := {}
 var contact_ready := 0.0
 var attack_until := 0.0
 var fortify_until := 0.0
-var hide_until := 0.0
+var surge_until := 0.0
+var one_blow := 0                 ## chi l'ha abbattuto con un colpo solo (0 = nessuno)
 var stun_until := 0.0
 var slow_until := 0.0
 var slow_amount := 0.0
@@ -111,6 +112,8 @@ func speed_mult(time: float) -> float:
 		m *= 1.0 - slow_amount
 	if time < fortify_until:
 		m *= float(Catalog.abilities.fortify.speed)
+	if time < surge_until:
+		m *= float(Catalog.abilities.surge.speed)
 	if cover > 0.3 and mass > stride_from * 12.0:
 		m *= 0.72
 	return m
@@ -120,7 +123,7 @@ func flags(time: float) -> int:
 	var f := 0
 	if sprinting: f |= Flag.SPRINT
 	if time < attack_until: f |= Flag.ATTACK
-	if time < hide_until: f |= Flag.HIDDEN
+	if time < surge_until: f |= Flag.SURGE
 	if time < fortify_until: f |= Flag.FORTIFY
 	if time < stun_until: f |= Flag.STUN
 	if time < protect_until: f |= Flag.PROTECTED
@@ -129,11 +132,7 @@ func flags(time: float) -> int:
 	return f
 
 
-## Quanto è difficile da percepire: 0 pienamente visibile, 1 invisibile.
-func stealth(time: float) -> float:
-	var s := stats.camo * 0.6
-	if time < hide_until:
-		s = maxf(s + 0.55, 0.75)
-	if cover > 0.2 and mass < stride_from * 11.0:
-		s = maxf(s, 0.25 + 0.55 * cover)
-	return clampf(s, 0.0, 0.95)
+## Riparo tra le alghe: accorcia la distanza a cui i predatori del gioco si accorgono di un piccolo.
+## Vale solo per le loro decisioni: sullo schermo dei giocatori nessuno è mai nascosto.
+func shelter() -> float:
+	return clampf(0.25 + 0.55 * cover, 0.0, 0.8) if cover > 0.2 and mass < stride_from * 11.0 else 0.0

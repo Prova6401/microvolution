@@ -18,7 +18,6 @@ var dark_vision := 0.0
 var fov := 0.0
 var sense := 0.0
 var resist := 0.0
-var camo := 0.0
 var support := 0.0
 var reach := 0.0
 var slow := 0.0

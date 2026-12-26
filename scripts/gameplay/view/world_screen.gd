@@ -515,12 +515,11 @@ func _atmosphere(delta: float, alive: bool) -> void:
 		var e: Dictionary = client.events[id]
 		if e.type == "murk" and client.render_pos.distance_to(Vector2(e.x, e.y)) < float(e.r):
 			murk = 0.55
-	var want := clampf((1.0 - float(b.visibility) * murk) * 0.95 + (1.0 - light) * 0.5, 0.0, 0.9)
+	var want := clampf((1.0 - float(b.visibility) * murk) * 0.6 + (1.0 - light) * 0.3, 0.0, 0.45)      # il buio dà atmosfera, non nasconde chi ti attacca
 	_dark_now = lerpf(_dark_now, want if alive else want * 0.6, 1.0 - exp(-1.4 * delta))
 	if client.my_stats:
 		_sight = lerpf(_sight, client.my_stats.perception(light) * murk * client.world.sight_scale(client.my_mass) + 80.0, 1.0 - exp(-2.0 * delta))
-	overlay.sight = _sight if _dark_now > 0.12 else 9000.0
-	creatures.light = lerpf(0.62, 1.0, light)
+	creatures.light = lerpf(0.85, 1.0, light)
 	_hurt = maxf(_hurt - delta * 1.5, 0.0)
 	var pulse := 0.0
 	if alive and client.my_health < 0.3:
@@ -543,6 +542,9 @@ func _slow(alive: bool, time: float) -> void:
 	if alive:
 		for id: int in creatures.bodies:
 			var o: CreatureLayer.Body = creatures.bodies[id]
+			if o.entity.flags & SimCreature.Flag.SURGE and o.on_screen:
+				var wake := -Vector2.from_angle(o.entity.angle)
+				_fx.burst(o.entity.pos + wake * o.radius, 7, Color(0.8, 1.0, 1.0, 0.85), 46.0, 7.0, 0.8, FxLayer.BUBBLE, wake * 90.0)
 			if id != client.my_id and not o.entity.mate and o.mass > client.my_mass * 1.5 and o.entity.kind != SimCreature.Kind.FAUNA:
 				near = maxf(near, 1.0 - o.entity.pos.distance_to(client.render_pos) / (620.0 * client.world.sight_scale(client.my_mass)))
 	_danger = maxf(clampf(near, 0.0, 0.7), 1.0 - (time - _last_hit) / 6.0)
@@ -1007,6 +1009,8 @@ func _done_missions() -> int:
 
 func _on_death(e: Dictionary) -> void:
 	var b := creatures.body(int(e.id))
+	if int(e.by) == client.my_id and int(e.get("m", 0)) > 0:
+		overlay.float_text(Vector2(e.x, e.y), "+" + LocalizationManager.number(int(e.m)), UI.good(), 26)
 	if int(e.get("s", 0)) == 1 and b and _gulp(b, int(e.by)):
 		return
 	creatures.die(int(e.id))
@@ -1083,9 +1087,8 @@ func _on_fx(e: Dictionary) -> void:
 			_fx.burst(p + back * float(e.r), 18, Color(0.8, 1.0, 1.0, 0.8), 70.0, 7.0, 0.9, FxLayer.BUBBLE, back * 240.0)
 		"fortify":
 			_fx.ring(p, float(e.r) * 1.9, float(e.r) * 1.25, Color(UI.WARN, 0.9), 0.6, 6.0)
-		"hide":
-			_fx.burst(p, 16, Color(0.6, 0.95, 0.9, 0.5), 60.0, 12.0, 0.9)
-			_fx.ring(p, float(e.r), float(e.r) * 2.2, Color(0.7, 1.0, 0.95, 0.4), 0.7, 3.0)
+		"surge":
+			_fx.ring(p, float(e.r), float(e.r) * 2.4, Color(0.7, 1.0, 0.95, 0.8), 0.5, 5.0)
 		"grab":
 			_fx.ring(p, float(Catalog.abilities.grab.range) + float(e.r), float(e.r), Color(UI.ACCENT_2, 0.6), 0.4, 3.0)
 		"shock":

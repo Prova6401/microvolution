@@ -599,6 +599,14 @@ func add_mass(c: SimCreature, amount: float) -> void:
 	c.health *= c.stats.max_health(c.mass) / cap      # crescere non fa perdere vita in proporzione
 
 
+## Preda mangiata al primo morso: un giocatore prende tutti i suoi punti, senza sconti.
+func _take_all(c: SimCreature, prey: SimCreature) -> void:
+	var cap := c.stats.max_health(c.mass)
+	var room := clampf((float(rules.cap) - c.mass) / (float(rules.cap) * 0.2), 0.0, 1.0) if float(rules.cap) > 0.0 else 1.0
+	c.mass += prey.mass * room
+	c.health *= c.stats.max_health(c.mass) / cap
+
+
 # --- ricompense ---------------------------------------------------------------
 
 func gain_dna(c: SimCreature, amount: float) -> void:
@@ -691,7 +699,6 @@ func try_attack(c: SimCreature) -> bool:
 		return false
 	c.attack_until = time + 0.38
 	c.protect_until = minf(c.protect_until, time)
-	c.hide_until = 0.0
 	c.motion.vel += Vector2.from_angle(c.motion.angle) * Catalog.num("combat/bite_lunge") * minf(c.stats.speed, 1.2) * minf(world.sight_scale(c.mass), 1.7)
 	out.append({"t": "fx", "k": "bite", "id": c.id, "p": c.pos()})
 	return true
@@ -724,8 +731,8 @@ func try_ability(c: SimCreature, slot: int) -> bool:
 			c.motion.vel += Vector2.from_angle(c.motion.angle) * float(def.impulse)
 		"fortify":
 			c.fortify_until = time + float(def.duration)
-		"hide":
-			c.hide_until = time + float(def.duration)
+		"surge":
+			c.surge_until = time + float(def.duration)
 		"grab":
 			var best: SimCreature = null
 			var best_d := float(def.range) + r
@@ -751,8 +758,7 @@ func try_ability(c: SimCreature, slot: int) -> bool:
 				if o == c or (c.party != "" and o.party == c.party):
 					var cap := o.stats.max_health(o.mass)
 					o.health = minf(o.health + cap * float(def.fraction) * (1.0 + c.stats.support), cap)
-	if id != "hide":
-		c.protect_until = minf(c.protect_until, time)
+	c.protect_until = minf(c.protect_until, time)
 	out.append({"t": "fx", "k": id, "id": c.id, "p": p, "r": r})
 	return true
 
@@ -777,12 +783,12 @@ func damage(a: SimCreature, b: SimCreature, raw: float, origin: Vector2 = Vector
 		amount = cap                  # chi è tanto più piccolo cade al primo morso
 	else:
 		amount = minf(amount, cap * (0.5 if tiny and a.stats.diet.meat > 0.3 else float(cb.max_hit_fraction)))
+	b.one_blow = a.id if b.damagers.is_empty() and amount >= b.health else 0
 	b.health -= amount
 	b.last_combat = time
 	a.last_combat = time
 	if a.kind == SimCreature.Kind.PLAYER:
 		a.last_activity = time
-	b.hide_until = 0.0
 	var rec: Array = b.damagers.get(a.id, [0.0, time])
 	b.damagers[a.id] = [float(rec[0]) + amount, time]
 	if b.brain:
@@ -897,16 +903,19 @@ func _strike(a: SimCreature, sa: float, b: SimCreature, sb: float, touching: boo
 
 
 ## Boccone unico: preda molto più piccola e bocca adatta alla carne. Chi è minuscolo finisce in qualunque bocca.
-## I giocatori non spariscono mai in un colpo solo.
+## Un giocatore può essere mangiato in un colpo solo da un altro giocatore, mai da un animale del gioco.
 func _can_swallow(a: SimCreature, b: SimCreature) -> bool:
-	if b.kind == SimCreature.Kind.PLAYER or b.kind == SimCreature.Kind.BOSS or time < b.fortify_until:
+	if (b.kind == SimCreature.Kind.PLAYER and a.kind != SimCreature.Kind.PLAYER) or b.kind == SimCreature.Kind.BOSS or time < b.fortify_until:
 		return false
 	return a.mass > b.mass * (float(rules.swallow_ratio) if float(a.stats.diet.meat) > 0.3 else 12.0)
 
 
 func _swallow(a: SimCreature, b: SimCreature) -> void:
 	b.alive = false
-	add_mass(a, minf(b.mass * Catalog.num("mass/remains_fraction") * clampf(float(a.stats.diet.meat), 0.45, 1.4), a.mass * float(rules.meal_max)))
+	if a.kind == SimCreature.Kind.PLAYER:
+		_take_all(a, b)
+	else:
+		add_mass(a, minf(b.mass * Catalog.num("mass/remains_fraction") * clampf(float(a.stats.diet.meat), 0.45, 1.4), a.mass * float(rules.meal_max)))
 	a.energy = minf(a.energy + 9.0, a.stats.max_energy())
 	if a.kind == SimCreature.Kind.PLAYER:
 		a.last_activity = time
@@ -921,7 +930,10 @@ func _swallow(a: SimCreature, b: SimCreature) -> void:
 			gain_xp(a, Catalog.num("combat/swallow_xp"))
 		else:
 			_reward_kill(a, b)
-	out.append({"t": "death", "id": b.id, "p": b.pos(), "by": a.id, "name": b.name, "killer": a.name, "cause": "swallow"})
+	out.append({"t": "death", "id": b.id, "p": b.pos(), "by": a.id, "name": b.name, "killer": a.name, "cause": "swallow", "m": b.mass if a.kind == SimCreature.Kind.PLAYER else 0.0})
+	if b.kind == SimCreature.Kind.PLAYER:
+		_leave(b)
+		b.count_max("best_life_s", time - b.born)
 	creatures.erase(b.id)
 
 
@@ -940,12 +952,15 @@ func _die(c: SimCreature, cause: String) -> void:
 		_reward_kill(killer, c)
 		if c.kind == SimCreature.Kind.BOSS:
 			_reward_boss(c)
-	# I resti restano nel mondo: la massa torna all'ecosistema.
-	var pieces := clampi(int(2.0 + sqrt(c.mass) * 0.9), 2, 16)
+	# I resti restano nel mondo: la massa torna all'ecosistema. Abbattuto al primo colpo: va tutto a chi l'ha colpito.
+	var whole := killer != null and killer.kind == SimCreature.Kind.PLAYER and killer.alive and c.one_blow == killer.id
+	if whole:
+		_take_all(killer, c)
+	var pieces := clampi(int(2.0 + sqrt(c.mass) * 0.9), 2, 16) if not whole else 0
 	var worth := c.mass * Catalog.num("mass/remains_fraction") / (pieces * float(Catalog.foods.remains.mass))
 	for i in pieces:
 		add_food(scatter(c.pos(), Vector2.from_angle(rng.randf() * TAU) * c.radius() * rng.randf_range(0.1, 1.3), 10.0), "remains", clampf(worth, 0.4, 12.0))
-	out.append({"t": "death", "id": c.id, "p": c.pos(), "by": killer.id if killer else 0, "name": c.name, "killer": ("boss" if killer.kind == SimCreature.Kind.BOSS else killer.name) if killer else "", "cause": cause})
+	out.append({"t": "death", "m": c.mass if whole else 0.0, "id": c.id, "p": c.pos(), "by": killer.id if killer else 0, "name": c.name, "killer": ("boss" if killer.kind == SimCreature.Kind.BOSS else killer.name) if killer else "", "cause": cause})
 	if c.kind == SimCreature.Kind.PLAYER:
 		_leave(c)
 		c.count_max("best_life_s", time - c.born)

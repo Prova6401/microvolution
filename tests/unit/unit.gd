@@ -618,7 +618,7 @@ func t_one_bite() -> bool:
 		c.dir = Vector2.from_angle(c.motion.angle)
 		var events := _run(sea, 1.0)
 		ok("ingoiata in un boccone, senza attaccare", not prey.alive and events.any(func(e: Dictionary) -> bool: return e.t == "death" and e.cause == "swallow"), prey.health)
-		ok("il boccone nutre, ma poco alla volta", c.mass > before and c.mass < before * (1.02 + float(sea.rules.meal_max) * float(sea.rules.gain)) and c.counters.get("swallowed", 0.0) == 1.0, [before, c.mass])
+		ok("un solo morso: tutti i punti della preda", absf(c.mass - before - small) < small * 0.03 + before * 0.004 and c.counters.get("swallowed", 0.0) == 1.0, [before, small, c.mass])
 		ok("nessun colpo ricevuto o dato: è un boccone", not events.any(func(e: Dictionary) -> bool: return e.t == "fx" and e.k == "hit"))
 		var other := sea.add_player("b", "B", Blueprint.sanitize(bp), 1)
 		other.protect_until = 0.0
@@ -626,7 +626,9 @@ func t_one_bite() -> bool:
 		other.motion.pos = ahead.call(1.4)
 		other.health = other.stats.max_health(small)
 		_run(sea, 0.1)
-		ok("un altro giocatore non sparisce mai in un colpo solo", other.alive)
+		ok("un altro giocatore si mangia in un colpo solo, con tutti i suoi punti", not other.alive and c.mass > before + small * 1.94, [before, small, c.mass])
+		var hunter := sea.spawn_custom(bp, c.mass, Vector2(3000, 0), SimCreature.Kind.BOT, AiBrain.Mode.DUMMY)
+		ok("un animale del gioco non mangia mai un giocatore in un colpo solo", not sea._can_swallow(hunter, sea.add_player("d", "D", Blueprint.sanitize(bp), 1, "", small)))
 		sea.dispose()
 	return true
 
@@ -734,6 +736,58 @@ func t_ecosystem_stability() -> bool:
 
 
 # --- rete ----------------------------------------------------------------------------------
+
+## Difetto della 0.5: un animale uscito dalla vista e poi tornato restava invisibile, ma continuava a mordere.
+## Regola: tutto ciò che è entro la vista viene trasmesso, con il suo aspetto. Anche tra le alghe, anche con pacchetti persi.
+func t_nobody_invisible() -> bool:
+	for bad_line: bool in [false, true]:
+		var pair := TransportLocal.pair()
+		var server := GameServer.new()
+		add_child(server)
+		server.setup(TransportLag.new(pair[0], 60.0, 50.0, 0.15) if bad_line else pair[0], AccountBridgeLocal.new(), {"seed": 5, "biome": "surface", "radius": 6000.0, "bots": 0, "fauna": 0, "food": 0.0})
+		var client := GameClient.new()
+		add_child(client)
+		client.start_local(pair[1], {"name": "Prova", "blueprint": Blueprint.default_creature("Prova"), "account": "prova"})
+		var end := Time.get_ticks_msec() + 6000
+		while client.phase != GameClient.Phase.PLAYING and Time.get_ticks_msec() < end:
+			await get_tree().process_frame
+		var tag := "con pacchetti persi: " if bad_line else ""
+		ok(tag + "in gioco", client.phase == GameClient.Phase.PLAYING)
+		var sim := server.sim
+		var me: SimCreature = sim.creatures[client.my_id]
+		me.protect_until = INF
+		var others: Array[SimCreature] = []
+		for i in 24:
+			others.append(sim.spawn_custom(CreatureGenerator.random(100 + i, 8, "hunter", {}, 0), 14.0, me.motion.pos + Vector2(4000.0, 0.0), SimCreature.Kind.BOT, AiBrain.Mode.DUMMY))
+		var unseen := 0
+		var checked := 0
+		for turn in 6:
+			var near := turn % 2 == 0
+			for i in others.size():
+				var o := others[i]
+				o.protect_until = INF
+				o.cover = 1.0
+				o.far = near and i % 3 == 0       # il conto dei lontani è in ritardo quando ci si muove in fretta
+				o.motion.pos = me.motion.pos + Vector2.from_angle(TAU * i / others.size()) * (420.0 if near else 4000.0)
+				o.motion.vel = Vector2.ZERO
+			var stop := Time.get_ticks_msec() + 900
+			while Time.get_ticks_msec() < stop:
+				await get_tree().process_frame
+			if near:
+				for o in others:
+					if not sim.creatures.has(o.id):
+						continue      # tolto dal mondo mentre era lontano da tutti
+					checked += 1
+					var e: GameClient.Entity = client.entities.get(o.id)
+					if e == null or e.version != o.bp_version or e.blueprint.is_empty():
+						unseen += 1
+			else:
+				ok(tag + "fuori vista: dimenticati", others.all(func(o: SimCreature) -> bool: return not client.entities.has(o.id)))
+		ok(tag + "tutti visibili a ogni ritorno", unseen == 0 and checked > 50, "%d volte invisibile su %d" % [unseen, checked])
+		client.queue_free()
+		server.queue_free()
+	return true
+
 
 func t_snapshot_codec() -> bool:
 	var r := RandomNumberGenerator.new()

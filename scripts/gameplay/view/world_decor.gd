@@ -91,6 +91,7 @@ func build(p_world: WorldDef) -> void:
 		m.shader = preload("res://assets/shaders/flora.gdshader")
 		m.set_shader_parameter("sway", 0.25 if UI.reduced_motion() else 1.0)
 	_flora_far.set_shader_parameter("opacity", 0.2 if not _sea else 0.11)
+	_flora_front.set_shader_parameter("opacity", 0.5)      # davanti alle creature: si deve vedere chi ci sta dietro
 	_density = float(SettingsManager.read("q_flora"))
 	for i in world.rocks.size():
 		_index(_rocks, world.rocks[i].pos, i)

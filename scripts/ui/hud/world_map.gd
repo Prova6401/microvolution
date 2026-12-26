@@ -240,7 +240,7 @@ func _draw() -> void:
 		for id: int in layer.bodies:
 			var b: CreatureLayer.Body = layer.bodies[id]
 			var d := b.entity.pos.distance_to(client.render_pos)
-			if id != client.my_id and not b.entity.mate and d < overlay.sight * 1.05 and b.fade > 0.5 and d < span * client.world.view:
+			if id != client.my_id and not b.entity.mate and d < span * client.world.view:
 				draw_circle(_at(b.entity.pos), 2.6 if b.mass < client.my_mass * 1.6 else 4.0, Color(UI.bad() if b.mass > client.my_mass * 1.6 else UI.TEXT, 0.85))
 	for m: Dictionary in client.party:
 		if int(m.id) != client.my_id and int(m.get("st", 0)) == client.stage:
