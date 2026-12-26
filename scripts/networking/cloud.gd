@@ -1,0 +1,37 @@
+class_name Cloud
+extends RefCounted
+## Chiamate alle funzioni pubbliche di Supabase: rubrica delle partite e account in rete.
+## La chiave in data/rooms.json è pubblica: permette solo di chiamare le funzioni mv_*.
+
+static var _cfg := {}
+
+
+static func config() -> Dictionary:
+	if _cfg.is_empty():
+		_cfg = Catalog._read("rooms")
+		for pair: Array in [["MV_ROOMS_URL", "url"], ["MV_ROOMS_KEY", "key"]]:
+			if OS.has_environment(pair[0]):
+				_cfg[pair[1]] = OS.get_environment(pair[0])
+		if OS.has_environment("MV_ROOMS_STUN"):
+			_cfg.stun = OS.get_environment("MV_ROOMS_STUN").split(",", false)
+	return _cfg
+
+
+## Restituisce sempre un dizionario con "ok"; se manca la rete o il servizio, "error" dice quale dei due.
+static func call_fn(parent: Node, fn: String, body: Dictionary, timeout: float = 7.0) -> Dictionary:
+	var cfg := config()
+	var http := HTTPRequest.new()
+	http.timeout = timeout
+	parent.add_child(http)
+	var err := http.request(str(cfg.url) + fn, ["Content-Type: application/json", "apikey: " + str(cfg.key)], HTTPClient.METHOD_POST, JSON.stringify(body))
+	if err != OK:
+		http.queue_free()
+		return {"ok": false, "error": "ERR_NETWORK"}
+	var res: Array = await http.request_completed
+	http.queue_free()
+	if res[0] != HTTPRequest.RESULT_SUCCESS:
+		return {"ok": false, "error": "ERR_NETWORK"}
+	var data: Variant = JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8())
+	if res[1] != 200 or data is not Dictionary or data.get("ok") is not bool:
+		return {"ok": false, "error": "ERR_ROOMS_DOWN"}
+	return data

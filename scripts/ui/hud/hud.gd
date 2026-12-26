@@ -286,7 +286,10 @@ func _process(delta: float) -> void:
 		var parts := PackedStringArray()
 		if SettingsManager.read("show_fps"):
 			parts.append("%d FPS" % Engine.get_frames_per_second())
-		if NetworkManager.kind == NetworkManager.Kind.FRIENDS:
+		if NetworkManager.is_open():
+			var n := maxi(client.people().size(), 1)
+			parts.append((tr("PLAY_OPEN") if n < 2 else tr("PLAY_OPEN_N") % n) + ("" if NetworkManager.is_host() else "  ·  %d ms" % roundi(client.ping_ms)))
+		elif NetworkManager.kind == NetworkManager.Kind.FRIENDS:
 			parts.append(tr("FR_ROOM_N") % NetworkManager.server_info.get("code", "") + ("  ·  " + tr("FR_YOU_HOST") if NetworkManager.is_host() else "  ·  %d ms" % roundi(client.ping_ms)))
 		elif NetworkManager.kind == NetworkManager.Kind.ONLINE:
 			parts.append("%s · %d ms" % [NetworkManager.server_info.get("name", ""), roundi(client.ping_ms)])

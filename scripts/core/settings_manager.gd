@@ -5,7 +5,7 @@ signal changed(key: String)
 
 const PATH := "user://settings.cfg"
 const DEFAULTS := {
-	"language": "", "backend_url": "http://127.0.0.1:24570", "region": "", "room_code": "", "room_coop": true, "upnp": true,
+	"language": "", "backend_url": "", "region": "", "room_code": "", "room_coop": true, "upnp": true, "open_game": true,
 	"vol_master": 0.85, "vol_music": 0.6, "vol_ambience": 0.7, "vol_sfx": 0.8, "vol_ui": 0.7, "mute_unfocused": true,
 	"quality": "auto", "q_particles": 1.0, "q_water": 2, "q_glass": 2, "q_creatures": 1.0, "q_flora": 1.0, "render_scale": 1.0, "fps_cap": 0, "vsync": true, "window": "windowed",
 	"text_scale": 1.0, "hud_scale": 1.0, "high_contrast": false, "reduced_motion": false, "reduced_particles": false, "reduced_glow": false, "color_mode": "default",
@@ -42,6 +42,8 @@ func _ready() -> void:
 			var v: Variant = cfg.get_value("settings", key, DEFAULTS[key])
 			if typeof(v) == typeof(DEFAULTS[key]) or (v is float and DEFAULTS[key] is int) or (v is int and DEFAULTS[key] is float):
 				values[key] = v
+	if values.backend_url == "http://127.0.0.1:24570":
+		values.backend_url = ""      # vecchio valore predefinito: a quell'indirizzo non c'è mai stato un servizio per i giocatori
 	_resolved_quality = values.quality if values.quality != "auto" else _guess_quality()
 	if QUALITY.has(_resolved_quality):
 		for key: String in QUALITY[_resolved_quality]:

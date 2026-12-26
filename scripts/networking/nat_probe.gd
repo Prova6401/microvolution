@@ -15,17 +15,20 @@ static func free_port(preferred: int) -> int:
 	return 0
 
 
-## Restituisce {pub: "ip:porta" oppure "", sym: bool, lan: ["ip:porta", ...]}.
+## Restituisce {pub: "ip:porta" oppure "", sym: bool, lan: ["ip:porta", ...], stun: [server raggiunti], busy?: porta occupata}.
 ## sym = il router usa una porta diversa per ogni destinazione: il collegamento diretto può fallire.
 static func discover(tree: SceneTree, port: int, servers: Array) -> Dictionary:
 	var out := {"pub": "", "sym": false, "lan": local_addresses(port), "stun": []}
 	var sock := PacketPeerUDP.new()
 	if sock.bind(port, "0.0.0.0") != OK:
+		out["busy"] = true      # un altro programma l'ha presa in questo istante
 		return out
 	var targets := []
-	for s: String in servers:
-		var id := IP.resolve_hostname_queue_item(s.get_slice(":", 0), IP.TYPE_IPV4)
-		var end := Time.get_ticks_msec() + 2000
+	var asked := servers.map(func(s: String) -> int: return IP.resolve_hostname_queue_item(s.get_slice(":", 0), IP.TYPE_IPV4))
+	var end := Time.get_ticks_msec() + 2000      # in tutto: senza rete non si resta ad aspettare
+	for k in servers.size():
+		var s: String = servers[k]
+		var id: int = asked[k]
 		while IP.get_resolve_item_status(id) == IP.RESOLVER_STATUS_WAITING and Time.get_ticks_msec() < end:
 			await tree.process_frame
 		var ip := IP.get_resolve_item_address(id)
@@ -36,7 +39,7 @@ static func discover(tree: SceneTree, port: int, servers: Array) -> Dictionary:
 	var found := {}
 	var start := Time.get_ticks_msec()
 	var last := -1000
-	while found.size() < targets.size() and Time.get_ticks_msec() - start < 2200:
+	while found.size() < targets.size() and Time.get_ticks_msec() - start < 1600:
 		if Time.get_ticks_msec() - last > 450:
 			last = Time.get_ticks_msec()
 			for t: Array in targets:

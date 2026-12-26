@@ -1,6 +1,7 @@
 extends Node
-## Punto unico per profilo, creature, DNA e progressi. L'interfaccia non sa se il profilo è
-## online (backend) o locale (dispositivo): riceve sempre lo stesso formato.
+## Punto unico per profilo, creature, DNA e progressi. Si gioca sul profilo di questo dispositivo, che l'account
+## in rete (CloudAccount) tiene al sicuro. Se è configurato un server dedicato il profilo sta invece nel suo backend:
+## l'interfaccia riceve sempre lo stesso formato.
 
 signal profile_changed
 signal signed_out
@@ -14,6 +15,7 @@ var mode := Mode.NONE
 var profile := {}
 var local: LocalAccount
 var api: BackendLink
+var cloud: CloudAccount
 var online_ready := false        ## ultimo esito noto del backend
 
 
@@ -21,6 +23,13 @@ func _ready() -> void:
 	api = BackendLink.new()
 	api.base_url = backend_url()
 	add_child(api)
+	cloud = CloudAccount.new()
+	add_child(cloud)
+
+
+## true se il gioco è collegato a un server dedicato (backend/), con account e partite gestiti da lui.
+func dedicated() -> bool:
+	return backend_url() != ""
 
 
 func backend_url() -> String:
@@ -79,7 +88,7 @@ func restore() -> String:
 	var cfg := ConfigFile.new()
 	var has_cfg := cfg.load_encrypted_pass(session_path, _device_key()) == OK
 	var last: String = cfg.get_value("session", "mode", "") if has_cfg else ""
-	if last == "online":
+	if last == "online" and dedicated():
 		api.token = cfg.get_value("session", "token", "")
 		if await check_backend():
 			var res := await api.fetch("/v1/profile")
@@ -90,7 +99,14 @@ func restore() -> String:
 				return "online"
 		return "offline"       # account online esistente ma servizio non raggiungibile
 	if LocalAccount.exists() and use_local():
+		if has_cfg:
+			cloud.resume(cfg)      # il controllo con la rete parte da solo, senza far aspettare
 		return "local"
+	if has_cfg:
+		cloud.resume(cfg)
+		if await cloud.download():
+			return "local"
+		cloud.forget()
 	return ""
 
 
@@ -98,17 +114,38 @@ func use_local() -> bool:
 	var acc := LocalAccount.new()
 	if not acc.load_from_disk():
 		return false
-	local = acc
-	_set_profile(local.profile(), Mode.LOCAL)
-	_store({"mode": "local"})
+	_play_on(acc)
 	return true
 
 
 func create_local(player_name: String) -> void:
-	local = LocalAccount.new()
-	local.create(_clean(player_name))
+	cloud.forget()
+	use(LocalAccount.fresh(_clean(player_name)))
+
+
+## Da qui in poi si gioca su questo profilo, che viene scritto su disco.
+func use(acc: LocalAccount) -> void:
+	acc.save_to_disk()
+	_play_on(acc)
+
+
+func _play_on(acc: LocalAccount) -> void:
+	local = acc
+	if not acc.saved.is_connected(cloud.touch):
+		acc.saved.connect(cloud.touch)
 	_set_profile(local.profile(), Mode.LOCAL)
 	_store({"mode": "local"})
+
+
+## Sostituisce il profilo di questo dispositivo con quello arrivato dalla rete.
+func adopt(doc: Dictionary) -> bool:
+	var acc := LocalAccount.new()
+	if not acc.read(doc):
+		return false
+	if local:
+		acc.d.history = local.d.get("history", {})
+	use(acc)
+	return true
 
 
 func create_guest(player_name: String) -> Dictionary:
@@ -128,6 +165,8 @@ func _guest_login(secret: String) -> Dictionary:
 
 
 func login(username: String, password: String) -> Dictionary:
+	if not dedicated():
+		return await cloud.login(username, password)
 	var res := await api.post("/v1/auth/login", {"username": username, "password": password})
 	if res.ok:
 		_store({"mode": "online", "token": res.token, "secret": ""})
@@ -135,6 +174,8 @@ func login(username: String, password: String) -> Dictionary:
 
 
 func register(username: String, password: String) -> Dictionary:
+	if not dedicated():
+		return await cloud.register(username, password)
 	if mode != Mode.ONLINE:
 		api.token = ""
 	var res := await api.post("/v1/auth/register", {"username": username, "password": password})
@@ -144,6 +185,8 @@ func register(username: String, password: String) -> Dictionary:
 
 
 func recover(username: String, code: String, password: String) -> Dictionary:
+	if not dedicated():
+		return await cloud.recover(username, code, password)
 	var res := await api.post("/v1/auth/recover", {"username": username, "code": code, "password": password})
 	if res.ok:
 		_store({"mode": "online", "token": res.token, "secret": ""})
@@ -162,9 +205,14 @@ func _enter(res: Dictionary) -> Dictionary:
 	return got
 
 
-func logout() -> void:
+func logout() -> Dictionary:
 	if mode == Mode.ONLINE:
 		await api.post("/v1/auth/logout")
+	elif cloud.linked():
+		var res := await cloud.logout()
+		if not res.ok:
+			return res
+		local.remove_from_disk()
 	api.token = ""
 	local = null
 	profile = {}
@@ -172,6 +220,7 @@ func logout() -> void:
 	if FileAccess.file_exists(session_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(session_path))
 	signed_out.emit()
+	return {"ok": true}
 
 
 func _device_key() -> String:
@@ -261,6 +310,12 @@ func matches() -> Array:
 
 
 func leaderboard(stat: String, scope: String) -> Dictionary:
+	if not dedicated():
+		var res := await Cloud.call_fn(self, "mv_board", {"p_stat": stat})
+		if res.ok:
+			for r: Dictionary in res.get("rows", []):
+				r["me"] = str(r.get("name", "")) == cloud.username
+		return res
 	return await api.post("/v1/leaderboard", {"stat": stat, "scope": scope})
 
 

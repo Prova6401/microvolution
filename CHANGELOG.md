@@ -1,5 +1,16 @@
 # Registro delle modifiche
 
+## 0.4.0 — 26/12/2026
+- Gioca ha due soli tasti: "Gioca" e "Amici".
+- "Gioca" entra nella partita aperta di chi sta già giocando; se non c'è nessuno la apre, e i prossimi entrano lì. Se chi ospita esce, la partita passa a un altro. Senza rete si gioca da soli. Si può tenere chiusa in Impostazioni → Partita aperta.
+- Account in rete con nome utente e password: i progressi seguono il giocatore su ogni dispositivo. Codice di recupero, uscita e cancellazione.
+- Classifiche globali per chi ha un account.
+- Chi ospita da solo può mettere in pausa; se entra qualcuno il mondo riparte.
+- Elenco completo dei giocatori in partita. Tolto il tasto "Segnala" dove la segnalazione non arrivava a nessuno.
+- Corretto: due giochi avviati insieme sullo stesso PC potevano restare senza indirizzo pubblico.
+- Corretto: dopo 1.500 movimenti il registro del DNA non tornava più con il saldo.
+- Protocollo di rete 3: per giocare insieme serve la stessa versione.
+
 ## 0.3.0 — 26/12/2026
 - Secondo stadio: a massa 300 la goccia non basta più, metamorfosi e si arriva in mare. Mappa 2,7 volte più ampia in raggio (7 volte l'area), inquadratura molto più larga.
 - Cinque nuovi livelli di crescita: Marino 500, Nuotatore 1.250, Imponente 3.000, Titano 6.000, Leviatano 10.000.

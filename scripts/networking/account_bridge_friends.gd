@@ -3,11 +3,12 @@ extends AccountBridge
 ## Partite ospitate da un giocatore. Ogni amico porta la propria creatura e riceve le proprie ricompense,
 ## che vengono salvate sul SUO dispositivo: l'host non conserva dati degli altri.
 ## Il blueprint è verificato con le regole complete, ma inventario e livello sono dichiarati dal client:
-## è una modalità tra persone che si fidano, separata dall'economia di un futuro server ufficiale.
+## chi modifica il gioco può quindi avere parti non sue. Un server ufficiale (backend/) non lo permetterebbe.
 
 const TEAM := "amici"
 
 var coop := true
+var trust_mass_until := -1          ## partite aperte: fino a quando si accetta la massa dichiarata da chi entra (-1 = sempre)
 var _own := ""                      ## profilo di chi ospita: salvato direttamente
 
 
@@ -28,6 +29,8 @@ func authenticate(hello: Dictionary) -> Dictionary:
 		for b: Variant in (hello.discovered as Array).slice(0, 24):
 			found.append(str(b))
 	var mass: Variant = hello.get("mass", -1.0)
+	if trust_mass_until >= 0 and account != _own and Time.get_ticks_msec() > trust_mass_until:
+		mass = -1.0
 	var stage: Variant = hello.get("stage", 0)
 	res.merge({"account": account, "name": Blueprint.clean_name(str(hello.get("name", "Cell"))), "party": TEAM if coop else "", "discovered": found,
 		"mass": clampf(mass, 10.0, 600.0) if (mass is float or mass is int) and mass > 0 else -1.0,
@@ -61,6 +64,29 @@ func commit(account: String, id: String, payload: Dictionary) -> Dictionary:
 	var res := AccountManager.local.commit(id, payload)
 	AccountManager.refresh()
 	return res
+
+
+## Ricompensa arrivata da chi ospita, che nelle partite aperte è uno sconosciuto: si accettano solo valori
+## possibili per il tempo giocato. so_far tiene il conto della sessione.
+static func clean_reward(raw: Variant, so_far: Dictionary) -> Dictionary:
+	var d: Dictionary = raw if raw is Dictionary else {}
+	var minutes := float(Time.get_ticks_msec() - int(so_far.get("since", 0))) / 60000.0
+	var out := {"dna": 0, "xp": 0, "counters": {}, "discoveries": [], "creature": str(d.get("creature", "")).left(32)}
+	for k: String in ["dna", "xp"]:
+		var v: Variant = d.get(k, 0)
+		var room := Catalog.num("economy/max_commit_" + k) + Catalog.num("economy/relay_%s_per_minute" % k) * minutes - float(so_far.get(k, 0))
+		out[k] = clampi(int(v), 0, maxi(int(room), 0)) if (v is float or v is int) and is_finite(v) else 0
+		so_far[k] = int(so_far.get(k, 0)) + int(out[k])
+	if d.get("counters") is Dictionary:
+		for stat: Variant in (d.counters as Dictionary):
+			var v: Variant = d.counters[stat]
+			if stat is String and stat.length() < 32 and out.counters.size() < 48 and (v is float or v is int) and is_finite(v) and v > 0.0:
+				out.counters[stat] = minf(v, 1e6)
+	if d.get("discoveries") is Array:
+		for b: Variant in d.discoveries:
+			if Catalog.biomes.has(b) and not out.discoveries.has(b):
+				out.discoveries.append(b)
+	return out
 
 
 func relays(account: String) -> bool:

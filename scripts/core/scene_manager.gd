@@ -237,6 +237,7 @@ func check(res: Dictionary, success_key: String = "") -> bool:
 func quit_game() -> void:
 	SettingsManager.save()
 	await NetworkManager.stop()
+	await AccountManager.cloud.flush()
 	get_tree().quit()
 
 

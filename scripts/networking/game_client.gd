@@ -279,7 +279,8 @@ func _receive(data: PackedByteArray) -> void:
 			var rtt := float((Time.get_ticks_msec() - data.decode_u32(1)) & 0xFFFFFFFF)
 			ping_ms = rtt if ping_ms == 0.0 else lerpf(ping_ms, rtt, 0.25)
 		Protocol.BOARD:
-			board = Protocol.unpack_json(data)
+			var b: Variant = Protocol.unpack_json(data)
+			board = b if b is Dictionary else {}
 			board_changed.emit(board)
 		Protocol.PARTY:
 			party = Protocol.unpack_json(data)
@@ -293,7 +294,29 @@ func _receive(data: PackedByteArray) -> void:
 			rejected.emit(str(msg.get("error", "ERR_CONNECT")))
 
 
-func _on_welcome(w: Dictionary) -> void:
+## Le persone nella partita: tutte se ospita un giocatore, quelle in classifica su un server dedicato.
+func people() -> Array:
+	var list: Variant = board.get("who", [])
+	if list is not Array or list.is_empty():
+		list = (board.get("top", []) as Array).filter(func(r: Variant) -> bool: return r is Dictionary and not r.get("b", true))
+	return list.filter(func(r: Variant) -> bool: return r is Dictionary and r.has("i") and r.has("n") and r.has("m"))
+
+
+## Nelle partite tra giocatori chi ospita è uno sconosciuto: un mondo impossibile non deve bloccare il gioco.
+static func _world_ok(w: Dictionary) -> bool:
+	var numbers := ["seed", "radius", "stage"].all(func(k: String) -> bool: return (w.get(k) is float or w.get(k) is int) and is_finite(w[k]))
+	return numbers and Catalog.biomes.has(w.get("biome")) and w.radius >= 500.0 and w.radius <= 24000.0 and w.stage >= 0 and w.stage < Catalog.stages.size()
+
+
+func _on_welcome(raw: Variant) -> void:
+	var w: Dictionary = raw if raw is Dictionary else {}
+	if not _world_ok(w) or w.get("token") is not String or w.get("events") is not Array or float(w.get("tick", 0)) < 5.0 or float(w.get("tick", 0)) > 60.0:
+		_token = ""
+		_transport.close()
+		_transport = null
+		phase = Phase.IDLE
+		rejected.emit("ERR_CONNECT")
+		return
 	_dt = 1.0 / float(w.tick)
 	my_id = int(w.id)
 	_token = w.token
@@ -391,7 +414,7 @@ func _on_info(d: Dictionary) -> void:
 
 
 func _apply_info(e: Entity, d: Dictionary) -> void:
-	e.name = d.n
+	e.name = Blueprint.clean_name(str(d.n))
 	e.kind = int(d.k)
 	e.level = int(d.l)
 	e.mate = d.p
@@ -406,7 +429,7 @@ func _apply_info(e: Entity, d: Dictionary) -> void:
 func _on_event(e: Dictionary) -> void:
 	match e.t:
 		"ascend_begin":
-			if e.get("w") is Dictionary:
+			if e.get("w") is Dictionary and _world_ok(e.w):
 				_next_world = WorldDef.Job.new(int(e.w.seed), str(e.w.biome), float(e.w.radius), int(e.w.stage))
 		"event":
 			if e.on:

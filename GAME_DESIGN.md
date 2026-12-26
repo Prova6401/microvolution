@@ -26,4 +26,4 @@ Corpo da 3 a 10 segmenti, fino a 48 parti (80 disponibili, 12 marine), colori, m
 43 missioni (introduzione, giornaliere, settimanali, permanenti, di ambiente, di squadra, di evoluzione) e 13 obiettivi, in `data/missions.json` e `data/achievements.json`.
 
 ## Modalità
-Offline contro i bot, amici in squadra (5) o rivali (8), sandbox senza ricompense, tutorial. Le partite con account online esistono e sono provate in locale, ma senza un server pubblico.
+"Gioca": partita aperta contro bot e chi sta giocando (fino a 8 persone), da soli se manca la rete. "Amici": in squadra (5) o rivali (8) con un codice. Sandbox senza ricompense dalla pagina Creature, tutorial al primo avvio. Il server dedicato esiste ed è provato in locale, non pubblicato.

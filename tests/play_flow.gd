@@ -22,6 +22,10 @@ func _ready() -> void:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	SettingsManager.persist = false
+	if not OS.has_environment("MV_ROOMS_URL") and not OS.has_environment("MV_FLOW_LIVE"):
+		# Mai toccare Supabase per sbaglio: qui la rete non risponde, e «Gioca» deve funzionare lo stesso.
+		OS.set_environment("MV_ROOMS_URL", "http://127.0.0.1:9/")
+		OS.set_environment("MV_ROOMS_STUN", "127.0.0.1:9")
 	for key: String in SettingsManager.DEFAULTS:
 		if key != "quality" and not key.begins_with("q_") and not key in ["render_scale", "vsync", "fps_cap", "window"]:
 			SettingsManager.write(key, SettingsManager.DEFAULTS[key])
@@ -258,7 +262,7 @@ func run_first_run() -> bool:
 	await click("Italiano")
 	check("scelta della lingua", await until(func() -> bool: return onb.step == "account", 3.0))
 	await pause(0.6)
-	check("offline è il primo tasto della scelta iniziale", _first_button(onb._box) == tr("ONB_LOCAL"), _first_button(onb._box))
+	check("giocare con il solo nome utente è il primo tasto", _first_button(onb._box) == tr("ONB_LOCAL"), _first_button(onb._box))
 	await snap("choice")
 	await click("ONB_LOCAL")
 	await until(func() -> bool: return onb.step == "name", 3.0)
@@ -448,7 +452,7 @@ func _hunter(level_xp: int = 0) -> void:
 
 ## Titolo del pulsante più in alto; prefix limita la ricerca alle voci con quelle chiavi.
 func _first_button(root: Node, prefix: String = "") -> String:
-	var keys := ["MODE_OFFLINE", "MODE_FRIENDS", "MODE_QUICK", "MODE_BROWSER", "MODE_PARTY", "MODE_SANDBOX"] if prefix != "" else []
+	var keys := ["MODE_PLAY", "MODE_FRIENDS"] if prefix != "" else []
 	var top := INF
 	var out := ""
 	for b: BaseButton in root.find_children("*", "BaseButton", true, false):
@@ -462,14 +466,28 @@ func _first_button(root: Node, prefix: String = "") -> String:
 	return out
 
 
-func _press_offline() -> void:
+var _searched := 0      ## quanto è durata la ricerca di una partita, in ms
+
+
+## Dalla pagina Gioca al mondo, con il tasto principale. choose: voce da toccare prima.
+func press_play(choose: String = "") -> bool:
 	SceneManager.go("menu", {"page": "play"})
 	await screen_is("menu")
 	await pause(0.6)
-	check("offline è il primo tasto di Gioca", _first_button(SceneManager.current._body if "_body" in SceneManager.current else SceneManager.current, "MODE_") == tr("MODE_OFFLINE"))
+	var page: Control = SceneManager.current.page
+	var big := page.find_children("*", "BaseButton", true, false).filter(func(b: BaseButton) -> bool: return b.is_visible_in_tree() and b.size.y > 70.0)
+	check("due soli tasti: Gioca e Amici", big.size() == 2 and _first_button(page, "MODE_") == tr("MODE_PLAY") and find("MODE_FRIENDS", page) != null, big.size())
+	if choose != "":
+		await click(choose)
+		await pause(0.3)
 	await snap("play_page")
-	await click("MODE_OFFLINE")
-	await pause(0.5)
+	var play := find("MODE_PLAY", page)
+	check("«Gioca» si vede per intero", play != null and play.get_global_rect().size.y > 70.0 and get_viewport().get_visible_rect().encloses(play.get_global_rect()) and page.get_global_rect().grow(4).encloses(play.get_global_rect()), play.get_global_rect() if play else null)
+	await click("MODE_PLAY")
+	var t := Time.get_ticks_msec()
+	await until(func() -> bool: return NetworkManager.client != null, 25.0)
+	_searched = Time.get_ticks_msec() - t
+	return await enter_world()
 
 
 func _modal_text() -> String:
@@ -484,11 +502,9 @@ func _modal_text() -> String:
 func run_sea() -> bool:
 	SettingsManager.write("move_mode", "keys")
 	_hunter()
-	await _press_offline()
-	check("il mare è chiuso finché non lo si raggiunge", _modal_text().contains(tr("STAGE_LOCKED")) and find("STAGE_SEA") == null)
-	await click("START")
-	if not check("ingresso nella goccia", await enter_world()):
+	if not check("ingresso nella goccia", await press_play()):
 		return false
+	check("senza rete «Gioca» fa giocare da soli", NetworkManager.kind == NetworkManager.Kind.OFFLINE and NetworkManager.server_info.get("solo", "") == "ERR_NETWORK" and _searched < 6000, "%d ms" % _searched)
 	var w := world()
 	var c := w.client
 	check("si comincia nella goccia", c.stage == 0 and c.world.scale == 1.0)
@@ -560,12 +576,7 @@ func run_sea() -> bool:
 	var stats: Dictionary = AccountManager.profile.stats
 	check("metamorfosi e massa registrate", stats.get("ascensions", 0.0) == 1.0 and stats.get("max_mass", 0.0) >= 500.0, stats.get("max_mass", 0.0))
 
-	await _press_offline()
-	await click("STAGE_SEA")
-	await pause(0.3)
-	await snap("choice")
-	await click("START")
-	check("ora si può cominciare direttamente dal mare", await enter_world() and world().client.stage == 1, world().client.stage if world() and world().client else -1)
+	check("ora si può cominciare direttamente dal mare", await press_play("STAGE_SEA") and world().client.stage == 1, world().client.stage if world() and world().client else -1)
 	check("un solo mondo attivo", NetworkManager.server.sims.size() == 1)
 	return true
 
@@ -740,7 +751,7 @@ func sign_in(player: String) -> bool:
 	check("prima creatura salvata online", await screen_is("menu") and AccountManager.profile.creatures.size() == 1)
 	await click("TUT_SKIP")
 	await pause(0.6)
-	check("offline è il primo tasto anche con l'account online", _first_button(SceneManager.current, "MODE_") == tr("MODE_OFFLINE"))
+	check("Gioca è il primo tasto anche con un server dedicato", _first_button(SceneManager.current.page, "MODE_") == tr("MODE_PLAY"))
 	await snap("menu")
 	return true
 
@@ -759,10 +770,12 @@ func mates_in(c: GameClient) -> int:
 
 func leave_online() -> void:
 	await key(KEY_ESCAPE)
+	var alone := NetworkManager.can_hold()      # chi ospita ed è rimasto solo esce senza conferma
 	await click("LEAVE_MATCH")
-	await pause(0.4)
-	await click("LEAVE_MATCH")
-	check("uscita confermata, ritorno al menu", await screen_is("menu"))
+	if not alone:
+		await pause(0.4)
+		await click("LEAVE_MATCH")
+	check("uscita, ritorno al menu", await screen_is("menu"))
 
 
 func run_online_a() -> bool:
@@ -1023,4 +1036,255 @@ func _friend(role: String, player: String) -> bool:
 	var earned := c.my_xp      # quanto cibo capita vicino non è garantito
 	await leave_online()
 	check("progressi salvati all'uscita", AccountManager.profile.xp >= xp + int(earned), "xp %d → %d" % [xp, AccountManager.profile.xp])
+	return true
+
+
+# --- «Gioca»: partita aperta a tutti -------------------------------------------------------------
+
+func _newcomer(player: String) -> void:
+	SettingsManager.write("move_mode", "keys")
+	AccountManager.create_local(player)
+	AccountManager.save_creature(Blueprint.default_creature(player), true)
+
+
+func people(c: GameClient) -> int:
+	return c.people().size()
+
+
+## Apre la partita, la mette in pausa da solo, qualcuno entra e il mondo riparte. Poi esce e rientra da ospite.
+func run_open_a() -> bool:
+	_newcomer("Alfa")
+	if not check("«Gioca» senza nessuno: si apre una partita", await press_play() and NetworkManager.is_host() and NetworkManager.is_open()):
+		return false
+	var w := world()
+	var c := w.client
+	var code: String = NetworkManager.server_info.code
+	check("i bot riempiono il mondo", NetworkManager.server.sim.creatures.size() > 20, NetworkManager.server.sim.creatures.size())
+	await key(KEY_ESCAPE)
+	await pause(0.5)
+	var t := NetworkManager.server.sim.time
+	await pause(0.8)
+	check("da solo la pausa ferma il mondo", w.panel_id == "pause" and is_equal_approx(t, NetworkManager.server.sim.time) and _panel_text().contains(tr("PAUSE_ALONE")))
+	await snap("pause_alone")
+	share("a_open", c.world.seed_value)
+	check("qualcuno entra e il mondo riparte", await until(func() -> bool: return NetworkManager.server.sessions.size() > 1 and NetworkManager.server.sim.time > t + 0.5, 40.0), NetworkManager.server.sessions.size())
+	check("la pausa avvisa che si è vulnerabili", await until(func() -> bool: return _panel_text().contains(tr("PAUSE_ONLINE")), 3.0))
+	await key(KEY_ESCAPE)
+	check("tutti e tre nella stessa partita", await until(func() -> bool: return people(c) == 3, 60.0), people(c))
+	check("ognuno per sé: nessuna squadra", mates_in(c) == 0)
+	for role: String in ["b", "c"]:
+		check("%s ha giocato" % role, await shared(role + "_played", 60.0) != null)
+	await pause(0.4)
+	await snap("three")
+	await key(KEY_P)
+	await pause(0.5)
+	check("elenco dei giocatori, senza segnalazioni finte", _panel_text().contains("Beta") and _panel_text().contains("Gamma") and find("REPORT", w._panel_root) == null)
+	await snap("players")
+	await key(KEY_ESCAPE)
+	await pause(0.3)
+	await leave_online()
+	check("ricompense di chi ospita salvate", AccountManager.local.d.matches.size() == 1)
+	var next: Variant = await shared("bc_again", 60.0)
+	check("chi era uscito preme «Gioca» e ritrova gli altri", await press_play() and not NetworkManager.is_host() and world().client.world.seed_value == int(next), NetworkManager.room.role if NetworkManager.room else "")
+	check("di nuovo in tre", await until(func() -> bool: return people(world().client) == 3, 20.0), people(world().client))
+	share("a_again", code)
+	await leave_online()
+	return true
+
+
+func _panel_text() -> String:
+	var out := PackedStringArray()
+	if world() and world()._panel_root:
+		for l: Label in world()._panel_root.find_children("*", "Label", true, false):
+			out.append(tr(l.text))
+	return " | ".join(out)
+
+
+func run_open_b() -> bool:
+	return await _joiner("b", "Beta")
+
+
+func run_open_c() -> bool:
+	return await _joiner("c", "Gamma")
+
+
+func _joiner(role: String, player: String) -> bool:
+	var seed_value: Variant = await shared("a_open", 60.0)
+	_newcomer(player)
+	if not check("«Gioca» porta nella partita già aperta", await press_play() and not NetworkManager.is_host() and NetworkManager.is_open(), NetworkManager.room.role if NetworkManager.room else ""):
+		return false
+	var w := world()
+	var c := w.client
+	check("stesso mondo di chi ospita", c.world.seed_value == int(seed_value))
+	check("ci sono tutti", await until(func() -> bool: return people(c) == 3, 60.0), people(c))
+	await graze(func() -> bool: return c.my_xp > 1.0, 14.0)
+	check("ricompense salvate sul proprio profilo", await until(func() -> bool: return AccountManager.profile.xp > 0, 25.0), "xp %d" % AccountManager.profile.xp)
+	var mass := c.my_mass
+	share(role + "_played", mass)
+	check("chi ospitava esce: si continua", await rejoined(c.get_instance_id(), 60.0), NetworkManager.room.role if NetworkManager.room else "")
+	if world() == null or world().client == null:
+		return false
+	c = world().client
+	check("stesso mondo dopo il passaggio", c.world.seed_value == int(seed_value), c.world.seed_value)
+	check("massa conservata", c.my_mass > 9.0 and c.my_mass > mass * 0.6, "%.1f → %.1f" % [mass, c.my_mass])
+	check("di nuovo insieme in due", await until(func() -> bool: return people(c) == 2, 40.0), people(c))
+	if NetworkManager.is_host():
+		await pause(2.0)      # la rubrica viene a sapere quanti siamo con il battito successivo
+		share("bc_again", c.world.seed_value)
+	check("chi era uscito è tornato", await shared("a_again", 60.0) != null)
+	await pause(2.0 if NetworkManager.is_host() else 0.2)
+	await leave_online()
+	return true
+
+
+# --- account in rete ----------------------------------------------------------------------------
+
+## Finge un altro dispositivo: profilo e sessione propri, come dopo aver riaperto il gioco.
+func device(n: int) -> String:
+	LocalAccount.testing_path = "user://test_%s_%d_profile.json" % [tag, n]
+	AccountManager.session_path = "user://test_%s_%d_session.cfg" % [tag, n]
+	AccountManager.profile = {}
+	AccountManager.local = null
+	AccountManager.mode = AccountManager.Mode.NONE
+	AccountManager.cloud.resume(ConfigFile.new())
+	return await AccountManager.restore()
+
+
+func cloud_is(s: CloudAccount.State, seconds: float = 12.0) -> bool:
+	return await until(func() -> bool: return AccountManager.cloud.state == s and not AccountManager.cloud._busy, seconds)
+
+
+## Guadagna qualcosa come farebbe una partita.
+func _earn(xp: int) -> void:
+	AccountManager.local.commit("prova%d:1" % (randi() % 1000000), {"dna": 5, "xp": xp, "counters": {"kills": 1.0}, "discoveries": [], "creature": ""})
+	AccountManager.refresh()
+
+
+func _start_choice() -> void:
+	SceneManager.go("onboarding", {"step": "account"})
+	await screen_is("onboarding")
+	await pause(0.5)
+
+
+func run_account() -> bool:
+	for n in [1, 2]:
+		for p: String in ["profile.json", "profile.json.bak", "profile.json.old", "session.cfg"]:
+			var file := "user://test_%s_%d_%s" % [tag, n, p]
+			if FileAccess.file_exists(file):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(file))
+	var cloud := AccountManager.cloud
+	var user := "Prova%d" % (randi() % 9000000 + 1000000)
+	var secret := "Segreta-%d" % (randi() % 900000 + 100000)
+
+	check("primo dispositivo, nessun profilo", await device(1) == "")
+	await _start_choice()
+	await snap("choice")
+	await click("ONB_REGISTER")
+	await pause(0.5)
+	await _credentials(user, "corta")
+	check("password troppo corta: rifiutata", await until(func() -> bool: return _modal_text().contains(tr("ERR_PASSWORD")), 4.0))
+	await _credentials(user, secret)
+	check("account creato, codice di recupero mostrato", await until(func() -> bool: return _modal_text().contains(tr("ACC_RECOVERY_TITLE")), 15.0), _modal_text().left(80))
+	var recovery := ""
+	for l: Label in SceneManager._stack.back().find_children("*", "Label", true, false):
+		if l.text.length() == 17 and l.text.count("-") == 2:
+			recovery = l.text
+	check("codice di recupero leggibile", recovery != "")
+	await click("ACC_SAVED_IT")
+	check("si prosegue con il DNA iniziale", await until(func() -> bool: return SceneManager.current.step == "dna", 4.0) and AccountManager.dna() == 2000 and AccountManager.profile.name == user)
+	await click("ONB_CREATE")
+	await screen_is("editor")
+	await pause(0.5)
+	await click("ED_CONFIRM")
+	check("creatura salvata", await screen_is("menu") and AccountManager.profile.creatures.size() == 1)
+	if await until(SceneManager.has_modal, 3.0):
+		await click("TUT_SKIP")
+	check("progressi copiati in rete da soli", await cloud_is(CloudAccount.State.SAVED) and cloud._rev >= 2, "revisione %d" % cloud._rev)
+	_earn(700)
+	check("anche i nuovi progressi", await until(func() -> bool: return not cloud._dirty, 12.0))
+	var one := [AccountManager.profile.xp, AccountManager.dna(), AccountManager.profile.creatures[0].id]
+	await click("NAV_PROFILE")
+	await click("TAB_ACCOUNT")
+	await pause(0.5)
+	await snap("account")
+	await click("TAB_BOARDS")
+	check("classifica vera, con il proprio nome", await until(func() -> bool: return SceneManager.current.page.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains(user)), 8.0))
+	await snap("board")
+
+	check("secondo dispositivo, nessun profilo", await device(2) == "")
+	await _start_choice()
+	await click("ONB_LOGIN")
+	await pause(0.5)
+	await _credentials(user, secret + "x")
+	check("password sbagliata: rifiutata", await until(func() -> bool: return _modal_text().contains(tr("ERR_LOGIN")), 8.0))
+	await _credentials(user.to_lower(), secret)
+	check("accesso dal secondo dispositivo", await screen_is("menu", 12.0) and cloud.state == CloudAccount.State.SAVED)
+	check("stessi progressi", one == [AccountManager.profile.xp, AccountManager.dna(), AccountManager.profile.creatures[0].id], one)
+	_earn(300)
+	check("il secondo dispositivo salva", await until(func() -> bool: return not cloud._dirty and not cloud._busy, 12.0), "xp %d" % AccountManager.profile.xp)
+	var two: int = AccountManager.profile.xp
+
+	check("si torna al primo dispositivo", await device(1) == "local" and AccountManager.profile.xp == one[0])
+	check("prende da solo i progressi più recenti", await until(func() -> bool: return AccountManager.profile.xp == two, 12.0) and cloud.state == CloudAccount.State.SAVED, AccountManager.profile.xp)
+	await device(2)
+	await cloud_is(CloudAccount.State.SAVED)
+	await until(func() -> bool: return cloud._checked, 12.0)
+	_earn(111)
+	await until(func() -> bool: return not cloud._dirty and not cloud._busy, 12.0)
+	var net: int = AccountManager.profile.xp
+	await device(1)
+	SceneManager.go("menu", {"page": "play"})
+	_earn(50)      # giocato qui prima di sapere dell'altro dispositivo
+	check("progressi diversi: si chiede quali tenere", await until(func() -> bool: return SceneManager.current_id == "menu" and _modal_text().contains(tr("CLOUD_PICK_TITLE")), 15.0), _modal_text().left(60))
+	await pause(1.2)
+	await snap("pick")
+	await click("CLOUD_PICK_NET")
+	check("scelti quelli in rete, gli altri restano in una copia", await until(func() -> bool: return AccountManager.profile.xp == net and cloud.state == CloudAccount.State.SAVED, 8.0) and FileAccess.file_exists(LocalAccount.testing_path + ".old"), AccountManager.profile.xp)
+
+	await pause(0.5)
+	await click("NAV_PROFILE")
+	await click("TAB_ACCOUNT")
+	await click("ACC_LOGOUT")
+	await pause(0.5)
+	await click("ACC_LOGOUT")
+	check("uscita: si torna alla scelta iniziale", await screen_is("onboarding", 12.0) and not cloud.linked() and not LocalAccount.exists())
+	await pause(0.5)
+	await click("ONB_LOGIN")
+	await pause(0.5)
+	await click("ACC_FORGOT")
+	await pause(0.4)
+	var modal: Control = SceneManager._stack.back()
+	var fresh := secret + "-nuova"
+	(await focus_field(0, modal)).text = user
+	(await focus_field(1, modal)).text = recovery
+	(await focus_field(2, modal)).text = fresh
+	await key(KEY_ENTER)
+	check("password cambiata con il codice di recupero", await until(func() -> bool: return _modal_text().contains(tr("ACC_RECOVERY_TITLE")), 12.0), _modal_text().left(80))
+	await click("ACC_SAVED_IT")
+	check("rientro con tutti i progressi", await screen_is("menu", 8.0) and AccountManager.profile.xp == net, AccountManager.profile.xp)
+
+	# L'altro dispositivo aveva la sessione precedente: deve accorgersene senza perdere nulla.
+	await device(2)
+	_earn(10)
+	check("sessione scaduta segnalata, si continua a giocare", await cloud_is(CloudAccount.State.EXPIRED) and AccountManager.profile.xp == net + 10, AccountManager.profile.xp)
+	check("con la sessione scaduta non si esce: si perderebbero i progressi", (await AccountManager.logout()).get("error", "") == "CLOUD_EXPIRED" and cloud.linked())
+	check("nuovo accesso: i progressi fatti nel frattempo valgono", (await AccountManager.login(user, fresh)).ok and await until(func() -> bool: return cloud.state == CloudAccount.State.SAVED and not cloud._dirty, 12.0) and AccountManager.profile.xp == net + 10, AccountManager.profile.xp)
+
+	# Profilo truccato: il servizio non lo accetta.
+	AccountManager.local.d.dna += 50000
+	AccountManager.local.save_to_disk()
+	check("DNA inventato: rifiutato dal servizio", await cloud_is(CloudAccount.State.REFUSED), cloud.state)
+	AccountManager.local.d.dna -= 50000
+	AccountManager.local.save_to_disk()
+	check("tornato regolare: accettato", await cloud.push())
+
+	SceneManager.go("menu", {"page": "profile"})
+	await screen_is("menu")
+	await click("TAB_ACCOUNT")
+	await click("ACC_DELETE")
+	await pause(0.5)
+	(await focus_field(0, SceneManager._stack.back())).text = fresh
+	await click("ACC_DELETE")
+	check("account cancellato, progressi ancora qui", await until(func() -> bool: return not cloud.linked(), 10.0) and AccountManager.profile.xp == net + 10 and LocalAccount.exists())
+	check("l'account non esiste più", (await AccountManager.login(user, fresh)).get("error", "") == "ERR_LOGIN")
 	return true

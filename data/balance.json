@@ -15,6 +15,8 @@
     "match_dna_over_cap_factor": 0.35,
     "max_commit_dna": 4000,
     "max_commit_xp": 20000,
+    "relay_dna_per_minute": 200,
+    "relay_xp_per_minute": 500,
     "level_up_dna_base": 30,
     "level_up_dna_per_level": 5
   },
@@ -130,7 +132,7 @@
   "ascend": { "swell_s": 3.2, "protect_s": 6.0, "dna": 150, "xp": 500 },
   "chamber": { "radius": 190.0, "activation_s": 2.5, "leave_protection_s": 2.0 },
   "net": {
-    "protocol": 2, "tick_rate": 20, "interp_delay_ms": 110, "history": 40,
+    "protocol": 3, "tick_rate": 20, "interp_delay_ms": 110, "history": 40,
     "view_base": 700.0, "view_margin": 260.0,
     "max_message_bytes": 32768, "max_inputs_per_s": 45, "max_requests_per_s": 8,
     "timeout_s": 10.0, "reconnect_grace_s": 30.0, "heartbeat_s": 1.0,

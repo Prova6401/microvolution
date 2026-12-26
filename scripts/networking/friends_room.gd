@@ -1,17 +1,20 @@
 class_name FriendsRoom
 extends Node
-## Stanza tra amici: il primo che entra con un codice ospita, gli altri si collegano direttamente a lui.
+## Partita ospitata da un giocatore. Con un codice (amici) il primo che entra ospita e gli altri si collegano a lui;
+## con play() si entra nella partita aperta di chi sta già giocando oppure se ne apre una.
 ## Il servizio esterno fa solo da rubrica (chi ospita e a quale indirizzo): il gioco passa da PC a PC.
 
 signal status(text: String)
 
 const TRIES := 4
+const BUSY := "BUSY"                 ## porta locale occupata nel frattempo: si riprova subito
 
 var code := ""
 var role := ""                      ## "", "host", "guest"
 var host_name := ""
 var listed := true                  ## solo host: la stanza è raggiungibile da nuovi amici
 var port := 0
+var count := Callable()             ## solo host: quanti giocatori ci sono adesso
 
 var _cfg: Dictionary
 var _peer := Crypto.new().generate_random_bytes(16).hex_encode()
@@ -27,12 +30,7 @@ var _closed := false
 
 
 func _init() -> void:
-	_cfg = Catalog._read("rooms")
-	for pair: Array in [["MV_ROOMS_URL", "url"], ["MV_ROOMS_KEY", "key"]]:
-		if OS.has_environment(pair[0]):
-			_cfg[pair[1]] = OS.get_environment(pair[0])
-	if OS.has_environment("MV_ROOMS_STUN"):
-		_cfg.stun = OS.get_environment("MV_ROOMS_STUN").split(",", false)
+	_cfg = Cloud.config()
 
 
 static func clean_code(raw: String) -> String:
@@ -52,84 +50,104 @@ static func random_code() -> String:
 	return out
 
 
-func _rpc_call(name_: String, body: Dictionary) -> Dictionary:
-	var http := HTTPRequest.new()
-	http.timeout = 3.0 if _closed else 7.0
-	add_child(http)
-	var err := http.request(str(_cfg.url) + name_, ["Content-Type: application/json", "apikey: " + str(_cfg.key)], HTTPClient.METHOD_POST, JSON.stringify(body))
-	if err != OK:
-		http.queue_free()
-		return {"ok": false, "error": "ERR_NETWORK"}
-	var res: Array = await http.request_completed
-	http.queue_free()
-	if res[0] != HTTPRequest.RESULT_SUCCESS:
-		return {"ok": false, "error": "ERR_NETWORK"}
-	var data: Variant = JSON.parse_string((res[3] as PackedByteArray).get_string_from_utf8())
-	if res[1] != 200 or data is not Dictionary or not data.has("ok"):
-		return {"ok": false, "error": "ERR_ROOMS_DOWN"}
-	return data
+func _rpc_call(name_: String, body: Dictionary, timeout: float = 7.0) -> Dictionary:
+	return await Cloud.call_fn(self, name_, body, 3.0 if _closed else timeout)
 
 
-## Restituisce {ok, role, transport, url, host, info} oppure {ok: false, error}.
-func enter(p_code: String, player: String, info: Dictionary) -> Dictionary:
+## Entra nella stanza con quel codice. Restituisce {ok, role, transport, url, host, info} oppure {ok: false, error}.
+func enter(p_code: String, player: String, info: Dictionary, tries: int = TRIES) -> Dictionary:
 	code = clean_code(p_code)
 	_info = info
 	if code.length() < 4:
 		return {"ok": false, "error": "ERR_ROOM_CODE"}
-	var error := "ERR_FRIENDS_NAT"
-	for attempt in TRIES:
+	for attempt in tries:
 		status.emit("FR_SEARCH")
-		port = NatProbe.free_port(int(_cfg.port))
-		_addr = await NatProbe.discover(get_tree(), port, _cfg.stun)
-		_stun = _addr.stun
-		_addr.erase("stun")
-		if _closed:
+		if not await _locate():
 			return {"ok": false, "error": "CANCEL"}
 		var res := await _rpc_call("mv_room_enter", {"p_code": code, "p_peer": _peer, "p_name": player.left(16), "p_version": _version(), "p_addr": _addr, "p_info": info})
-		if _closed:
-			_rpc_call("mv_room_leave", {"p_code": code, "p_peer": _peer})
-			return {"ok": false, "error": "CANCEL"}
-		if not res.ok:
-			return res
-		if res.role == "host":
-			var t := TransportPeer.listen_enet(port, 16)
-			if t == null:
-				await _rpc_call("mv_room_leave", {"p_code": code, "p_peer": _peer})
-				continue
-			_listen = t
-			role = "host"
-			host_name = player
-			if not OS.has_environment("MV_NO_UPNP") and SettingsManager.read("upnp"):
-				_opener = PortOpener.new()
-				_opener.open(port)
-			return {"ok": true, "role": "host", "transport": t}
-		host_name = str(res.host.get("name", ""))
-		status.emit("FR_CONNECT")
-		var taken := false
-		for target: Array in _candidates(res.host.addr):
-			var url := "enet://%s?local=%d" % [target[0], port]
-			var t := TransportPeer.connect_url(url)
-			if t == null:
-				taken = true
-				break
-			var end := Time.get_ticks_msec() + int(float(target[1]) * 1000.0)
-			while t.status() == 0 and Time.get_ticks_msec() < end and not _closed:
-				t.poll()
-				await get_tree().process_frame
-			if _closed:
-				t.close()
-				return {"ok": false, "error": "CANCEL"}
-			if t.status() == 1:
-				role = "guest"
-				return {"ok": true, "role": "guest", "transport": t, "url": url, "info": res.host.get("info", {})}
-			t.close()
-		if taken:
-			continue      # porta occupata nel frattempo da un altro programma: subito un'altra
+		var got := await _take(res, player, 7.0)
+		if got.ok or not got.error in [BUSY, "ERR_FRIENDS_NAT"]:
+			return got
+		if got.error == BUSY:
+			continue
 		# L'host potrebbe essere appena uscito: la sua stanza scade da sola e al giro dopo ospitiamo noi.
 		await get_tree().create_timer(3.0).timeout
 		if _closed:
 			return {"ok": false, "error": "CANCEL"}
-	return {"ok": false, "error": error}
+	return {"ok": false, "error": "ERR_FRIENDS_NAT"}
+
+
+## Partita aperta: entra nella migliore che riesce a raggiungere, altrimenti ne apre una nuova.
+## skip: stanze già provate senza successo. Fallisce solo se manca la rete o il servizio.
+func play(player: String, info: Dictionary, skip: Array = []) -> Dictionary:
+	_info = info
+	var avoid := skip.duplicate()
+	for attempt in TRIES:
+		status.emit("PLAY_SEARCH")
+		if not await _locate():
+			return {"ok": false, "error": "CANCEL"}
+		var res := await _rpc_call("mv_play", {"p_peer": _peer, "p_name": player.left(16), "p_version": _version(), "p_addr": _addr, "p_info": info, "p_skip": avoid.slice(-8), "p_new": avoid.size() >= 2}, 3.5)      # chi preme "Gioca" vuole giocare: se la rete non risponde si parte da soli
+		code = str(res.get("code", ""))
+		var got := await _take(res, player, 4.0)
+		if got.ok or not got.error in [BUSY, "ERR_FRIENDS_NAT"]:
+			return got
+		if got.error != BUSY:
+			avoid.append(code)
+	return {"ok": false, "error": "ERR_FRIENDS_NAT"}
+
+
+## Porta libera e indirizzi con cui gli altri ci vedono. false se nel frattempo si è annullato.
+func _locate() -> bool:
+	for attempt in 4:
+		port = NatProbe.free_port(int(_cfg.port) if attempt < 2 else 0)
+		_addr = await NatProbe.discover(get_tree(), port, _cfg.stun)
+		if not _addr.has("busy") or _closed:
+			break
+	_addr.erase("busy")
+	_stun = _addr.stun
+	_addr.erase("stun")
+	return not _closed
+
+
+## Applica la risposta della rubrica: si ospita oppure ci si collega a chi ospita.
+func _take(res: Dictionary, player: String, patience: float) -> Dictionary:
+	if _closed:
+		_rpc_call("mv_room_leave", {"p_code": code, "p_peer": _peer})
+		return {"ok": false, "error": "CANCEL"}
+	if not res.ok:
+		return res
+	if res.role == "host":
+		var t := TransportPeer.listen_enet(port, 16)
+		if t == null:
+			await _rpc_call("mv_room_leave", {"p_code": code, "p_peer": _peer})
+			return {"ok": false, "error": BUSY}
+		_listen = t
+		role = "host"
+		host_name = player
+		if not OS.has_environment("MV_NO_UPNP") and SettingsManager.read("upnp"):
+			_opener = PortOpener.new()
+			_opener.open(port)
+		return {"ok": true, "role": "host", "transport": t}
+	host_name = Blueprint.clean_name(str(res.host.get("name", "")))
+	status.emit("FR_CONNECT")
+	for target: Array in _candidates(res.host.addr, patience):
+		var url := "enet://%s?local=%d" % [target[0], port]
+		var t := TransportPeer.connect_url(url)
+		if t == null:
+			return {"ok": false, "error": BUSY}
+		var end := Time.get_ticks_msec() + int(float(target[1]) * 1000.0)
+		while t.status() == 0 and Time.get_ticks_msec() < end and not _closed:
+			t.poll()
+			await get_tree().process_frame
+		if _closed:
+			t.close()
+			return {"ok": false, "error": "CANCEL"}
+		if t.status() == 1:
+			role = "guest"
+			var info: Variant = res.host.get("info", {})
+			return {"ok": true, "role": "guest", "transport": t, "url": url, "info": info if info is Dictionary else {}}
+		t.close()
+	return {"ok": false, "error": "ERR_FRIENDS_NAT"}
 
 
 static func _version() -> String:
@@ -137,18 +155,18 @@ static func _version() -> String:
 
 
 ## Indirizzi da provare, in ordine, con il tempo concesso a ciascuno.
-func _candidates(host: Dictionary) -> Array:
+func _candidates(host: Dictionary, patience: float) -> Array:
 	var out := []
 	var pub := str(host.get("pub", ""))
 	var same_net := pub != "" and pub.get_slice(":", 0) == str(_addr.pub).get_slice(":", 0)
 	var lan := []
-	for a: Variant in host.get("lan", []):
+	for a: Variant in (host.get("lan", []) as Array).slice(0, 4) if host.get("lan") is Array else []:
 		if _is_address(str(a)):
 			lan.append([str(a), 1.6])
 	var wan := []
 	for a: String in [str(host.get("upnp", "")), pub]:
 		if _is_address(a) and not wan.any(func(x: Array) -> bool: return x[0] == a):
-			wan.append([a, 7.0])
+			wan.append([a, patience])
 	out = lan + wan if same_net or pub == "" else wan + lan
 	return out
 
@@ -177,13 +195,22 @@ func _beat() -> void:
 	_busy = true
 	if _opener and _opener.external != "":
 		_addr["upnp"] = _opener.external
+	if count.is_valid():
+		_info["n"] = count.call()
 	var res := await _rpc_call("mv_room_beat", {"p_code": code, "p_peer": _peer, "p_addr": _addr, "p_info": _info})
 	if _closed:
 		return
 	if not res.ok and res.error == "ERR_ROOM_LOST":
 		# La stanza era scaduta (connessione caduta per un po'): la riapriamo se nessun altro l'ha presa.
 		res = await _rpc_call("mv_room_enter", {"p_code": code, "p_peer": _peer, "p_name": host_name.left(16), "p_version": _version(), "p_addr": _addr, "p_info": _info})
-		res = {"ok": res.ok and res.get("role", "") == "host", "guests": []}
+		var mine: bool = res.ok and res.get("role", "") == "host"
+		if not mine and res.ok and _info.get("public", false) and not _closed:
+			# Il codice ora è di un altro: una partita aperta ne prende semplicemente uno nuovo.
+			res = await _rpc_call("mv_play", {"p_peer": _peer, "p_name": host_name.left(16), "p_version": _version(), "p_addr": _addr, "p_info": _info, "p_skip": [], "p_new": true})
+			mine = res.ok
+			if mine:
+				code = str(res.code)
+		res = {"ok": mine, "guests": []}
 		if _closed:
 			_rpc_call("mv_room_leave", {"p_code": code, "p_peer": _peer})
 			return

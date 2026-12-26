@@ -2,7 +2,7 @@
 
 ## Subito
 1. Provare l'APK su un telefono vero: fluidità del mare, comandi, proposta d'acquisto.
-2. Partita tra amici tra due case diverse.
+2. "Gioca" e "Amici" tra due case diverse.
 
 ## Prima del Play Store
 - Collegare Google Play Billing in `scripts/core/store.gd`, con verifica della ricevuta prima dell'accredito ([ECONOMY.md](ECONOMY.md)).

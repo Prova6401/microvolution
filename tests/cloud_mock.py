@@ -1,0 +1,207 @@
+"""Copia locale di Supabase e di un server STUN per le prove: stesse funzioni e stesse regole di
+backend/sql/supabase_*.sql, così i test non usano Internet. start() restituisce le variabili d'ambiente per il gioco."""
+import hashlib, http.server, json, os, random, re, secrets, socket, threading, time
+rooms, accounts, tokens, tries = {}, {}, {}, {}
+lock = threading.RLock()
+LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+calls = []                       # nomi delle funzioni chiamate, in ordine
+sha = lambda s: hashlib.sha256(s.encode()).hexdigest()
+word = lambda n: "".join(secrets.choice(LETTERS) for _ in range(n))
+bad = lambda e: {"ok": False, "error": e}
+
+
+def hit(key, most, window):
+    n, until = tries.get(key, (0, 0))
+    if until < time.time(): n, until = 0, time.time() + window
+    tries[key] = (n + 1, until)
+    return n + 1 <= most
+
+
+def small(v, most): return isinstance(v, dict) and len(json.dumps(v)) <= most
+def num(v, d): return int(v) if isinstance(v, (int, float)) and 0 <= v < 100 else d
+
+
+def expire():
+    for k in [k for k, r in rooms.items() if time.time() - r["beat"] > 12]: del rooms[k]
+
+
+def new_room(b, info): return {"host": b["p_peer"], "name": b["p_name"], "version": b["p_version"], "addr": b["p_addr"], "info": info, "beat": time.time(), "born": time.time(), "guests": {}, "fails": 0}
+
+
+def room_enter(b):
+    code, peer = b["p_code"], b["p_peer"]
+    if not re.fullmatch("[A-Z0-9]{4,12}", code) or not re.fullmatch("[0-9a-f]{32}", peer) or not small(b["p_addr"], 1500) or not small(b["p_info"], 800): return bad("ERR_INPUT")
+    expire()
+    r = rooms.setdefault(code, new_room(b, b["p_info"]))
+    if r["host"] == peer: return {"ok": True, "role": "host"}
+    if r["version"] != b["p_version"]: return bad("ERR_VERSION")
+    r["guests"][peer] = (time.time(), b["p_addr"])
+    return {"ok": True, "role": "guest", "host": {"name": r["name"], "addr": r["addr"], "info": r["info"]}}
+
+
+def room_beat(b):
+    r = rooms.get(b["p_code"])
+    if not r or r["host"] != b["p_peer"]: return bad("ERR_ROOM_LOST")
+    r.update(beat=time.time(), addr=b["p_addr"], info=b["p_info"])
+    return {"ok": True, "guests": [a for t, a in r["guests"].values() if time.time() - t < 20]}
+
+
+def room_leave(b):
+    r = rooms.get(b["p_code"])
+    if r and r["host"] == b["p_peer"]: del rooms[b["p_code"]]
+    elif r: r["guests"].pop(b["p_peer"], None)
+    return {"ok": True}
+
+
+def play(b):
+    if not re.fullmatch("[0-9a-f]{32}", b["p_peer"]) or not small(b["p_addr"], 1500) or not small(b["p_info"], 800): return bad("ERR_INPUT")
+    skip = (b["p_skip"] or [])[:8]
+    expire()
+    if skip and skip[-1] in rooms: rooms[skip[-1]]["fails"] += 1
+    if not b["p_new"]:
+        found = []
+        for code, r in rooms.items():
+            n = max(num(r["info"].get("n"), 1), 1)
+            coming = sum(time.time() - t < 6 for t, _ in r["guests"].values())
+            if r["info"].get("public") is True and r["version"] == b["p_version"] and r["host"] != b["p_peer"] and code not in skip \
+                    and n + coming < min(num(r["info"].get("max"), 8), 16) and (r["fails"] < 3 or n > 1):
+                found.append((-min(n, 2), r["fails"], r["born"], code))
+        if found:
+            code = min(found)[3]; r = rooms[code]
+            r["guests"][b["p_peer"]] = (time.time(), b["p_addr"])
+            ips = [str(x.get("pub", "")).split(":")[0] for x in (r["addr"], b["p_addr"])]
+            same = "" in ips or ips[0] == ips[1]
+            return {"ok": True, "role": "guest", "code": code, "host": {"name": r["name"], "info": r["info"], "addr": r["addr"] if same else {k: v for k, v in r["addr"].items() if k != "lan"}}}
+    code = word(8)
+    rooms[code] = new_room(b, dict(b["p_info"], public=True))
+    return {"ok": True, "role": "host", "code": code}
+
+
+def verify(d, created):
+    try:
+        led = d["ledger"]
+        if len(json.dumps(d)) > 900000 or len(d["creatures"]) > 40 or len(led) > 1700 or len(d["name"]) > 24 or not isinstance(d["stats"], dict) or not isinstance(d["owned"], list): return "ERR_CLOUD_DATA"
+        amounts = [e["amount"] for e in led]
+        minutes = min(max((created - 1798156800) / 60, 0), 43200) + max((time.time() - created) / 60, 0)
+        if sum(amounts) != d["dna"] or d["dna"] < 0 or sum(e["type"] == "grant" for e in led) != 1: return "ERR_CLOUD_DATA"
+        if not 0 <= d["xp"] <= 40000 + 500 * minutes or sum(a for a in amounts if a > 0) > 62000 + 200 * minutes: return "ERR_CLOUD_DATA"
+        return ""
+    except (KeyError, TypeError): return "ERR_CLOUD_DATA"
+
+
+def new_token(k):
+    t = secrets.token_hex(32); tokens[sha(t)] = k
+    return t
+
+
+def new_recovery(a):
+    c = "-".join(word(5) for _ in range(3)); a["recovery"] = sha(a["id"] + c)
+    return c
+
+
+def lock_up(p, salt=None):
+    salt = salt or secrets.token_hex(8)
+    return salt + hashlib.pbkdf2_hmac("sha256", p.encode(), salt.encode(), 1000).hex()
+
+
+def session(b): return accounts.get(tokens.get(sha(b["p_token"] or "")))
+
+
+def register(b):
+    name = b["p_name"].strip(); k = name.lower()
+    if not re.fullmatch(r"[^\W_][\w -]{1,14}[^\W_]", name): return bad("ERR_USERNAME")
+    if not re.fullmatch("[0-9a-f]{64}", b["p_pass"]): return bad("ERR_PASSWORD")
+    if not hit("signup", 12, 3600): return bad("ERR_RATE")
+    e = verify(b["p_doc"], time.time())
+    if e: return bad(e)
+    if k in accounts: return bad("ERR_USERNAME_TAKEN")
+    a = accounts[k] = {"id": secrets.token_hex(8), "name": name, "pass": lock_up(b["p_pass"]), "created": time.time(), "rev": 1, "doc": b["p_doc"]}
+    return {"ok": True, "name": name, "recovery": new_recovery(a), "token": new_token(k), "rev": 1}
+
+
+def login(b):
+    k = b["p_name"].strip().lower()
+    if not hit("login:" + k, 10, 300): return bad("ERR_RATE")
+    a = accounts.get(k)
+    if not a or lock_up(b["p_pass"], a["pass"][:16]) != a["pass"]: return bad("ERR_LOGIN")
+    tries.pop("login:" + k)
+    return {"ok": True, "name": a["name"], "token": new_token(k), "rev": a["rev"], "doc": a["doc"]}
+
+
+def recover(b):
+    k = b["p_name"].strip().lower(); a = accounts.get(k)
+    if not hit("recover:" + k, 5, 900): return bad("ERR_RATE")
+    if not a or a["recovery"] != sha(a["id"] + b["p_code"].strip().upper()): return bad("ERR_RECOVERY")
+    a["pass"] = lock_up(b["p_pass"])
+    for t in [t for t, x in tokens.items() if x == k]: del tokens[t]
+    return {"ok": True, "name": a["name"], "recovery": new_recovery(a), "token": new_token(k), "rev": a["rev"], "doc": a["doc"]}
+
+
+def load(b):
+    a = session(b)
+    if not a: return bad("ERR_SESSION")
+    return {"ok": True, "rev": a["rev"], "name": a["name"]} | ({} if a["rev"] == b["p_rev"] else {"doc": a["doc"]})
+
+
+def save(b):
+    a = session(b)
+    if not a: return bad("ERR_SESSION")
+    if not hit("save:" + a["id"], 120, 600): return bad("ERR_RATE")
+    if a["rev"] != b["p_rev"] and b["p_force"] is not True: return bad("ERR_CLOUD_CONFLICT") | {"rev": a["rev"], "doc": a["doc"]}
+    e = verify(b["p_doc"], a["created"])
+    if e: return bad(e)
+    a.update(doc=b["p_doc"], rev=a["rev"] + 1)
+    return {"ok": True, "rev": a["rev"]}
+
+
+def logout(b):
+    tokens.pop(sha(b["p_token"] or ""), None)
+    return {"ok": True}
+
+
+def delete(b):
+    a = session(b)
+    if not a: return bad("ERR_SESSION")
+    if lock_up(b["p_pass"], a["pass"][:16]) != a["pass"]: return bad("ERR_LOGIN")
+    k = a["name"].lower(); del accounts[k]
+    for t in [t for t, x in tokens.items() if x == k]: del tokens[t]
+    return {"ok": True}
+
+
+def board(b):
+    s = b["p_stat"]
+    if s not in ("xp", "max_mass", "best_life_s", "kills", "algae_eaten", "zones_found"): return bad("ERR_STAT")
+    rows = [{"name": a["name"], "value": round(a["doc"]["xp"] if s == "xp" else a["doc"]["stats"].get(s, 0))} for a in accounts.values()]
+    return {"ok": True, "rows": sorted([r for r in rows if r["value"] > 0], key=lambda r: -r["value"])[:50]}
+
+
+FUNCS = {"mv_room_enter": room_enter, "mv_room_beat": room_beat, "mv_room_leave": room_leave, "mv_play": play, "mv_acc_register": register, "mv_acc_login": login,
+         "mv_acc_recover": recover, "mv_acc_load": load, "mv_acc_save": save, "mv_acc_logout": logout, "mv_acc_delete": delete, "mv_board": board}
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        name = self.path.strip("/")
+        with lock:
+            calls.append(name)
+            out = json.dumps(FUNCS[name](body)).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
+    def log_message(self, *a): pass
+
+
+def stun(sock):
+    while True:
+        try: d, (ip, port) = sock.recvfrom(600)
+        except ConnectionResetError: continue
+        if len(d) == 20 and d[:2] == b"\0\1":
+            x = bytes(a ^ b for a, b in zip(socket.inet_aton(ip), b"\x21\x12\xa4\x42"))
+            sock.sendto(b"\1\1\0\x0c" + d[4:20] + b"\0\x20\0\x08\0\1" + (port ^ 0x2112).to_bytes(2, "big") + x, (ip, port))
+
+
+def start():
+    web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); udp.bind(("127.0.0.1", 0))
+    threading.Thread(target=stun, args=(udp,), daemon=True).start()
+    return {"MV_ROOMS_URL": f"http://127.0.0.1:{web.server_port}/", "MV_ROOMS_KEY": "prova", "MV_ROOMS_STUN": f"127.0.0.1:{udp.getsockname()[1]}", "MV_NO_UPNP": "1"}

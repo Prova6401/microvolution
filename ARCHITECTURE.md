@@ -12,7 +12,7 @@ data/*.json ── Catalog ──┬─ SimWorld ── GameServer ══ Transp
 | `scripts/core` | Catalogo, profilo, impostazioni, lingue, scene, negozio |
 | `scripts/gameplay/sim` | Simulazione pura, senza nodi né grafica: mondo, creature, cibo, eventi |
 | `scripts/ai` | Bot e fauna |
-| `scripts/networking` | Server, client, protocollo, trasporti, stanze tra amici |
+| `scripts/networking` | Server, client, protocollo, trasporti, partite aperte e tra amici, account in rete |
 | `scripts/creatures`, `scripts/evolution` | Progetto della creatura, forma, statistiche, editor |
 | `scripts/gameplay/view` | Disegno del mondo, comandi, effetti |
 | `scripts/ui` | Menu, pagine, HUD, componenti |

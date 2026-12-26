@@ -15,6 +15,7 @@ var config := {}
 var match_id := ""
 var sessions := {}                 ## peer -> Session
 var draining := false
+var paused := false                ## chiesto da chi ospita: vale solo finché è da solo
 var stats := {"tick_ms": 0.0, "tick_max_ms": 0.0, "snap_ms": 0.0, "rejected": 0, "suspicious": 0, "ticks": 0}
 
 var _grace: Array[Session] = []
@@ -92,8 +93,16 @@ func player_count() -> int:
 	return sessions.size() + _grace.size()
 
 
+func held() -> bool:
+	return paused and sessions.size() <= 1
+
+
 func _process(delta: float) -> void:
 	if sims.is_empty():
+		return
+	if held():
+		_poll()      # il mondo aspetta, ma chi vuole entrare trova la porta aperta
+		_acc = 0.0
 		return
 	_clock += delta
 	_poll()
@@ -236,6 +245,7 @@ func _hello(s: Session, msg: Dictionary) -> void:
 	s.stage = clampi(int(auth.get("stage", config.get("start_stage", 0))), 0, Catalog.stages.size() - 1)
 	_spawn(s, true, float(auth.get("mass", -1.0)))
 	_welcome(s, false)
+	_tell_others(s, "joined")
 	log_line.emit("ingresso account=%s nome=%s party=%s" % [s.account, s.display, s.party])
 
 
@@ -418,7 +428,17 @@ func _drop(s: Session) -> void:
 		_end_session(s)
 
 
+## Tra giocatori che si ospitano a vicenda ingressi e uscite si annunciano a tutti.
+func _tell_others(s: Session, what: String) -> void:
+	if config.get("mode", "") == "friends":
+		for o: Session in sessions.values():
+			if o != s and o.account != s.account and o.phase in [Session.Phase.PLAYING, Session.Phase.DEAD]:
+				_event(o, {"t": what, "n": s.display})
+
+
 func _end_session(s: Session) -> void:
+	if s.account != "" and not draining:
+		_tell_others(s, "gone")
 	_queue_commit(s)
 	if s.creature and s.creature.alive:
 		_sim(s).remove_creature(s.creature.id)
@@ -772,9 +792,14 @@ func _put_food(sim: SimWorld, b: StreamPeerBuffer, id: int) -> void:
 func _housekeeping() -> void:
 	if stats.ticks % 20 == 0:
 		var boards := {}
+		var who := []      # tutte le persone, anche in un altro stadio: tra giocatori si vuole sapere chi c'è
+		if config.get("mode", "") == "friends":
+			for s: Session in sessions.values():
+				if s.creature:
+					who.append({"i": s.creature.id, "n": s.display, "m": roundi(_sim(s).shown(s.creature)), "st": s.stage})
 		for stage: int in sims:
 			var w: SimWorld = sims[stage]
-			boards[stage] = Protocol.pack_json(Protocol.BOARD, {"top": w.leaderboard(), "n": w.players, "bots": w.creatures.size() - w.players})
+			boards[stage] = Protocol.pack_json(Protocol.BOARD, {"top": w.leaderboard(), "n": w.players, "bots": w.creatures.size() - w.players, "who": who})
 		for s: Session in sessions.values():
 			if s.phase == Session.Phase.PLAYING or s.phase == Session.Phase.DEAD:
 				transport.send(s.peer, boards[s.stage], true)

@@ -9,7 +9,9 @@ Tutti i valori sono in `data/balance.json`, `data/parts.json` e `data/shop.json`
 - **Registro:** ogni movimento è scritto con una causale e una chiave che impedisce di accreditarlo due volte. Il saldo lo calcola chi custodisce il profilo (server o dispositivo), mai la schermata di gioco.
 - **Livelli:** 1–100, esperienza richiesta `80 × livello^1,55`.
 
-Nel profilo offline e tra amici i dati stanno sul dispositivo del giocatore: chi vuole barare con il proprio può farlo. Le classifiche vere richiedono la versione online.
+I dati stanno sul dispositivo del giocatore e, con un account, in una copia su Supabase che ne controlla la coerenza ([NETWORKING.md](NETWORKING.md)). Chi vuole barare con il proprio profilo può ancora riuscirci entro quei limiti: per classifiche davvero sicure serve il server dedicato.
+
+Quando gioca nel mondo di un altro, il gioco accetta al massimo 4.000 DNA e 20.000 esperienza, più 200 e 500 per ogni minuto passato lì (`relay_*`).
 
 ## Acquisti con denaro reale
 Solo Android (`scripts/core/store.gd`). Quando mancano DNA o livelli, editor, albero evolutivo e negozio propongono i pacchetti adatti; premendo "Compra" il gioco dichiara che i pagamenti non sono attivi, senza addebiti né accrediti. Su PC e Mac la proposta non esiste.

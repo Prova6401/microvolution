@@ -1,12 +1,16 @@
 # Stato dello sviluppo
 
-Versione 0.3.0 (26/12/2026). Giocabile da soli e tra amici (API dati di Supabase attiva).
+Versione 0.4.0 (26/12/2026). Giocabile da soli e tra amici.
+
+> **Da attivare:** account, classifiche e partite aperte sono scritti e provati con una copia locale del servizio, ma i file `backend/sql/supabase_accounts.sql` e `backend/sql/supabase_play.sql` **non sono ancora stati eseguiti su Supabase**. Fino ad allora "Gioca" fa giocare da soli e la creazione dell'account risponde che il servizio non è disponibile. Dopo l'esecuzione funzionano senza aggiornare il gioco.
 
 ## Completato e provato
 - Primo avvio, editor, partita contro bot, evoluzione in partita, morte e rientro, missioni, salvataggi: prove automatiche che usano la vera interfaccia.
 - Secondo stadio (mare): metamorfosi, caccia, mappa, morte e rientro, partenza diretta dal mare (`play_flow -- sea`).
 - Proposta d'acquisto: presente con la modalità Android simulata, assente su PC, nessun accredito (`play_flow -- store`).
 - Amici in stadi diversi: uno in mare, l'altro nella goccia, poi l'host esce (`python tests/friends_flow.py --sea`), anche con l'eseguibile finale e la rubrica Supabase vera.
+- "Gioca" con tre giochi veri sullo stesso PC: il primo apre la partita, gli altri entrano, chi ospita esce e la partita continua, chi era uscito rientra (`python tests/friends_flow.py --open`), anche con l'eseguibile finale.
+- Account: creazione, salvataggio, secondo dispositivo, progressi diversi, recupero, sessione scaduta, profilo truccato, cancellazione (`python tests/account_flow.py`), anche con l'eseguibile finale. Sempre con la copia locale del servizio.
 - Partite tra amici: tre giochi veri sullo stesso PC, uscita dell'host e chiusura di colpo (`python tests/friends_flow.py`).
 - Eseguibile Windows finale: primo avvio, partita, tocco e partita tra amici con la rubrica Supabase vera (preset "Prove Windows", `python tests/friends_flow.py --live --release`).
 - Installer Windows: installazione e disinstallazione.
@@ -14,7 +18,8 @@ Versione 0.3.0 (26/12/2026). Giocabile da soli e tra amici (API dati di Supabase
 - Server dedicato, backend, party e account online: provati in locale.
 
 ## Non ancora provato
-- Partita tra amici tra due case diverse, tramite Internet; UPnP su un router reale; modalità Rivali con più persone.
+- Le funzioni SQL di account e partite aperte sul database vero.
+- Partita aperta o tra amici tra due case diverse, tramite Internet; UPnP su un router reale; modalità Rivali con più persone.
 - Prestazioni del mare su un telefono; proposta d'acquisto su un telefono vero.
 - Audio dalle casse e controller reali.
 - `backend/sql/postgres_001_init.sql` e i Dockerfile.

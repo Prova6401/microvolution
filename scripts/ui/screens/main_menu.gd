@@ -4,6 +4,8 @@ extends Control
 
 const PAGES := [["play", "NAV_PLAY", "play"], ["creatures", "NAV_CREATURES", "creature"], ["evolution", "NAV_EVOLUTION", "evolution"], ["missions", "NAV_MISSIONS", "missions"], ["friends", "NAV_FRIENDS", "friends"], ["party", "NAV_PARTY", "party"], ["shop", "NAV_SHOP", "shop"], ["profile", "NAV_PROFILE", "profile"], ["settings", "NAV_SETTINGS", "settings"]]
 
+const DEDICATED_ONLY := ["friends", "party"]      ## elenco amici e gruppi vivono nel backend di un server dedicato
+
 var page_id := "play"
 var page: MenuPage
 var compact := false
@@ -41,6 +43,10 @@ func _ready() -> void:
 	AudioManager.ambience("surface")
 	AccountManager.profile_changed.connect(_on_profile)
 	AccountManager.signed_out.connect(func() -> void: SceneManager.go("onboarding", {"step": "account"}))
+	AccountManager.cloud.changed.connect(_on_cloud)
+	AccountManager.cloud.conflict.connect(_on_conflict)
+	if AccountManager.cloud.state == CloudAccount.State.CONFLICT:
+		_on_conflict.call_deferred()
 	PartyManager.changed.connect(_update_top)
 	PartyManager.leader_playing.connect(_follow_leader)
 	resized.connect(func() -> void:
@@ -90,10 +96,25 @@ func _build(args: Dictionary) -> void:
 	open(page_id, args)
 
 
+static func pages() -> Array:
+	return PAGES.filter(func(p: Array) -> bool: return AccountManager.mode == AccountManager.Mode.ONLINE or not p[0] in DEDICATED_ONLY)
+
+
+func _on_cloud() -> void:
+	_update_top()
+	if page and page_id == "profile":
+		page.rebuild()
+
+
+func _on_conflict() -> void:
+	if not SceneManager.has_modal():
+		AccountForms.resolve()
+
+
 func _build_nav() -> Control:
 	var v := UI.vbox(5)
 	var group := ButtonGroup.new()
-	for p: Array in PAGES:
+	for p: Array in pages():
 		var b: GlassButton
 		if compact:
 			b = UI.icon_button(p[2], tr(p[1]), open.bind(p[0]), 46)
@@ -185,7 +206,10 @@ func _update_top() -> void:
 		_top.add_child(Logo.make(24))
 		_top.add_child(UI.spacer())
 	var online := AccountManager.mode == AccountManager.Mode.ONLINE
-	var chip := UI.chip(("STATUS_ONLINE" if AccountManager.online_ready else "STATUS_LOST") if online else "STATUS_LOCAL", "signal" if online else "offline", UI.good() if online and AccountManager.online_ready else (UI.WARN if online else UI.MUTED))
+	var look := AccountForms.status()
+	if online:
+		look = ["STATUS_ONLINE", "signal", UI.good()] if AccountManager.online_ready else ["STATUS_LOST", "signal", UI.WARN]
+	var chip := UI.chip(look[0], look[1], look[2])
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if not compact:
 		_top.add_child(chip)
@@ -245,6 +269,6 @@ func _offer_tutorial() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] and not SceneManager.has_modal():
-		var ids := PAGES.map(func(p: Array) -> String: return p[0])
+		var ids := pages().map(func(p: Array) -> String: return p[0])
 		open(ids[posmod(ids.find(page_id) + (1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1), ids.size())])
 		_nav[page_id].grab_focus()

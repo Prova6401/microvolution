@@ -6,7 +6,7 @@ extends AccountBridge
 func authenticate(hello: Dictionary) -> Dictionary:
 	var p: Dictionary = AccountManager.profile
 	var bp: Dictionary = hello.get("blueprint", {})
-	return {"ok": true, "account": p.get("id", "local"), "name": p.get("name", "Cell"), "level": int(p.get("level", 1)), "blueprint": Blueprint.sanitize(bp), "party": "", "discovered": p.get("discovered", [])}
+	return {"ok": true, "account": p.get("id", "local"), "name": p.get("name", "Cell"), "level": int(p.get("level", 1)), "blueprint": Blueprint.sanitize(bp), "party": "", "discovered": p.get("discovered", []), "mass": float(hello.get("mass", -1.0))}
 
 
 func fetch_creature(_account: String, creature_id: String, _msg: Dictionary = {}) -> Dictionary:

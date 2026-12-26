@@ -184,6 +184,14 @@ func _step_offline(v: VBoxContainer) -> void:
 
 func _step_account(v: VBoxContainer) -> void:
 	v.add_child(UI.label("ONB_ACCOUNT", "title"))
+	if not AccountManager.dedicated():
+		v.add_child(_choice_button("play", "ONB_LOCAL", "ONB_LOCAL_TEXT", func() -> void:
+			_choice = "local"
+			_show("name"), "primary"))
+		v.add_child(UI.separator())
+		v.add_child(_choice_button("user_plus", "ONB_REGISTER", "ONB_REGISTER_TEXT", _open_form.bind("register")))
+		v.add_child(_choice_button("globe", "ONB_LOGIN", "ONB_LOGIN_TEXT", _open_form.bind("login")))
+		return
 	var status := UI.label("ONB_CHECKING", "small", UI.MUTED, true)
 	var guest := _choice_button("globe", "ONB_GUEST", "ONB_GUEST_TEXT", func() -> void:
 		_choice = "guest"
@@ -209,6 +217,14 @@ func _step_account(v: VBoxContainer) -> void:
 		login.disabled = not ok
 		status.text = "ONB_ONLINE_OK" if ok else "ONB_ONLINE_NO"
 		status.add_theme_color_override("font_color", UI.good() if ok else UI.WARN)
+
+
+func _open_form(kind: String) -> void:
+	if await AccountForms.open(kind):
+		if AccountManager.profile.creatures.is_empty():
+			_show("dna")
+		else:
+			SceneManager.go("menu", {})
 
 
 func _step_name(v: VBoxContainer) -> void:

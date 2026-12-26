@@ -1,33 +1,40 @@
 # Rapporto delle prove
 
-Versione 0.3.0, 26/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito.
+Versione 0.4.0, 26/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito.
 
 ## Batteria completa: `python tests/run_all.py`
-Ultimo giro: 14 gruppi su 14 in 241 s.
+Ultimo giro: 16 gruppi su 16 in 325 s. Dopo il giro sono cambiati solo due messaggi (uscita dall'account, cambio di host): rifatti `unit`, `translations`, `account` e `open`.
 
 | Gruppo | Cosa verifica | Esito |
 |---|---|---|
-| unit | regole, simulazione, salvataggi, stadi, economia | 1085 verifiche, 0 fallite |
+| unit | regole, simulazione, salvataggi, stadi, economia | 1125 verifiche, 0 fallite |
 | parity | stesse regole in Godot e nel backend | 1227 confronti, 0 differenze |
 | translations | chiavi italiane e inglesi | nessuna mancante |
 | backend | account, registro DNA, ricompense | 18 su 18 |
 | net_smoke | server dedicato e collegamenti | 13 su 13 |
 | security | client ostile, biglietti, bonus di gruppo | 15 su 15 |
-| first_run | dal primo avvio alla prima partita, offline come primo tasto | 21 su 21 |
-| match / touch | partita intera / comandi a tocco | 21 / 10 |
-| sea | metamorfosi, caccia, mappa, morte, partenza dal mare | 22 su 22 |
+| first_run | dal primo avvio alla prima partita, solo nome utente come primo tasto | superato |
+| match / touch | partita intera / comandi a tocco | superati |
+| sea | metamorfosi, caccia, mappa, morte, partenza dal mare; "Gioca" senza rete parte da soli in meno di 6 s | superato |
 | store | proposta d'acquisto su Android simulato, nulla su PC, nessun accredito | 11 su 11 |
-| friends / friends_sea | tre giochi veri, cambio di host / amici in stadi diversi | 30 / 20 |
+| account | creazione, copia dei progressi, secondo dispositivo, progressi diversi, uscita, recupero, sessione scaduta, profilo truccato, cancellazione, classifica | superato |
+| open | tre giochi premono "Gioca": uno ospita, due entrano, chi ospita esce, la partita continua, chi era uscito rientra | superato |
+| friends / friends_sea | tre giochi veri, cambio di host / amici in stadi diversi | superati |
 | online | due account, party, server dedicato, tutto in locale | 32 su 32 |
 
+`account`, `open`, `friends` e `friends_sea` usano una copia locale di Supabase (`tests/cloud_mock.py`).
+
+## Supabase vero
+Le funzioni di `supabase_accounts.sql` e `supabase_play.sql` **non sono ancora installate né provate** sul database: al 26/12/2026 il servizio risponde 404. Quelle delle stanze tra amici erano state provate con la 0.3.0.
+
 ## Eseguibile finale (motore di rilascio)
-- Primo avvio e mare: superati sulla versione definitiva.
-- Partita, tocco e amici in stadi diversi con la rubrica Supabase vera: superati prima dell'ultimo ritocco ai tasti del menu.
+- `account` e `open`: superati sulla versione definitiva 0.4.0, con la copia locale del servizio.
+- Primo avvio, mare, partita, tocco e amici con la rubrica vera: superati con la 0.3.0, non ripetuti.
 - `store` non può girare sul motore di rilascio: la modalità Android simulata esiste solo nelle versioni di sviluppo.
 
 ## Pacchetti
 - Windows: installato, avviato e disinstallato.
-- Android: firma valida, archivio integro. Mac: archivio integro, due architetture. **Mai avviati su un telefono o su un Mac.**
+- Android: firma valida, archivio integro. Mac: archivio integro, due architetture. **Verificati come file. Mai avviati su un telefono o su un Mac.**
 
 ## Prestazioni nel mare (GTX 1080, circa 35 creature in vista)
 | Qualità | Fotogrammi/s | p99 | Simulazione, passo peggiore |

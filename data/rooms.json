@@ -6,5 +6,7 @@
   "max_coop": 5,
   "max_rivals": 8,
   "bots": 24,
+  "open_bots": 34,
+  "open_fauna": 46,
   "stun": ["stun.l.google.com:19302", "stun.cloudflare.com:3478"]
 }

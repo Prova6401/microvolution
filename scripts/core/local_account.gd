@@ -1,8 +1,9 @@
 class_name LocalAccount
 extends RefCounted
-## Profilo salvato SOLO su questo dispositivo, per giocare offline.
-## Applica le stesse regole del backend ma è un'economia separata: niente di ciò che
-## contiene viene mai accreditato a un account online.
+## Profilo di gioco salvato su questo dispositivo: funziona sempre, anche senza rete.
+## Con un account in rete CloudAccount ne tiene una copia. Applica le stesse regole del backend.
+
+signal saved
 
 const PATH := "user://local_profile.json"
 const VERSION := 1
@@ -22,15 +23,54 @@ func load_from_disk() -> bool:
 		var f := FileAccess.open(candidate, FileAccess.READ)
 		if f == null:
 			continue
-		var raw: Variant = JSON.parse_string(f.get_as_text())
-		if raw is Dictionary and raw.has("dna") and raw.has("ledger"):
-			d = raw
-			d.dna = int(d.dna)
-			d.xp = int(d.xp)
-			for c: Dictionary in d.creatures:
-				c.blueprint = Blueprint.sanitize(c.blueprint)
+		if read(JSON.parse_string(f.get_as_text())):
 			return true
 	return false
+
+
+## Accetta un profilo letto dal disco o arrivato dalla rete solo se ha la forma giusta.
+func read(raw: Variant) -> bool:
+	if raw is not Dictionary or not raw.get("dna") is float and not raw.get("dna") is int or not raw.get("xp") is float and not raw.get("xp") is int:
+		return false
+	for key: String in ["ledger", "creatures", "owned", "commits", "matches"]:
+		if raw.get(key) is not Array:
+			return false
+	for key: String in ["stats", "progress"]:
+		if raw.get(key) is not Dictionary:
+			return false
+	if not (raw.creatures as Array).all(func(c: Variant) -> bool: return c is Dictionary and c.get("blueprint") is Dictionary and c.get("id") is String) \
+			or not (raw.ledger as Array).all(func(e: Variant) -> bool: return e is Dictionary and e.has("amount") and e.has("idem") and e.has("type")):
+		return false
+	d = (raw as Dictionary).duplicate(true)
+	d.dna = int(d.dna)
+	d.xp = int(d.xp)
+	d.name = Blueprint.clean_name(str(d.get("name", "Cell"))).left(16)
+	d.merge({"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0, "active": "", "history": {}})
+	for c: Dictionary in d.creatures:
+		c.blueprint = Blueprint.sanitize(c.blueprint)
+	if d.ledger.size() >= 1500:
+		_square()
+	return true
+
+
+## Copia per l'account in rete: tutto tranne le versioni precedenti delle creature, che pesano molto e restano qui.
+func cloud_doc() -> Dictionary:
+	var out := d.duplicate()
+	out.erase("history")
+	return out
+
+
+## Mette da parte il profilo attuale prima di sostituirlo.
+func set_aside() -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".old"))
+
+
+## Dopo l'uscita da un account in rete il dispositivo non ne conserva i progressi.
+func remove_from_disk() -> void:
+	for p: String in [path, path + ".bak"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 
 ## Scrittura atomica con copia di riserva: un'interruzione non può rovinare il profilo.
@@ -44,13 +84,25 @@ func save_to_disk() -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".bak"))
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path))
+	saved.emit()
 
 
 func create(player_name: String) -> void:
+	_begin(player_name)
+	save_to_disk()
+
+
+## Profilo nuovo, non ancora scritto su disco.
+static func fresh(player_name: String) -> LocalAccount:
+	var acc := LocalAccount.new()
+	acc._begin(player_name)
+	return acc
+
+
+func _begin(player_name: String) -> void:
 	d = {"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "name": player_name, "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0,
 		"xp": 0, "dna": 0, "active": "", "owned": Array(Catalog.starter_items()), "creatures": [], "stats": {}, "progress": {}, "ledger": [], "commits": [], "matches": [], "history": {}}
 	record(int(Catalog.num("economy/starting_dna")), "grant", "signup", "signup:" + d.id)
-	save_to_disk()
 
 
 func level() -> int:
@@ -74,13 +126,31 @@ func record(amount: int, type: String, reason: String, idem: String) -> bool:
 	d.ledger.append({"id": Crypto.new().generate_random_bytes(8).hex_encode(), "amount": amount, "type": type, "reason": reason, "created_at": Time.get_unix_time_from_system() * 1000.0,
 		"balance_before": d.dna, "balance_after": d.dna + amount, "idem": idem})
 	d.dna += amount
-	# Comprime solo le voci di partita più vecchie: gli id univoci degli acquisti restano per sempre.
+	# Riunisce solo le voci di partita più vecchie: gli id univoci degli acquisti restano per sempre e la somma torna sempre.
 	if d.ledger.size() > 1500:
+		var oldest := []
 		for i in d.ledger.size():
 			if d.ledger[i].type == "match":
-				d.ledger.remove_at(i)
-				break
+				oldest.append(i)
+				if oldest.size() == 2:
+					break
+		if oldest.size() == 2:
+			var first: Dictionary = d.ledger[oldest[0]]
+			first.amount = int(first.amount) + int(d.ledger[oldest[1]].amount)
+			first.balance_after = int(first.balance_before) + int(first.amount)
+			first.idem = "match:earlier"
+			d.ledger.remove_at(oldest[1])
 	return true
+
+
+## Fino alla 0.3.0 le voci di partita più vecchie venivano tolte: qui si rimette il loro totale.
+func _square() -> void:
+	var sum := 0
+	for e: Dictionary in d.ledger:
+		sum += int(e.amount)
+	if sum != int(d.dna):
+		d.ledger.push_front({"id": Crypto.new().generate_random_bytes(8).hex_encode(), "amount": int(d.dna) - sum, "type": "match", "reason": "gameplay", "created_at": d.created,
+			"balance_before": 0, "balance_after": int(d.dna) - sum, "idem": "match:earlier"})
 
 
 func add_xp(amount: int) -> void:

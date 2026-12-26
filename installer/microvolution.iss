@@ -1,5 +1,5 @@
 ; Installer Windows. Uso:  ISCC.exe installer\microvolution.iss
-#define Version "0.3.0"
+#define Version "0.4.0"
 [Setup]
 AppId={{7C0B6A57-3B0F-4E0B-9E0C-51B2D4F0A9C2}
 AppName=MICROVOLUTION

@@ -13,11 +13,11 @@ static func pause(screen: Control) -> Control:
 	var t := UI.label("PAUSE_TITLE", "title")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var online := NetworkManager.is_shared()
-	var note := UI.label("PAUSE_ONLINE" if online else "PAUSE_OFFLINE", "small", UI.WARN if online else UI.MUTED, true)
+	var online := not NetworkManager.can_hold()
+	var note := UI.label("PAUSE_ONLINE" if online else ("PAUSE_ALONE" if NetworkManager.is_open() else "PAUSE_OFFLINE"), "small", UI.WARN if online else UI.MUTED, true)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(note)
-	if NetworkManager.kind == NetworkManager.Kind.FRIENDS:
+	if NetworkManager.kind == NetworkManager.Kind.FRIENDS and not NetworkManager.is_open():
 		v.add_child(room_code())
 	v.add_child(UI.button("RESUME", "play", "primary", screen.close_panel))
 	v.add_child(UI.button("NAV_MISSIONS", "missions", "normal", func() -> void: screen.open_panel("missions")))
@@ -77,20 +77,21 @@ static func map(client: GameClient, layer: CreatureLayer, overlay: WorldOverlay,
 
 ## Party e giocatori presenti: silenzia, segnala.
 static func social(client: GameClient, close: Callable) -> Control:
-	var v := UI.vbox(UI.S3, [title("NAV_PARTY", close)])
+	var open := NetworkManager.is_open()
+	var v := UI.vbox(UI.S3, [title("PLAY_WHO" if open else "NAV_PARTY", close)])
 	v.custom_minimum_size.x = 560
 	var mates := client.party.filter(func(m: Dictionary) -> bool: return int(m.id) != client.my_id)
 	if not NetworkManager.is_shared():
 		v.add_child(UI.label("PARTY_ONLINE_ONLY", "body", UI.MUTED, true))
 		return v
 	if NetworkManager.kind == NetworkManager.Kind.FRIENDS:
-		v.add_child(room_code())
+		v.add_child(UI.label("PLAY_OPEN_D", "body", UI.MUTED, true) if open else room_code())
 		v.add_child(UI.label(TranslationServer.translate("FR_HOST_IS") % (TranslationServer.translate("FR_YOU") if NetworkManager.is_host() else NetworkManager.room.host_name), "small", UI.MUTED))
 		if NetworkManager.is_host() and not NetworkManager.room.listed:
 			v.add_child(UI.label("FR_UNLISTED", "small", UI.WARN, true))
 	elif PartyManager.in_party():
 		v.add_child(UI.hbox(UI.S2, [UI.label("PARTY_CODE", "body", UI.MUTED), UI.label(str(PartyManager.party.get("code", "")), "heading", UI.ACCENT), UI.spacer(), UI.label(TranslationServer.translate("PARTY_BONUS_NOW") % roundi(float(Catalog.balance.party.xp_bonus.get(str(mini(client.party.size(), 5)), 0.0)) * 100.0), "small", UI.ACCENT_2)]))
-	if mates.is_empty():
+	if mates.is_empty() and not open:
 		v.add_child(UI.label("PARTY_NOBODY", "body", UI.MUTED, true))
 	for m: Dictionary in mates:
 		var muted: Array = SettingsManager.read("muted")
@@ -103,23 +104,28 @@ static func social(client: GameClient, close: Callable) -> Control:
 				list.append(m.a)
 			SettingsManager.write("muted", list)
 			mute.set_icon_name("mute" if list.has(m.a) else "volume"))
-		v.add_child(MenuPage.row("friends", m.n, TranslationServer.translate("PARTY_MATE_INFO") % [int(m.m), roundi(Vector2(m.x, m.y).distance_to(client.render_pos) / 10.0)], [mute, _report(client, int(m.id), str(m.n))]))
-	var players: Array = (client.board.get("top", []) as Array).filter(func(r: Dictionary) -> bool: return not r.b and int(r.i) != client.my_id and not mates.any(func(m: Dictionary) -> bool: return int(m.id) == int(r.i)))
-	if not players.is_empty():
+		v.add_child(MenuPage.row("friends", m.n, TranslationServer.translate("PARTY_MATE_INFO") % [int(m.m), roundi(Vector2(m.x, m.y).distance_to(client.render_pos) / 10.0)], [mute] + _report(client, int(m.id), str(m.n))))
+	var players := client.people().filter(func(r: Dictionary) -> bool: return int(r.i) != client.my_id and not mates.any(func(m: Dictionary) -> bool: return int(m.id) == int(r.i)))
+	if not players.is_empty() and not open:
 		v.add_child(UI.label("MATCH_PLAYERS", "heading"))
 	for r: Dictionary in players:
-		v.add_child(MenuPage.row("creature", str(r.n), TranslationServer.translate("MASS_N") % int(r.m), [_report(client, int(r.i), str(r.n))]))
+		v.add_child(MenuPage.row("creature", Blueprint.clean_name(str(r.n)), TranslationServer.translate("MASS_N") % int(r.m) + ("" if int(r.get("st", client.stage)) == client.stage else "  ·  " + TranslationServer.translate("STAGE_SEA" if int(r.st) > 0 else "STAGE_DROP")), _report(client, int(r.i), str(r.n))))
+	if open and players.is_empty():
+		v.add_child(UI.label("PLAY_ALONE", "body", UI.MUTED, true))
 	return v
 
 
-static func _report(client: GameClient, id: int, who: String) -> Control:
+## Le segnalazioni arrivano a qualcuno solo su un server dedicato: tra giocatori il tasto non c'è.
+static func _report(client: GameClient, id: int, who: String) -> Array:
+	if NetworkManager.kind != NetworkManager.Kind.ONLINE:
+		return []
 	var b := UI.icon_button("flag", TranslationServer.translate("REPORT"), Callable(), 42)
 	b.pressed.connect(func() -> void:
 		if await SceneManager.confirm("REPORT", TranslationServer.translate("REPORT_TEXT") % who, "REPORT", true):
 			client.request({"r": "report", "id": id})
 			b.disabled = true
 			SceneManager.toast(TranslationServer.translate("REPORT_SENT"), "check"))
-	return b
+	return [b]
 
 
 static func death(e: Dictionary, before: Dictionary, screen: Control) -> Control:

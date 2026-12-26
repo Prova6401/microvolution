@@ -45,7 +45,7 @@ start = time.time()
 together(LANES + ([] if headless else VISUAL[:1]))
 if not headless:
     together(VISUAL[1:])
-    lane([("friends", [py, "tests/friends_flow.py"], ROOT), ("friends_sea", [py, "tests/friends_flow.py", "--sea"], ROOT)])
+    lane([("account", [py, "tests/account_flow.py"], ROOT), ("open", [py, "tests/friends_flow.py", "--open"], ROOT), ("friends", [py, "tests/friends_flow.py"], ROOT), ("friends_sea", [py, "tests/friends_flow.py", "--sea"], ROOT)])
     lane(LAST)
 json.dump(results, open(os.path.join(OUT, "summary.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 bad = [n for n, r in results.items() if not r["ok"]]

@@ -14,5 +14,6 @@
 ## Attrezzi
 - `python tools/gd.py [--limit N] [--shot] -- res://scena.tscn -- argomenti`: avvia una scena; `--shot` apre la finestra, serve per le immagini.
 - `tests/play_flow.tscn`: gioca attraverso l'interfaccia con tasti, clic e tocchi. Una finestra alla volta: chi perde il fuoco perde i tasti premuti.
+- `tests/cloud_mock.py`: copia locale di Supabase usata da `friends_flow.py` e `account_flow.py`. Se cambia un file in `backend/sql/`, cambiare anche questa. Le altre prove non raggiungono mai Supabase.
 - `tests/visual_screens.tscn`, `tests/visual_creatures.tscn`: immagini in `tests/output/`.
 - `tests/spikes.tscn` (picchi della simulazione), `tests/perf.tscn` (fotogrammi), `tests/growth.tscn` (velocità di crescita).

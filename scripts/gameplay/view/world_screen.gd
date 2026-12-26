@@ -1,7 +1,7 @@
 class_name WorldScreen
 extends Control
 ## Schermata di gioco: collega sessione di rete, resa del mondo, comandi e interfaccia.
-## Args: {online, prefs} | {friends:{code, coop, biome}} | {offline:{...}} | {sandbox, blueprint, back} ; tutorial
+## Args: {play:{stage}} | {online, prefs} | {friends:{code, coop, biome}} | {offline:{...}} | {sandbox, blueprint, back} ; tutorial
 
 var client: GameClient
 var controls := PlayerControls.new()
@@ -96,6 +96,8 @@ func _start() -> void:
 		NetworkManager.start_offline(_args.offline)
 	elif _args.has("friends"):
 		NetworkManager.start_friends(_args.friends)
+	elif _args.has("play"):
+		NetworkManager.start_play(_args.play)
 	else:
 		NetworkManager.start_online(_args.get("prefs", {}))
 
@@ -124,7 +126,8 @@ func _show_loading() -> void:
 		var d := CreatureDisplay.make(bp, Vector2(320, 190))
 		d.swim = 0.8
 		v.add_child(d)
-	var l := UI.label("LOADING_ONLINE" if _args.has("online") else ("FR_SEARCH" if _args.has("friends") else "LOADING_WORLD"), "heading")
+	var searching: bool = _args.has("play") and NetworkManager.can_open()
+	var l := UI.label("LOADING_ONLINE" if _args.has("online") else ("FR_SEARCH" if _args.has("friends") else ("PLAY_SEARCH" if searching else "LOADING_WORLD")), "heading")
 	_loading_label = l
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l)
@@ -137,7 +140,7 @@ func _show_loading() -> void:
 		var code := UI.label(tr("FR_ROOM_N") % str(_args.friends.code), "body", UI.ACCENT)
 		code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(code)
-	if _args.has("online") or _args.has("friends"):
+	if _args.has("online") or _args.has("friends") or searching:
 		var b := UI.button("CANCEL", "", "normal", leave)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(b)
@@ -149,12 +152,13 @@ func _show_loading() -> void:
 func _ended(reason: String) -> void:
 	if _leaving:
 		return
-	if reason == "ERR_HOST_LEFT" and _args.has("friends") and _ready_world:
-		var next: Dictionary = _args.friends.duplicate()
-		next.merge(_carry, true)
-		SceneManager.toast(tr("FR_HOST_LEFT"), "friends", UI.WARN)
-		SceneManager.go("world", {"friends": next})
-		return
+	for way: String in ["friends", "play"]:
+		if reason == "ERR_HOST_LEFT" and _args.has(way) and _ready_world:
+			var next: Dictionary = _args[way].duplicate()
+			next.merge(_carry, true)
+			SceneManager.toast(tr("FR_HOST_LEFT"), "friends", UI.WARN)
+			SceneManager.go("world", {way: next})
+			return
 	_failed(reason)
 
 
@@ -179,6 +183,8 @@ func _failed(error: String) -> void:
 func _build() -> void:
 	client = NetworkManager.client
 	controls.client = client
+	if NetworkManager.server_info.get("solo", "") != "":
+		SceneManager.toast(tr("PLAY_SOLO"), "offline", UI.WARN)
 	_food = FoodView.new()
 	_space.add_child(_food)
 	creatures.setup(client)
@@ -375,6 +381,7 @@ func _target_zoom() -> float:
 func _process(delta: float) -> void:
 	if not _ready_world or client == null or not is_instance_valid(client) or client.world == null:
 		return
+	_thaw()
 	if _loading and creatures.bodies.has(client.my_id):
 		_begin_play()
 	var time := client.server_time()
@@ -382,6 +389,8 @@ func _process(delta: float) -> void:
 	var alive := client.phase == GameClient.Phase.PLAYING and me != null
 	if NetworkManager.kind == NetworkManager.Kind.FRIENDS:
 		_carry = {"seed": client.world.seed_value, "biome": client.world.main_biome, "coop": NetworkManager.server_info.get("coop", true), "mass": client.my_mass if alive else -1.0, "stage": client.stage}
+		if NetworkManager.is_open():
+			_carry["code"] = NetworkManager.server_info.code
 	controls.body_px = (me.radius if me else 20.0) * _zoom
 	controls.update(delta)
 	if alive:
@@ -632,12 +641,24 @@ func _hud_visible(on: bool) -> void:
 		_touch.visible = on and (SettingsManager.uses_touch() or controls.device == "touch")
 
 
-## Offline la pausa ferma davvero la simulazione; online il mondo continua.
+## Offline la pausa ferma davvero la simulazione; online il mondo continua. Chi ospita ed è da solo
+## può fermarlo, ma se entra qualcuno il mondo riparte.
 func _freeze(on: bool) -> void:
-	if NetworkManager.server and client and not NetworkManager.is_shared():
+	if NetworkManager.server and client and NetworkManager.is_shared():
+		NetworkManager.server.paused = on
+		client.process_mode = Node.PROCESS_MODE_DISABLED if NetworkManager.server.held() else Node.PROCESS_MODE_INHERIT
+	elif NetworkManager.server and client:
 		var m := Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
 		NetworkManager.server.process_mode = m
 		client.process_mode = m
+
+
+## Qualcuno è entrato mentre il mondo era fermo: si riparte.
+func _thaw() -> void:
+	if client and client.process_mode == Node.PROCESS_MODE_DISABLED and NetworkManager.is_shared() and NetworkManager.server and not NetworkManager.server.held():
+		client.process_mode = Node.PROCESS_MODE_INHERIT
+		if panel_id == "pause":
+			open_panel("pause")
 
 
 func edit_touch() -> void:
@@ -842,8 +863,13 @@ func _on_event(e: Dictionary) -> void:
 				AccountManager.refresh()
 		"error":
 			SceneManager.check({"error": e.error})
+		"joined":
+			SceneManager.toast(tr("PLAY_JOINED") % Blueprint.clean_name(str(e.get("n", ""))), "user_plus")
+		"gone":
+			SceneManager.toast(tr("PLAY_GONE") % Blueprint.clean_name(str(e.get("n", ""))), "exit", UI.MUTED)
 		"shutdown":
-			SceneManager.toast(tr("SERVER_CLOSING"), "warning", UI.WARN)
+			if not NetworkManager.is_shared() or NetworkManager.kind == NetworkManager.Kind.ONLINE:
+				SceneManager.toast(tr("SERVER_CLOSING"), "warning", UI.WARN)
 
 
 func _await_body() -> void:

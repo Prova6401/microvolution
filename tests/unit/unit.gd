@@ -154,6 +154,62 @@ func t_stats() -> bool:
 
 # --- economia locale -----------------------------------------------------------------------
 
+## Con «Gioca» chi ospita è uno sconosciuto: ricompense e mondi strani non devono fare danni.
+func t_stranger_host() -> bool:
+	var so_far := {"since": Time.get_ticks_msec(), "dna": 0, "xp": 0}
+	var cap := int(Catalog.num("economy/max_commit_dna"))
+	var got := AccountBridgeFriends.clean_reward({"dna": 1e12, "xp": INF, "counters": {"kills": 3.0, "falso": "x", "enorme": 1e30, "sotto": -5.0}, "discoveries": ["surface", "luna", 7, "surface"], "creature": "c_1"}, so_far)
+	ok("DNA limitato", got.dna == cap, got.dna)
+	ok("numeri impossibili scartati", got.xp == 0 and not got.counters.has("falso") and not got.counters.has("sotto") and got.counters.enorme <= 1e6, got)
+	ok("scoperte solo di ambienti veri", got.discoveries == ["surface"], got.discoveries)
+	ok("il limite vale per tutta la partita", AccountBridgeFriends.clean_reward({"dna": 4000}, so_far).dna == 0)
+	so_far.since -= 600000
+	ok("dopo dieci minuti c'è di nuovo spazio", AccountBridgeFriends.clean_reward({"dna": 1500}, so_far).dna == 1500)
+	for junk: Variant in [null, [], "x", {}, {"counters": [], "discoveries": {}, "dna": {}}]:
+		ok("ricompensa malformata", AccountBridgeFriends.clean_reward(junk, so_far).dna == 0, junk)
+	var w := {"seed": 5.0, "radius": Catalog.stage(0).radius, "stage": 0.0, "biome": "surface"}
+	ok("mondo normale accettato", GameClient._world_ok(w))
+	ok("mare accettato", GameClient._world_ok({"seed": 5.0, "radius": Catalog.stage(1).radius, "stage": 1.0, "biome": "surface"}))
+	for bad: Dictionary in [{"radius": 1e9}, {"radius": NAN}, {"radius": "x"}, {"stage": 9.0}, {"stage": -1.0}, {"biome": "luna"}, {"biome": 3}, {"seed": null}]:
+		var x := w.duplicate()
+		x.merge(bad, true)
+		ok("mondo impossibile rifiutato", not GameClient._world_ok(x), bad)
+	return true
+
+
+## Copia in rete: il registro deve sempre tornare con il saldo, anche dopo migliaia di partite.
+func t_cloud_doc() -> bool:
+	var sum := func(d: Dictionary) -> int: return d.ledger.reduce(func(n: int, e: Dictionary) -> int: return n + int(e.amount), 0)
+	var acc := LocalAccount.fresh("Nilo")
+	ok("profilo nuovo non scritto su disco", acc.d.name == "Nilo" and acc.d.dna == 2000)
+	for i in 1700:
+		acc.record(3, "match", "gameplay", "m%d" % i)
+	acc.buy(["spike_short"])
+	ok("registro contenuto", acc.d.ledger.size() <= 1501, acc.d.ledger.size())
+	ok("la somma torna", sum.call(acc.d) == acc.d.dna and acc.d.ledger.filter(func(e: Dictionary) -> bool: return e.type == "grant").size() == 1, [sum.call(acc.d), acc.d.dna])
+	acc.save_creature(Blueprint.default_creature("Una"), true)
+	var doc := acc.cloud_doc()
+	ok("niente versioni precedenti nella copia", not doc.has("history") and acc.d.has("history"))
+	ok("copia sotto il limite del servizio", JSON.stringify(doc).length() < 900000, JSON.stringify(doc).length())
+	var back := LocalAccount.new()
+	ok("andata e ritorno", back.read(JSON.parse_string(JSON.stringify(doc))) and back.d.dna == acc.d.dna and back.d.creatures.size() == 1 and back.d.has("history"))
+	ok("uguali: nessun conflitto", CloudAccount.contains(back.d, acc.d) and CloudAccount.contains(acc.d, back.d))
+	acc.commit("altro:1", {"dna": 5, "xp": 9, "counters": {}, "discoveries": [], "creature": ""})
+	ok("chi ha giocato di più contiene l'altro", CloudAccount.contains(acc.d, back.d) and not CloudAccount.contains(back.d, acc.d))
+	back.commit("qui:1", {"dna": 5, "xp": 9, "counters": {}, "discoveries": [], "creature": ""})
+	ok("giocato da entrambe le parti: si chiede", not CloudAccount.contains(acc.d, back.d) and not CloudAccount.contains(back.d, acc.d))
+	# Profili della 0.3.0: le voci più vecchie erano state tolte e la somma non tornava.
+	var old: Dictionary = acc.d.duplicate(true)
+	old.ledger = old.ledger.filter(func(e: Dictionary) -> bool: return e.idem != "match:earlier")
+	old.ledger.append({"id": "x", "amount": 0, "type": "match", "reason": "gameplay", "created_at": 1.0, "balance_before": 0, "balance_after": 0, "idem": "x"})
+	var fixed := LocalAccount.new()
+	ok("vecchio registro riparato", sum.call(old) != old.dna and fixed.read(old) and sum.call(fixed.d) == fixed.d.dna, [sum.call(old), old.dna])
+	for junk: Variant in [null, [], {}, {"dna": 5, "xp": 1, "ledger": {}}, acc.d.merged({"creatures": [3]}, true), acc.d.merged({"dna": "tanti"}, true), acc.d.merged({"ledger": [{}]}, true)]:
+		ok("profilo malformato rifiutato", not LocalAccount.new().read(junk))
+	ok("password mai in chiaro", CloudAccount._seal("Nilo", "segreta123").length() == 64 and CloudAccount._seal(" NILO", "segreta123") == CloudAccount._seal("nilo", "segreta123") and CloudAccount._seal("altro", "segreta123") != CloudAccount._seal("nilo", "segreta123"))
+	return true
+
+
 func t_local_economy() -> bool:
 	var acc := LocalAccount.new()
 	acc.create("Nilo")

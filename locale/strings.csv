@@ -16,8 +16,13 @@ AB_JET_D,Scatto improvviso in avanti.,Sudden forward burst.
 AB_SHOCK,Scarica,Shock
 AB_SHOCK_D,Stordisce e ferisce chi ti sta vicino.,Stuns and damages nearby creatures.
 ACCEPT,Accetta,Accept
+ACC_CLOUD_TITLE,Account: %s,Account: %s
+ACC_CLOUD_WHY,"Con un account ritrovi creature, DNA e livello su qualsiasi dispositivo, anche se cambi telefono. I progressi che hai già vengono con te.","With an account you find your creatures, DNA and level on any device, even if you change phone. The progress you already have comes with you."
 ACC_CODE,Codice di recupero,Recovery code
 ACC_CREATED,Account online creato,Online account created
+ACC_DELETE,Cancella l'account,Delete account
+ACC_DELETED,Account cancellato,Account deleted
+ACC_DELETE_TEXT,"Nome utente, password e progressi salvati in rete vengono cancellati per sempre. I progressi restano solo su questo dispositivo. Scrivi la password per confermare.","Username, password and progress saved online are deleted forever. Your progress stays only on this device. Type your password to confirm."
 ACC_FORGOT,Password dimenticata?,Forgot password?
 ACC_FULL_TEXT,Puoi accedere da qualsiasi dispositivo.,You can sign in from any device.
 ACC_FULL_TITLE,Account registrato,Registered account
@@ -25,14 +30,14 @@ ACC_GUEST_TEXT,È legato a questo dispositivo. Registralo per non perderlo.,It i
 ACC_GUEST_TITLE,Account ospite,Guest account
 ACC_LINKS,Collegamenti esterni,External links
 ACC_LINKS_TEXT,"Steam, Google e Apple non sono collegabili in questa versione: servono le credenziali da sviluppatore delle rispettive piattaforme.","Steam, Google and Apple can't be linked in this version: they need developer credentials from each platform."
-ACC_LOCAL_TEXT,I progressi restano su questo dispositivo.,Your progress stays on this device.
-ACC_LOCAL_TITLE,Stai usando il profilo offline,You are using the offline profile
+ACC_LOCAL_TEXT,I progressi sono solo su questo dispositivo.,Your progress is only on this device.
+ACC_LOCAL_TITLE,Non hai ancora un account,You don't have an account yet
 ACC_LOGIN_GO,Accedi,Sign in
 ACC_LOGIN_TEXT,Usa il tuo account Microvolution.,Use your Microvolution account.
 ACC_LOGIN_TITLE,Accedi,Sign in
 ACC_LOGOUT,Esci dall'account,Sign out
 ACC_LOGOUT_GUEST,Attenzione: senza registrazione non potrai più recuperare questo account ospite.,Warning: without registering you will not be able to recover this guest account.
-ACC_LOGOUT_TEXT,Potrai rientrare con nome utente e password.,You can sign back in with your username and password.
+ACC_LOGOUT_TEXT,I progressi vengono salvati in rete e tolti da questo dispositivo. Potrai rientrare con nome utente e password.,Your progress is saved online and removed from this device. You can sign back in with your username and password.
 ACC_NEW_PASSWORD,Nuova password,New password
 ACC_PASSWORD,Password,Password
 ACC_PASSWORD_HINT,"Almeno 8 caratteri. Il gioco salva solo un'impronta protetta, mai la password.","At least 8 characters. The game stores only a protected hash, never the password."
@@ -104,6 +109,7 @@ BLOCKED,Bloccati,Blocked
 BLOCK_TEXT,"Non potrà inviarti richieste, inviti o messaggi.","They won't be able to send you requests, invites or messages."
 BLOCK_TITLE,Bloccare %s?,Block %s?
 BOARDS_EMPTY,Ancora nessun risultato,No results yet
+BOARDS_JOIN,Per comparire in classifica crea un account dal pannello Account.,To appear on the leaderboards create an account from the Account tab.
 BOARDS_OFFLINE,Le classifiche richiedono un account online,Leaderboards need an online account
 BOOT_SKIP,Premi per saltare,Press to skip
 BOSS_NAME,Grande predatore,Great predator
@@ -148,6 +154,19 @@ CHANGE,Cambia,Change
 CLAIM,Riscuoti,Claim
 CLAIMED,Premio riscosso,Reward claimed
 CLOSE,Chiudi,Close
+CLOUD_CHOOSE,Scegli,Choose
+CLOUD_CONFLICT,Scegli quali progressi tenere,Choose which progress to keep
+CLOUD_EXPIRED,Accedi di nuovo per salvare in rete,Sign in again to save online
+CLOUD_OFFLINE,Senza rete: salvo appena torna,No network: will save when it's back
+CLOUD_PICK_CREATURES,%d creature,%d creatures
+CLOUD_PICK_DEVICE,Tieni quelli di qui,Keep this device's
+CLOUD_PICK_NET,Tieni quelli in rete,Keep the online ones
+CLOUD_PICK_TEXT,Su questo dispositivo e nel tuo account ci sono progressi diversi. Quelli che non scegli vengono sostituiti.,This device and your account hold different progress. The one you don't pick gets replaced.
+CLOUD_PICK_TITLE,Quali progressi vuoi tenere?,Which progress do you want to keep?
+CLOUD_REFUSED,Progressi non accettati dal servizio,Progress not accepted by the service
+CLOUD_SAVED,Progressi salvati in rete,Progress saved online
+CLOUD_SAVE_NOW,Salva adesso,Save now
+CLOUD_WAITING,Salvataggio in rete…,Saving online…
 COLORS_BO,Blu e arancio,Blue and orange
 COLORS_DEFAULT,Verde e rosso,Green and red
 COLOR_APP,Arti,Limbs
@@ -285,6 +304,9 @@ ERR_BP_OWNED,Usi parti non ancora sbloccate,You are using parts you haven't unlo
 ERR_BP_PART,Una parte non è valida,One part is not valid
 ERR_BP_SIZE,Creatura troppo grande da salvare,Creature too large to save
 ERR_BP_VERSION,Creata con una versione più recente del gioco,Made with a newer version of the game
+ERR_CLOUD_CONFLICT,Prima scegli quali progressi tenere,First choose which progress to keep
+ERR_CLOUD_DATA,Questi progressi non risultano coerenti e non sono stati salvati in rete,This progress doesn't add up and was not saved online
+ERR_CLOUD_UNSAVED,"Non riesco a salvare i progressi in rete: riprova quando sei collegato, così non perdi nulla","Can't save your progress online: try again when connected, so you lose nothing"
 ERR_COMMIT,Ricompense rifiutate,Rewards rejected
 ERR_CONNECT,Impossibile collegarsi al server,Can't connect to the server
 ERR_CONNECTION_LOST,Connessione persa,Connection lost
@@ -309,7 +331,7 @@ ERR_LOGIN,Nome utente o password errati,Wrong username or password
 ERR_MISSION,Missione non trovata,Mission not found
 ERR_MISSION_CLAIMED,Premio già riscosso,Reward already claimed
 ERR_MISSION_PROGRESS,Missione non ancora completata,Mission not completed yet
-ERR_NETWORK,Servizio online non raggiungibile,Online service unreachable
+ERR_NETWORK,Non riesco a collegarmi: controlla la connessione a Internet,Can't connect: check your Internet connection
 ERR_NOT_FOUND,Non trovato,Not found
 ERR_NOT_FRIENDS,Puoi invitare solo gli amici,You can only invite friends
 ERR_NOT_LEADER,Solo il leader può farlo,Only the leader can do this
@@ -320,12 +342,13 @@ ERR_ONLINE_ONLY,Serve un account online,You need an online account
 ERR_PARTY_CODE,Codice party non valido,Invalid party code
 ERR_PARTY_FULL,Il party è pieno,The party is full
 ERR_PASSWORD,La password deve avere almeno 8 caratteri,The password needs at least 8 characters
+ERR_PASSWORD_WRONG,Password errata,Wrong password
 ERR_PRIVACY,Questo giocatore non accetta richieste,This player doesn't accept requests
 ERR_QUERY,Scrivi un codice o un nome,Type a code or a name
 ERR_RATE,Troppe richieste: attendi un momento,Too many requests: wait a moment
 ERR_RECOVERY,Codice di recupero errato,Wrong recovery code
 ERR_REPLACED,Hai effettuato l'accesso da un'altra finestra,You signed in from another window
-ERR_ROOMS_DOWN,Il servizio delle stanze non risponde: riprova tra poco,The room service isn't answering: try again shortly
+ERR_ROOMS_DOWN,Il servizio in rete non risponde: riprova tra poco,The online service isn't answering: try again shortly
 ERR_ROOM_CODE,Il codice deve avere da 4 a 12 lettere o numeri,The code needs 4 to 12 letters or digits
 ERR_ROOM_LOST,La stanza si è appena chiusa: riprova,The room just closed: try again
 ERR_ROUTE,Funzione non disponibile sul server,Feature not available on the server
@@ -336,7 +359,7 @@ ERR_SERVER_ID,Server non valido,Invalid server
 ERR_SESSION,Sessione non valida,Invalid session
 ERR_SIZE,Dati troppo grandi,Data too large
 ERR_SLOTS,Hai raggiunto il numero massimo di creature,You reached the maximum number of creatures
-ERR_STAT,Classifica non valida,Invalid leaderboard
+ERR_STAT,Classifica inesistente,No such leaderboard
 ERR_STORE_OFF,I pagamenti non sono ancora attivi: non ti è stato addebitato nulla e non è stato aggiunto nulla.,Payments are not active yet: nothing was charged and nothing was added.
 ERR_STORE_UNAVAILABLE,Acquisti non attivi,Purchases not active
 ERR_TICKET,Accesso al server scaduto: riprova,Server access expired: try again
@@ -399,7 +422,7 @@ FR_CONNECT,Mi collego a chi ospita...,Connecting to the host...
 FR_COOP,In squadra (max 5),As a team (max 5)
 FR_ENTER,Entra,Join
 FR_HOST_IS,Ospita: %s,Host: %s
-FR_HOST_LEFT,Chi ospitava è uscito: rientro nella stanza,The host left: rejoining the room
+FR_HOST_LEFT,Chi ospitava è uscito: la partita continua,The host left: the match goes on
 FR_HOW,"Mettetevi d'accordo su un codice e inseritelo tutti. Il primo che entra ospita la partita, gli altri lo raggiungono. Se chi ospita esce, un altro prende il suo posto.","Agree on a code and have everyone enter it. The first one in hosts the match and the others join. If the host leaves, someone else takes over."
 FR_NEW_CODE,Crea un codice casuale,Make a random code
 FR_NO_WEB,Dal browser non si può giocare con gli amici: serve la versione per computer o telefono.,Friends matches don't work in the browser: use the desktop or phone version.
@@ -516,14 +539,17 @@ MISSION_W_HUNT,Sconfiggi 40 creature,Defeat 40 creatures
 MISSION_W_PARTY,Ottieni 1.500 XP in party,"Earn 1,500 XP in a party"
 MODE_BROWSER,Elenco server,Server browser
 MODE_BROWSER_D,"Scegli regione, bioma e giocatori","Choose region, biome and players"
-MODE_FRIENDS,Gioca con gli amici,Play with friends
-MODE_FRIENDS_D,"Stesso codice, stesso mondo: il primo che entra ospita","Same code, same world: the first one in hosts"
+MODE_FRIENDS,Amici,Friends
+MODE_FRIENDS_D,Partita privata: entra solo chi ha il tuo codice,Private match: only people with your code can join
 MODE_NEEDS_ONLINE,Serve un account online: bastano pochi secondi,Needs an online account: it takes a few seconds
 MODE_OFFLINE,Avventura offline,Offline adventure
 MODE_OFFLINE_D,"Contro i bot, senza connessione","Against bots, no connection needed"
 MODE_OFFLINE_ONLINE_D,Allenamento contro i bot: con un account online non dà DNA né XP.,Training against bots: with an online account it gives no DNA or XP.
 MODE_PARTY,Gioca con amici,Play with friends
 MODE_PARTY_D,Party da 2 a 5 con bonus XP,Parties of 2 to 5 with XP bonus
+MODE_PLAY,Gioca,Play
+MODE_PLAY_D,"Entri nella partita di chi sta già giocando. Se non c'è nessuno la apri tu, e gli altri ti raggiungono.","Join whoever is already playing. If nobody is, you open the match and others join you."
+MODE_PLAY_SOLO_D,Giochi da solo contro i bot. Per incontrare altri giocatori attiva «Partita aperta» nelle impostazioni.,"You play alone against bots. To meet other players turn on ""Open match"" in settings."
 MODE_QUICK,Partita rapida,Quick play
 MODE_QUICK_D,Entra nel server migliore per te,Join the best server for you
 MODE_SANDBOX,Sandbox,Sandbox
@@ -564,8 +590,8 @@ ONB_GUEST,Gioca subito online,Play online now
 ONB_GUEST_TEXT,"Account ospite, registrabile in seguito senza perdere nulla","Guest account, you can register later without losing anything"
 ONB_LANGUAGE,Scegli la lingua,Choose your language
 ONB_LANGUAGE_NOTE,Potrai cambiarla quando vuoi dalle impostazioni.,You can change it any time in settings.
-ONB_LOCAL,Gioca offline,Play offline
-ONB_LOCAL_TEXT,"Serve solo un nome utente, nessuna registrazione","Just pick a username, no sign-up"
+ONB_LOCAL,Gioca,Play
+ONB_LOCAL_TEXT,"Serve solo un nome utente, nessuna password","Just pick a username, no password"
 ONB_LOGIN,Ho già un account,I already have an account
 ONB_LOGIN_TEXT,Accedi con nome utente e password,Sign in with username and password
 ONB_NAME,Come ti chiami?,What's your name?
@@ -575,6 +601,8 @@ ONB_OFFLINE_TEXT,"Il tuo account online è al sicuro. Riprova, oppure gioca con 
 ONB_ONLINE_NO,Servizio online non raggiungibile: puoi giocare offline e passare online più tardi,Online service unreachable: you can play offline and go online later
 ONB_ONLINE_OK,Servizio online disponibile,Online service available
 ONB_PLAY_LOCAL,Gioca offline,Play offline
+ONB_REGISTER,Crea un account,Create an account
+ONB_REGISTER_TEXT,Nome utente e password: ritrovi i progressi su ogni dispositivo,Username and password: your progress follows you on every device
 OPEN,Apri,Open
 OWNED,Disponibile,Available
 PALETTE_BLOOM,Fioritura,Bloom
@@ -717,6 +745,7 @@ PAT_ROT,Rotazione,Rotation
 PAT_SCALE,Scala,Scale
 PAT_SEED,Variazione,Seed
 PAT_WARP,Deformazione,Warp
+PAUSE_ALONE,"La partita è ferma. Se entra qualcuno, riparte da sola.","The match is paused. If someone joins, it resumes by itself."
 PAUSE_OFFLINE,La partita è ferma.,The match is paused.
 PAUSE_ONLINE,Online il mondo continua: la tua creatura resta ferma ma vulnerabile.,Online the world keeps moving: your creature stands still but can be hurt.
 PAUSE_TITLE,Pausa,Paused
@@ -730,6 +759,15 @@ PING_HELP,Aiuto,Help
 PING_HINT,Latenza misurata nella tua ultima partita su questo server,Latency measured in your last match on this server
 PING_MARK,Segnale,Marker
 PING_RETREAT,Ritirata,Retreat
+PLAY_ALONE,Per ora ci sei solo tu.,It's just you for now.
+PLAY_GONE,%s è uscito,%s left
+PLAY_JOINED,%s è entrato in partita,%s joined the match
+PLAY_OPEN,Partita aperta,Open match
+PLAY_OPEN_D,Partita aperta: chi preme «Gioca» può entrare qui.,"Open match: anyone who presses ""Play"" can join."
+PLAY_OPEN_N,Partita aperta  ·  %d giocatori,Open match  ·  %d players
+PLAY_SEARCH,Cerco una partita aperta…,Looking for an open match…
+PLAY_SOLO,Rete non raggiungibile: giochi da solo,Network unreachable: you're playing alone
+PLAY_WHO,Giocatori,Players
 PLEASE_WAIT,Un momento…,One moment…
 PRESENCE_EDITOR,Nell'editor,In the editor
 PRESENCE_GAME,In partita,In game
@@ -838,6 +876,8 @@ SET_MOTION_HINT,Meno animazioni e nessuna scossa della camera,Fewer animations a
 SET_MOVE_HINT,"Con ""Segui il cursore"" i tasti di movimento funzionano comunque.","With ""Follow cursor"" the movement keys still work."
 SET_MOVE_MODE,Movimento,Movement
 SET_MUTE_UNFOCUSED,Silenzia quando la finestra non è attiva,Mute when the window is not active
+SET_OPEN_GAME,Partita aperta,Open match
+SET_OPEN_GAME_D,Quando premi «Gioca» gli altri possono entrare. Il collegamento è diretto: chi entra può vedere il tuo indirizzo Internet.,"When you press ""Play"" others can join. The connection is direct: people who join can see your Internet address."
 SET_PRESS,Premi…,Press…
 SET_QUALITY,Qualità,Quality
 SET_QUALITY_NOW,In uso: %s,In use: %s

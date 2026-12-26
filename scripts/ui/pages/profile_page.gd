@@ -92,21 +92,23 @@ func _tab_matches(v: VBoxContainer) -> void:
 		return
 	for m: Dictionary in rows:
 		var local: bool = m.server_id == "offline"
-		v.add_child(MenuPage.row("offline" if local else "server", tr("MODE_OFFLINE") if local else str(m.server_id), "%s · %s" % [_when(m.started_at), LocalizationManager.duration((float(m.updated_at) - float(m.started_at)) / 1000.0)], [UI.label(tr("MASS_N") % LocalizationManager.number(float(m.max_mass)), "small"), UI.label(tr("KILLS_N") % int(m.kills), "small", UI.MUTED), UI.label("+%d XP" % int(m.xp), "small", UI.ACCENT_2), MenuPage.dna_label(int(m.dna), true)]))
+		v.add_child(MenuPage.row("play" if local else "server", tr("LEDGER_MATCH") if local else str(m.server_id), "%s · %s" % [_when(m.started_at), LocalizationManager.duration((float(m.updated_at) - float(m.started_at)) / 1000.0)], [UI.label(tr("MASS_N") % LocalizationManager.number(float(m.max_mass)), "small"), UI.label(tr("KILLS_N") % int(m.kills), "small", UI.MUTED), UI.label("+%d XP" % int(m.xp), "small", UI.ACCENT_2), MenuPage.dna_label(int(m.dna), true)]))
 	if rows.is_empty():
 		v.add_child(UI.empty_state("history", "MATCHES_EMPTY"))
 
 
 func _tab_boards(v: VBoxContainer) -> void:
-	if AccountManager.mode != AccountManager.Mode.ONLINE:
+	var online := AccountManager.mode == AccountManager.Mode.ONLINE
+	if AccountManager.dedicated() and not online:
 		v.add_child(UI.empty_state("offline", "BOARDS_OFFLINE"))
 		return
 	var seg := Segmented.new([["global", "SCOPE_GLOBAL"], ["friends", "NAV_FRIENDS"]], scope, true)
+	seg.visible = online
 	seg.selected.connect(func(s: String) -> void:
 		scope = s
 		rebuild())
 	var picks := UI.flow(6)
-	for b: String in BOARDS:
+	for b: String in BOARDS if online else BOARDS.slice(0, -1):
 		var btn := UI.button("PSTAT_" + b.to_upper(), "", "primary" if b == board else "normal", func() -> void:
 			board = b
 			rebuild())
@@ -114,6 +116,8 @@ func _tab_boards(v: VBoxContainer) -> void:
 		picks.add_child(btn)
 	UI.expand(picks)
 	v.add_child(UI.hbox(UI.S3, [picks, seg]))
+	if not online and not AccountManager.cloud.linked():
+		v.add_child(UI.label("BOARDS_JOIN", "small", UI.MUTED, true))
 	var res := await AccountManager.leaderboard(board, scope)
 	if not is_instance_valid(v):
 		return
@@ -128,7 +132,40 @@ func _tab_boards(v: VBoxContainer) -> void:
 		v.add_child(UI.empty_state("trophy", "BOARDS_EMPTY"))
 
 
+## Account in rete (Supabase): i progressi restano qui e una copia segue il giocatore su ogni dispositivo.
+func _cloud_account(v: VBoxContainer) -> void:
+	var cloud := AccountManager.cloud
+	if not cloud.linked():
+		v.add_child(MenuPage.row("offline", "ACC_LOCAL_TITLE", "ACC_LOCAL_TEXT"))
+		v.add_child(UI.label("ACC_CLOUD_WHY", "body", UI.MUTED, true))
+		v.add_child(UI.hbox(UI.S3, [UI.button("ONB_REGISTER", "user_plus", "primary", func() -> void:
+			if await AccountForms.open("register"):
+				SceneManager.toast(tr("ACC_REGISTERED"), "check")), UI.button("ONB_LOGIN", "globe", "normal", func() -> void:
+			if await AccountForms.open("login"):
+				SceneManager.go("menu", {}))]))
+		return
+	var look := AccountForms.status()
+	var acts := []
+	match cloud.state:
+		CloudAccount.State.EXPIRED: acts.append(UI.button("ACC_LOGIN_GO", "globe", "primary", func() -> void: await AccountForms.open("login")))
+		CloudAccount.State.CONFLICT: acts.append(UI.button("CLOUD_CHOOSE", "", "primary", AccountForms.resolve))
+		CloudAccount.State.WAITING, CloudAccount.State.OFFLINE, CloudAccount.State.REFUSED: acts.append(UI.button("CLOUD_SAVE_NOW", "reset", "normal", func() -> void:
+			if not await cloud.push() and cloud.state != CloudAccount.State.CONFLICT:
+				SceneManager.check({"error": "ERR_CLOUD_DATA" if cloud.state == CloudAccount.State.REFUSED else "ERR_NETWORK"})))
+	v.add_child(MenuPage.row(look[1], tr("ACC_CLOUD_TITLE") % cloud.username, tr(look[0]) + "\n" + tr("ACC_FULL_TEXT"), acts, look[2]))
+	v.add_child(UI.label("ACC_LINKS", "heading"))
+	v.add_child(UI.label("ACC_LINKS_TEXT", "small", UI.MUTED, true))
+	v.add_child(UI.hbox(UI.S3, [UI.button("ACC_LOGOUT", "exit", "normal", func() -> void:
+		if await SceneManager.confirm("ACC_LOGOUT", "ACC_LOGOUT_TEXT", "ACC_LOGOUT", true):
+			SceneManager.check(await AccountManager.logout())), UI.button("ACC_DELETE", "trash", "danger", func() -> void:
+		if await AccountForms.erase():
+			SceneManager.toast(tr("ACC_DELETED"), "check"))]))
+
+
 func _tab_account(v: VBoxContainer) -> void:
+	if not AccountManager.dedicated():
+		_cloud_account(v)
+		return
 	var online := AccountManager.mode == AccountManager.Mode.ONLINE
 	var guest: bool = AccountManager.profile.get("guest", true)
 	if not online:
