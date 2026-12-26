@@ -2,12 +2,15 @@ class_name FriendsRoom
 extends Node
 ## Partita ospitata da un giocatore. Con un codice (amici) il primo che entra ospita e gli altri si collegano a lui;
 ## con play() si entra nella partita aperta di chi sta già giocando oppure se ne apre una.
-## Il servizio esterno fa solo da rubrica (chi ospita e a quale indirizzo): il gioco passa da PC a PC.
+## Il servizio esterno fa solo da rubrica (chi ospita e a quale indirizzo): il gioco passa da un dispositivo all'altro.
+## Se le due reti rifiutano il collegamento diretto, o nel browser, passa dal punto di appoggio (TransportRelay).
 
 signal status(text: String)
 
 const TRIES := 4
 const BUSY := "BUSY"                 ## porta locale occupata nel frattempo: si riprova subito
+const RELAY_AFTER := 1200            ## ms di tentativi diretti dopo i quali si prepara anche il punto di appoggio
+const DIRECT_MAX := 4000             ## se il punto di appoggio è pronto, dopo questo tempo si smette di cercare la strada diretta
 
 var code := ""
 var role := ""                      ## "", "host", "guest"
@@ -19,6 +22,7 @@ var home := ""                      ## solo dopo un cambio di host: codice noto 
 
 var _cfg: Dictionary
 var _peer := Crypto.new().generate_random_bytes(16).hex_encode()
+var _key := Crypto.new().generate_random_bytes(16).hex_encode()      ## chiave della nostra stanza sul punto di appoggio
 var _addr := {}
 var _info := {}
 var _stun := []
@@ -29,6 +33,7 @@ var _stun_timer := 0.0
 var _busy := false
 var asleep := false                 ## telefono in pausa: la stanza passa a chi continua a giocare
 var _closed := false
+static var _hard_until := 0         ## da poco la strada diretta non ha funzionato: fino ad allora si va subito al punto di appoggio
 var _spare := ""                    ## punto di ritrovo della successione, tenuto aperto ancora un po' per chi arriva tardi
 var _spare_until := 0
 
@@ -115,6 +120,9 @@ func play(player: String, info: Dictionary, skip: Array = []) -> Dictionary:
 
 ## Porta libera e indirizzi con cui gli altri ci vedono. false se nel frattempo si è annullato.
 func _locate() -> bool:
+	if OS.has_feature("web"):      # il browser non può ricevere collegamenti: solo punto di appoggio
+		_addr = {"pub": "", "sym": true, "lan": [], "v6": "", "relay": TransportRelay.room_of(_key)}
+		return not _closed
 	for attempt in 4:
 		port = NatProbe.free_port(int(_cfg.port) if attempt < 2 else 0)
 		_addr = await NatProbe.discover(get_tree(), port, _cfg.stun)
@@ -123,6 +131,8 @@ func _locate() -> bool:
 	_addr.erase("busy")
 	_stun = _addr.stun
 	_addr.erase("stun")
+	if TransportRelay.service() != "":
+		_addr["relay"] = TransportRelay.room_of(_key)
 	return not _closed
 
 
@@ -134,41 +144,77 @@ func _take(res: Dictionary, player: String, patience: float) -> Dictionary:
 	if not res.ok:
 		return res
 	if res.role == "host":
-		var t := TransportPeer.listen_enet(port, 16)
-		if t == null:
-			await _rpc_call("mv_room_leave", {"p_code": code, "p_peer": _peer})
-			return {"ok": false, "error": BUSY}
-		_listen = t
+		var links: Array[Transport] = []
+		if not OS.has_feature("web"):
+			_listen = TransportPeer.listen_enet(port, 16)
+			if _listen == null:
+				await _rpc_call("mv_room_leave", {"p_code": code, "p_peer": _peer})
+				return {"ok": false, "error": BUSY}
+			links.append(_listen)
+			if not OS.has_environment("MV_NO_UPNP") and SettingsManager.read("upnp"):
+				_opener = PortOpener.new()
+				_opener.open(port)
+		if TransportRelay.service() != "":
+			links.append(TransportRelay.host(_key))
 		role = "host"
 		host_name = player
-		if not OS.has_environment("MV_NO_UPNP") and SettingsManager.read("upnp"):
-			_opener = PortOpener.new()
-			_opener.open(port)
-		return {"ok": true, "role": "host", "transport": t}
+		return {"ok": true, "role": "host", "links": links}
 	host_name = Blueprint.clean_name(str(res.host.get("name", "")))
 	status.emit("FR_CONNECT")
-	for target: Array in _candidates(res.host.addr, patience):
+	var info: Dictionary = res.host.info if res.host.get("info") is Dictionary else {}
+	var room: Variant = (res.host.addr as Dictionary).get("relay", "") if res.host.get("addr") is Dictionary else ""
+	var can_relay := TransportRelay.service() != "" and TransportRelay.is_room(room)
+	var relay: TransportRelay = null
+	var start := Time.get_ticks_msec()
+	var hurry: bool = start < _hard_until or (_addr.get("sym", false) and can_relay and res.host.addr.get("sym", false) and str(res.host.addr.get("upnp", "")) == "" and str(_addr.get("v6", "")) == "")
+	if hurry and can_relay:
+		relay = TransportRelay.join(room)
+	var settled := func() -> bool: return relay != null and relay.status() == 1 and Time.get_ticks_msec() - start > (400 if hurry else DIRECT_MAX)
+	for target: Array in _candidates(res.host.addr, patience) if not OS.has_feature("web") else []:
+		if settled.call():
+			break
 		var url := "enet://%s?local=%d" % [target[0], port]
 		var t := TransportPeer.connect_url(url)
 		if t == null:
+			if relay:
+				relay.close()
 			return {"ok": false, "error": BUSY}
 		var end := Time.get_ticks_msec() + int(float(target[1]) * 1000.0)
-		while t.status() == 0 and Time.get_ticks_msec() < end and not _closed:
+		while t.status() == 0 and Time.get_ticks_msec() < end and not _closed and not settled.call():
 			t.poll()
+			if relay:
+				relay.poll()
+			elif can_relay and Time.get_ticks_msec() - start > RELAY_AFTER:
+				relay = TransportRelay.join(room)
 			await get_tree().process_frame
-		if _closed:
-			t.close()
-			return {"ok": false, "error": "CANCEL"}
-		if t.status() == 1:
+		if _closed or t.status() == 1:
+			if relay:
+				relay.close()
+			if _closed:
+				t.close()
+				return {"ok": false, "error": "CANCEL"}
 			role = "guest"
-			var info: Variant = res.host.get("info", {})
-			return {"ok": true, "role": "guest", "transport": t, "url": url, "info": info if info is Dictionary else {}}
+			_hard_until = 0
+			return {"ok": true, "role": "guest", "transport": t, "url": url, "info": info}
 		t.close()
-	return {"ok": false, "error": "ERR_FRIENDS_NAT"}
+	if not can_relay:
+		return {"ok": false, "error": "ERR_FRIENDS_NAT"}
+	if relay == null:
+		relay = TransportRelay.join(room)
+	while relay.status() == 0 and not _closed:
+		relay.poll()
+		await get_tree().process_frame
+	if _closed or relay.status() == 2:
+		relay.close()
+		return {"ok": false, "error": "CANCEL" if _closed else ("ERR_RELAY_SPENT" if relay.why == TransportRelay.Why.SPENT else "ERR_FRIENDS_NAT")}
+	role = "guest"
+	_hard_until = Time.get_ticks_msec() + 600000
+	return {"ok": true, "role": "guest", "transport": relay, "url": "relay://" + str(room), "info": info}
 
 
+## Chi può giocare insieme: resta uguale tra versioni che si capiscono, cambia con le regole o con il formato di rete.
 static func _version() -> String:
-	return "%s-%d" % [ProjectSettings.get_setting("application/config/version"), Protocol.VERSION]
+	return "%s-%d" % [Catalog.balance.net.meets, Protocol.VERSION]
 
 
 ## Indirizzi da provare, in ordine, con il tempo concesso a ciascuno.
@@ -200,10 +246,10 @@ static func _is_address(a: String) -> bool:
 
 
 func _process(delta: float) -> void:
-	if role != "host" or _listen == null or asleep:
+	if role != "host" or asleep:
 		return
 	_stun_timer -= delta
-	if _stun_timer <= 0.0:
+	if _stun_timer <= 0.0 and _listen:
 		# Tiene aperta l'associazione sul router anche quando non è collegato nessuno.
 		_stun_timer = 15.0
 		for s: String in _stun:
@@ -255,8 +301,8 @@ func _beat() -> void:
 			_spare = ""
 		if _closed:
 			return
-	for g: Variant in res.get("guests", []) if res.ok else []:
-		if g is not Dictionary:
+	for g: Variant in res.get("guests", []) if res.ok and _listen else []:
+		if g is not Dictionary or g.get("lan") is not Array:
 			continue
 		# Pacchetti verso chi sta entrando: aprono il passaggio nel nostro router.
 		for a: String in [str(g.get("pub", "")), str(g.get("v6", ""))] + (g.get("lan", []) as Array).map(func(x: Variant) -> String: return str(x)):

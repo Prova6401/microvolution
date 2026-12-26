@@ -1,0 +1,20 @@
+name = "microvolution-relay"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = false          # l'indirizzo workers.dev mostrerebbe il nome dell'account: si passa da pages/
+preview_urls = false
+
+[vars]
+DAILY_MESSAGES = "1200000"      # 60.000 delle 100.000 richieste giornaliere gratuite (20 messaggi = 1 richiesta)
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RelayRoom"
+
+[[durable_objects.bindings]]
+name = "BUDGET"
+class_name = "RelayBudget"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RelayRoom", "RelayBudget"]

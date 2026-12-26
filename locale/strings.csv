@@ -371,7 +371,7 @@ ERR_DOCK_ZONE,Raggiungi una Camera Evolutiva,Reach an Evolution Chamber
 ERR_DRAINING,Il server sta per chiudere,The server is closing
 ERR_FORBIDDEN,Operazione non consentita,Not allowed
 ERR_FRIENDS_FULL,Troppi amici o richieste in attesa,Too many friends or pending requests
-ERR_FRIENDS_NAT,"Non riesco a raggiungere chi ospita: il router blocca il collegamento diretto. Provate a far entrare per primo un altro amico, oppure usate una rete virtuale come Radmin VPN o Tailscale.","Can't reach the host: a router is blocking the direct connection. Try having another friend enter first, or use a virtual network such as Radmin VPN or Tailscale."
+ERR_FRIENDS_NAT,Non riesco a raggiungere chi ospita. Controllate la connessione di entrambi e riprovate.,Can't reach the host. Check both connections and try again.
 ERR_FRIEND_CODE,Nessun giocatore ha questo codice,No player has this code
 ERR_FRIEND_GONE,La partita del tuo amico è finita,Your friend's match has ended
 ERR_FULL,Il server è pieno,The server is full
@@ -404,6 +404,7 @@ ERR_PRIVACY,Questo giocatore non accetta richieste,This player doesn't accept re
 ERR_QUERY,Scrivi un codice o un nome,Type a code or a name
 ERR_RATE,Troppe richieste: attendi un momento,Too many requests: wait a moment
 ERR_RECOVERY,Codice di recupero errato,Wrong recovery code
+ERR_RELAY_SPENT,"Le due reti non si parlano e il punto di appoggio ha finito lo spazio gratuito di oggi. Riprovate domani, oppure collegatevi alla stessa Wi-Fi.","These two networks can't talk directly and today's free relay allowance is used up. Try again tomorrow, or join the same Wi-Fi."
 ERR_REPLACED,Hai effettuato l'accesso da un'altra finestra,You signed in from another window
 ERR_ROOMS_DOWN,Il servizio in rete non risponde: riprova tra poco,The online service isn't answering: try again shortly
 ERR_ROOM_CODE,Il codice deve avere da 4 a 12 lettere o numeri,The code needs 4 to 12 letters or digits
@@ -506,7 +507,7 @@ FR_HOST_LEFT,Chi ospitava è uscito: la partita continua,The host left: the matc
 FR_HOW,"Mettetevi d'accordo su un codice e inseritelo tutti. Il primo che entra ospita la partita, gli altri lo raggiungono. Se chi ospita esce, un altro prende il suo posto.","Agree on a code and have everyone enter it. The first one in hosts the match and the others join. If the host leaves, someone else takes over."
 FR_NEW_CODE,Crea un codice casuale,Make a random code
 FR_NO_WEB,Dal browser non si può giocare con gli amici: serve la versione per computer o telefono.,Friends matches don't work in the browser: use the desktop or phone version.
-FR_PRIVACY,Il collegamento è diretto: chi conosce il codice può vedere l'indirizzo Internet di chi ospita. Dallo solo agli amici.,The connection is direct: anyone with the code can see the host's Internet address. Share it only with friends.
+FR_PRIVACY,"Quando si può, il collegamento è diretto: chi conosce il codice può vedere l'indirizzo Internet di chi ospita. Dallo solo agli amici.",Whenever possible the connection is direct: anyone with the code can see the host's Internet address. Share it only with friends.
 FR_RIVALS,Rivali (max 8),Rivals (max 8)
 FR_ROOM,Stanza,Room
 FR_ROOM_N,Stanza %s,Room %s
@@ -1019,7 +1020,7 @@ SET_MOVE_HINT,"Con ""Segui il cursore"" i tasti di movimento funzionano comunque
 SET_MOVE_MODE,Movimento,Movement
 SET_MUTE_UNFOCUSED,Silenzia quando la finestra non è attiva,Mute when the window is not active
 SET_OPEN_GAME,Partita aperta,Open match
-SET_OPEN_GAME_D,Quando premi «Gioca» gli altri possono entrare. Il collegamento è diretto: chi entra può vedere il tuo indirizzo Internet.,"When you press ""Play"" others can join. The connection is direct: people who join can see your Internet address."
+SET_OPEN_GAME_D,"Quando premi «Gioca» gli altri possono entrare. Se il collegamento è diretto, chi entra può vedere il tuo indirizzo Internet.","When you press ""Play"" others can join. If the connection is direct, people who join can see your Internet address."
 SET_PRESS,Premi…,Press…
 SET_QUALITY,Qualità,Quality
 SET_QUALITY_NOW,In uso: %s,In use: %s

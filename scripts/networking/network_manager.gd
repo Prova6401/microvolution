@@ -22,6 +22,17 @@ var _slept := 0.0                  ## quando il telefono di chi ospitava è anda
 var _relay := {}                   ## quanto ci ha accreditato chi ospita in questa sessione
 
 
+var _page_seen: JavaScriptObject
+
+
+func _ready() -> void:
+	if OS.has_feature("web"):
+		# Scheda nascosta: il browser ferma il gioco, come quando un telefono va in pausa.
+		_page_seen = JavaScriptBridge.create_callback(func(_args: Array) -> void:
+			get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED if JavaScriptBridge.eval("document.hidden", true) else NOTIFICATION_APPLICATION_RESUMED))
+		JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _page_seen)
+
+
 func version() -> String:
 	return ProjectSettings.get_setting("application/config/version")
 
@@ -107,7 +118,12 @@ func is_open() -> bool:
 
 
 static func can_open() -> bool:
-	return not OS.has_feature("web") and SettingsManager.read("open_game")
+	return can_share() and SettingsManager.read("open_game")
+
+
+## Dal browser si gioca con gli altri solo attraverso il punto di appoggio.
+static func can_share() -> bool:
+	return not OS.has_feature("web") or TransportRelay.service() != ""
 
 
 ## "Gioca". options: {stage, biome}; dopo l'uscita di chi ospitava anche {code, seed, mass}.
@@ -175,12 +191,13 @@ func _start_room(options: Dictionary, open: bool) -> void:
 	var shown := r.code if home == "" else FriendsRoom.clean_code(home)
 	server_info = {"name": shown, "code": shown, "open": open, "coop": coop if res.role == "host" else bool(res.info.get("coop", true)), "biome": info.biome}
 	var hello := _friend_card({"name": AccountManager.profile.name, "account": AccountManager.profile.id, "discovered": AccountManager.profile.get("discovered", []), "mass": options.get("mass", -1.0), "carry": options.get("carry", {}),
-		"sturdy": not OS.has_feature("mobile") and not bool(r._addr.get("sym", false)) and str(r._addr.get("pub", "")) != ""}, body)
+		"sturdy": not OS.has_feature("mobile") and not OS.has_feature("web") and not bool(r._addr.get("sym", false)) and str(r._addr.get("pub", "")) != ""}, body)
 	if res.role == "host":
 		var pair := TransportLocal.pair()
 		var mux := TransportMux.new()
 		mux.add(pair[0])
-		mux.add(res.transport)
+		for link: Transport in res.links:
+			mux.add(link)
 		server = GameServer.new()
 		add_child(server)
 		var bridge := AccountBridgeFriends.new(coop)

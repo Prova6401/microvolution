@@ -1,5 +1,18 @@
 # Registro delle modifiche
 
+## 0.5.2 — in preparazione
+- Punto di appoggio: quando due reti rifiutano il collegamento diretto (alcune reti mobili, VPN) la partita passa da un servizio gratuito su Cloudflare. Il collegamento diretto resta la prima scelta.
+- Anche dal browser si gioca con gli altri: si entra, si ospita e la partita passa a un altro se si cambia scheda.
+- Si incontra con la 0.5.1.
+
+## 0.5.1 — 26/12/2026
+- Niente più creature invisibili. Alcune sparivano per un errore: il gioco dimenticava il loro aspetto e chi ospitava non lo rimandava. L'abilità che nascondeva è diventata lo Slancio, una corsa breve; nel buio e tra le piante si vedono sempre creature, nomi e puntini sulla mappa.
+- Chi mangia un'altra creatura, un bot o una persona in un solo morso prende tutta la sua massa.
+- Un giocatore molto più grande può ingoiare un altro giocatore. Animali e bot no.
+- Corretto: dal browser non funzionavano account, classifiche e lista amici.
+- Corretto: un salvataggio più vecchio poteva togliere l'accesso a un mondo già raggiunto.
+- Protocollo di rete 5: non si incontra con la 0.5.0.
+
 ## 0.5.0 nel browser — 26/12/2026
 - Si gioca anche da https://gattomorto24.github.io/microvolution/play/, senza installare niente: pensato per iPhone e iPad. Solo contro i bot: il browser non permette il collegamento diretto tra giocatori.
 - Al tocco di una casella di testo si apre un campo in alto, sopra la tastiera del telefono.

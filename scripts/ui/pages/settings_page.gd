@@ -146,8 +146,9 @@ func _tab_general(v: VBoxContainer) -> void:
 	_line(v, "language", seg)
 	for key: String in ["show_names", "show_minimap", "show_tips", "show_fps"]:
 		_toggle(v, key)
-	if not OS.has_feature("web"):
+	if NetworkManager.can_share():
 		_toggle(v, "open_game", "SET_OPEN_GAME_D")
+	if not OS.has_feature("web"):
 		_toggle(v, "upnp", "SET_UPNP_D")
 	v.add_child(UI.separator())
 	v.add_child(UI.label("CREDITS_TITLE", "heading"))

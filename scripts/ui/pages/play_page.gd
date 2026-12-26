@@ -19,7 +19,7 @@ func build() -> void:
 	side.custom_minimum_size = Vector2(420 if not menu.compact else 350, 0)
 	var dedicated := AccountManager.mode == AccountManager.Mode.ONLINE
 	var open := NetworkManager.can_open()
-	var alone := "MODE_PLAY_WEB_D" if OS.has_feature("web") else "MODE_PLAY_SOLO_D"
+	var alone := "MODE_PLAY_WEB_D" if not NetworkManager.can_share() else "MODE_PLAY_SOLO_D"
 	var first := _mode("play", "MODE_PLAY", "MODE_QUICK_D" if dedicated else ("MODE_PLAY_D" if open else alone), _quick_play if dedicated else _play, "primary", 46)
 	v.add_child(first)
 	v.add_child(_mode("friends", "MODE_FRIENDS", "MODE_FRIENDS_D", _friends, "normal", 38))
@@ -86,7 +86,7 @@ func _mode(icon_name: String, title: String, text: String, action: Callable, kin
 
 ## Stanza tra amici: basta lo stesso codice. Il primo che entra ospita la partita sul proprio dispositivo.
 func _friends() -> void:
-	if OS.has_feature("web"):
+	if not NetworkManager.can_share():
 		SceneManager.toast(tr("FR_NO_WEB"), "warning", UI.WARN)
 		return
 	var v := UI.vbox(UI.S3, [UI.label("MODE_FRIENDS", "heading"), UI.label("FR_HOW", "small", UI.MUTED, true)])

@@ -9,9 +9,12 @@ static var _cfg := {}
 static func config() -> Dictionary:
 	if _cfg.is_empty():
 		_cfg = Catalog._read("rooms")
-		for pair: Array in [["MV_ROOMS_URL", "url"], ["MV_ROOMS_KEY", "key"]]:
+		for pair: Array in [["MV_ROOMS_URL", "url"], ["MV_ROOMS_KEY", "key"], ["MV_ROOMS_RELAY", "relay"]]:
 			if OS.has_environment(pair[0]):
 				_cfg[pair[1]] = OS.get_environment(pair[0])
+		if OS.has_feature("web") and str(JavaScriptBridge.eval("location.hostname", true)) in ["localhost", "127.0.0.1"]:
+			var trial: Variant = JSON.parse_string(str(JavaScriptBridge.eval("JSON.stringify(window.MV_PROVA||{})", true)))
+			_cfg.merge(trial if trial is Dictionary else {}, true)      # solo dalla pagina di prova su questo computer (tests/web_serve.py)
 		if OS.has_environment("MV_ROOMS_STUN"):
 			_cfg.stun = OS.get_environment("MV_ROOMS_STUN").split(",", false)
 	return _cfg

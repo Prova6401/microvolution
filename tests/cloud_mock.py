@@ -1,9 +1,10 @@
 """Copia locale di Supabase e di un server STUN per le prove: stesse funzioni e stesse regole di
 backend/sql/supabase_*.sql, così i test non usano Internet. start() restituisce le variabili d'ambiente per il gioco."""
-import gzip, hashlib, http.server, json, os, random, re, secrets, socket, threading, time
+import atexit, gzip, hashlib, http.server, json, os, random, re, secrets, socket, subprocess, threading, time
 rooms, accounts, tokens, tries = {}, {}, {}, {}
 ties = {}                        # (chi chiede, chi riceve) -> accettata
 lock = threading.RLock()
+blocked = False
 LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 calls = []                       # nomi delle funzioni chiamate, in ordine
 sha = lambda s: hashlib.sha256(s.encode()).hexdigest()
@@ -241,7 +242,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         name = self.path.strip("/")
         with lock:
             calls.append(name)
-            out = json.dumps(FUNCS[name](body)).encode()
+            res = json.loads(json.dumps(FUNCS[name](body)))
+            for a in ([res["host"]["addr"]] if "host" in res else []) + res.get("guests", []):
+                if blocked: a.update(pub="192.0.2.1:24560", lan=["192.0.2.2:24560"], v6="", upnp="")      # indirizzi che non rispondono mai
+            out = json.dumps(res).encode()
         self.send_response(200)
         if self.headers["Origin"]:      # browser: compresso e con le stesse intestazioni di Supabase
             out = gzip.compress(out); self.send_header("Content-Encoding", "gzip")
@@ -261,12 +265,22 @@ def stun(sock):
             sock.sendto(b"\1\1\0\x0c" + d[4:20] + b"\0\x20\0\x08\0\1" + (port ^ 0x2112).to_bytes(2, "big") + x, (ip, port))
 
 
-def start():
+def start_relay():
+    """Punto di appoggio locale (relay/local.mjs), con le stesse regole di quello su Cloudflare. Muore con questo programma."""
+    p = subprocess.Popen(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "relay", "local.mjs")], stdout=subprocess.PIPE, text=True)
+    atexit.register(p.kill)
+    return "ws://127.0.0.1:" + p.stdout.readline().split()[1]
+
+
+def start(no_direct=False, relay=True):
+    """no_direct: due reti che rifiutano ogni collegamento diretto. relay: con il punto di appoggio."""
+    global blocked
+    blocked = no_direct
     web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=web.serve_forever, daemon=True).start()
     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); udp.bind(("127.0.0.1", 0))
     threading.Thread(target=stun, args=(udp,), daemon=True).start()
-    return {"MV_ROOMS_URL": f"http://127.0.0.1:{web.server_port}/", "MV_ROOMS_KEY": "prova", "MV_ROOMS_STUN": f"127.0.0.1:{udp.getsockname()[1]}", "MV_NO_UPNP": "1"}
+    return {"MV_ROOMS_URL": f"http://127.0.0.1:{web.server_port}/", "MV_ROOMS_KEY": "prova", "MV_ROOMS_STUN": f"127.0.0.1:{udp.getsockname()[1]}", "MV_NO_UPNP": "1", "MV_ROOMS_RELAY": start_relay() if relay else ""}
 
 
 if __name__ == "__main__":      # python tests/cloud_mock.py porta: resta in ascolto, per provare il gioco nel browser

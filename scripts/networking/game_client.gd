@@ -241,7 +241,7 @@ func _reopen() -> void:
 	_hello.erase("_sent")
 	_since_recv = 0.0
 	_connect_timer = 0.0
-	_transport = TransportPeer.connect_url(_url)
+	_transport = TransportRelay.join(_url.substr(8)) if _url.begins_with("relay://") else TransportPeer.connect_url(_url)
 	phase = Phase.RECONNECTING
 	if _transport == null:
 		phase = Phase.IDLE

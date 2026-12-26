@@ -2,7 +2,20 @@
 
 Versione 0.5.0, 26/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito.
 
-## Batteria completa: `python tests/run_all.py`
+## 0.5.2 in preparazione (stesso giorno e stesso PC)
+Il punto di appoggio è stato provato **solo nella copia locale** (`relay/local.mjs`): su Cloudflare non c'è ancora.
+
+- Batteria completa: 22 gruppi su 25 al primo giro, in 474 s. I tre caduti, poi superati:
+  - `security`: il server scriveva a chi stava chiudendo un collegamento WebSocket. Corretto; superata quattro volte su quattro.
+  - `sea` e `hard_friends`: un clic simulato perso, non un difetto del gioco. Con una finestra sola 0 clic persi su 32; ripetuti, superati.
+- Reti che rifiutano il collegamento diretto (`friends_flow.py --blocked`, con `--open`, `--sea`, `--mates`): superate. La stessa prova senza punto di appoggio fallisce come deve: ognuno resta solo.
+- Passaggio dell'host attraverso il punto di appoggio: 0,6 s per chi prende la partita, 1,7 s per gli altri; 3,1 s se chi ospita viene chiuso di colpo. Con il collegamento diretto 0,5, 1,4 e 6,0 s.
+- 0.5.2 e 0.5.1 nella stessa partita, compreso il passaggio dell'host (`--open --older=`): superata.
+- Browser (motore Chromium) e PC nella stessa partita: si entra dal browser, si ospita dal browser a 75 fotogrammi al secondo, e nascondendo la scheda la partita passa al PC. Il cambio di scheda è stato simulato.
+- Account dal browser: registrazione, salvataggio e classifiche con Supabase vero. Accesso a un account esistente non provato.
+- Dall'autore, non da queste prove: più PC e telefoni in reti diverse giocano insieme; un telefono in rete mobile non si collegava agli altri.
+
+## Batteria completa della 0.5.0: `python tests/run_all.py`
 Giro completo: 20 gruppi su 22 in 452 s. I due falliti sono stati corretti e rifatti, superati:
 - `unit3`: era sbagliato il valore atteso dalla prova.
 - `first_run`: si poteva cominciare chiusi tra i sassi, con poco cibo. Ora il punto di partenza è scelto in acqua libera e in un ambiente facile (nuova verifica `first_spawn`).

@@ -167,7 +167,7 @@ func join(friend: Dictionary) -> void:
 	var p: Dictionary = friend.place
 	if p.get("room", "") == "":
 		return
-	if OS.has_feature("web"):
+	if not NetworkManager.can_share():
 		SceneManager.toast(tr("FR_NO_WEB"), "warning", UI.WARN)
 		return
 	# Si arriva nel suo stesso mondo, se lo si è già raggiunto; altrimenti nel più vicino al suo.

@@ -29,6 +29,7 @@ func _ready() -> void:
 		# Mai toccare Supabase per sbaglio: qui la rete non risponde, e «Gioca» deve funzionare lo stesso.
 		OS.set_environment("MV_ROOMS_URL", "http://127.0.0.1:9/")
 		OS.set_environment("MV_ROOMS_STUN", "127.0.0.1:9")
+		OS.set_environment("MV_ROOMS_RELAY", "ws://127.0.0.1:9")
 	for key: String in SettingsManager.DEFAULTS:
 		if key != "quality" and not key.begins_with("q_") and not key in ["render_scale", "vsync", "fps_cap", "window"]:
 			SettingsManager.write(key, SettingsManager.DEFAULTS[key])
@@ -154,7 +155,7 @@ func click(text: String, seconds: float = 6.0) -> bool:
 	await pause(0.25)       # animazione di comparsa
 	if not is_instance_valid(b):
 		b = find(text)
-	# Con due finestre aperte il fuoco può passare all'altra a metà clic: solo in quel caso si ripete.
+	# Con altre finestre aperte il fuoco o il puntatore vero possono intromettersi a metà clic: solo in quel caso si ripete.
 	for attempt in 3:
 		var got := [false]
 		var mark := func() -> void: got[0] = true
@@ -167,9 +168,10 @@ func click(text: String, seconds: float = 6.0) -> bool:
 		if got[0] or not is_instance_valid(b) or b.disabled:
 			break
 		b.pressed.disconnect(mark)
-		if focused and DisplayServer.window_is_focused():
+		var over := get_viewport().gui_get_hovered_control()
+		print("   clic su «%s» perso: fuoco %s→%s, puntatore %s invece di %s, sopra %s, velo %s" % [text, focused, DisplayServer.window_is_focused(), get_viewport().get_mouse_position().round(), p.round(), over.get_path() if over else null, SceneManager._wash.visible])
+		if focused and DisplayServer.window_is_focused() and get_viewport().get_mouse_position().distance_to(p) < 2.0:
 			break
-		print("   clic su «%s» perso con il fuoco, ripeto" % text)
 		await pause(0.3)
 	return true
 
@@ -1134,6 +1136,62 @@ func _newcomer(player: String) -> void:
 
 func people(c: GameClient) -> int:
 	return c.people().size()
+
+
+## Con tests/web_serve.py: apre la partita sul computer e aspetta che qualcuno entri dal browser, poi gli lascia il mondo.
+## Un minuto di clic di fila: quanti se ne perdono (misura della prova, non del gioco).
+func run_clicks() -> bool:
+	_newcomer("Clic")
+	var lost := 0
+	var end := Time.get_ticks_msec() + 55000
+	var n := 0
+	while Time.get_ticks_msec() < end:
+		n += 1
+		SceneManager.go("menu", {"page": "play"})
+		await screen_is("menu")
+		await click("MODE_FRIENDS")
+		await pause(0.3)
+		if SceneManager.has_modal():
+			SceneManager.close_all()
+			await pause(0.3)
+		else:
+			lost += 1
+	check("clic arrivati", lost == 0, "%d persi su %d" % [lost, n])
+	return true
+
+
+func run_web_host() -> bool:
+	_newcomer("Computer")
+	if not check("partita aperta sul computer", await press_play() and NetworkManager.is_host()):
+		return false
+	var c := world().client
+	if not check("qualcuno entra dal browser", await until(func() -> bool: return people(c) == 2, 150.0), people(c)):
+		return false
+	var other: SimCreature = NetworkManager.server.sessions.values().filter(func(x: Session) -> bool: return x.creature != null and x.creature.id != c.my_id)[0].creature
+	var from := other.pos()
+	check("e si muove", await until(func() -> bool: return other.pos().distance_to(from) > 60.0, 60.0), other.pos().distance_to(from))
+	await snap("with_browser")
+	await pause(15.0)
+	check("collegamento stabile", people(c) == 2, NetworkManager.server.sessions.values().map(func(x: Session) -> float: return x.rtt))
+	await leave_online()
+	return true
+
+
+## Con tests/web_serve.py: la partita è aperta nel browser e qui si entra; quando la scheda si nasconde si continua da soli.
+func run_web_guest() -> bool:
+	_newcomer("Computer")
+	if not check("si entra nella partita aperta nel browser", await press_play() and not NetworkManager.is_host()):
+		return false
+	var c := world().client
+	check("ci siamo tutti e due", await until(func() -> bool: return people(c) == 2, 10.0), people(c))
+	var from := c.snapshots
+	await pause(10.0)
+	check("il mondo arriva con regolarità", c.snapshots - from > 120, [(c.snapshots - from) / 10.0, roundi(c.ping_ms)])
+	await snap("in_browser_world")
+	check("la scheda si nasconde: la partita passa al computer", await until(func() -> bool: return NetworkManager.is_host() and world() != null and world().client != null and world().client.phase == GameClient.Phase.PLAYING, 90.0))
+	await pause(2.0)
+	await leave_online()
+	return true
 
 
 ## Apre la partita, la mette in pausa da solo, qualcuno entra e il mondo riparte. Poi esce e rientra da ospite.

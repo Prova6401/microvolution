@@ -16,13 +16,14 @@ LANES = [
 ]
 AFTER = [      # la prova di parità confronta ciò che scrivono le prove unitarie
     [("parity", ["node", "tests/unit/parity.mjs"], ROOT), ("translations", [py, "tools/loc.py", "check"], ROOT),
-     ("backend", ["node", "--test", "test/"], os.path.join(ROOT, "backend")), ("security", [py, "tests/security_flow.py"], ROOT)],
+     ("backend", ["node", "--test", "test/"], os.path.join(ROOT, "backend")), ("security", [py, "tests/security_flow.py"], ROOT), ("relay", ["node", "tests/unit/relay.mjs"], ROOT)],
     [("net_smoke", [py, "tests/net_smoke.py"], ROOT)],
 ]
 VISUAL = [[flow("first_run", "fr"), flow("match", "fm"), flow("touch", "ft"), flow("store", "fb"), flow("sea", "fs", 300),
            *[(f"quit{i}", [py, "tools/gd.py", "--limit", "40", "--shot", "--", "res://tests/quit.tscn", "--", str(i), "0.1"], ROOT) for i in (0, 4)]]]      # una finestra alla volta: chi perde il fuoco perde i tasti premuti
 friends = lambda name, *args: (name, [py, "tests/friends_flow.py", *args], ROOT)
 ROOMS = [[("account", [py, "tests/account_flow.py"], ROOT)], [friends("open", "--open"), friends("friends")], [friends("mates", "--mates"), friends("friends_sea", "--sea")]]
+HARD = [[friends("hard_open", "--open", "--blocked")], [friends("hard_friends", "--blocked")]]      # reti che rifiutano il collegamento diretto
 LAST = [("online", [py, "tests/online_flow.py"], ROOT)]
 results = {}
 
@@ -59,6 +60,7 @@ if not headless:
     together(pick(VISUAL))
     together(pick(ROOMS[:1]))
     together(pick(ROOMS[1:]))
+    together(pick(HARD))
     together(pick([LAST]))
 json.dump(results, open(os.path.join(OUT, "summary.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 bad = [n for n, r in results.items() if not r["ok"]]

@@ -67,6 +67,8 @@ func send(peer: int, data: PackedByteArray, reliable: bool) -> void:
 			return
 		if _peer is ENetMultiplayerPeer and _peer.get_peer(peer).get_state() != ENetPacketPeer.STATE_CONNECTED:
 			return      # si sta scollegando: la notifica arriverà al prossimo poll
+		if _peer is WebSocketMultiplayerPeer and _peer.get_peer(peer).get_ready_state() != WebSocketPeer.STATE_OPEN:
+			return
 	_peer.set_target_peer(peer if _server else MultiplayerPeer.TARGET_PEER_SERVER)
 	_peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE
 	_peer.put_packet(data)

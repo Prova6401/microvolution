@@ -11,7 +11,7 @@ LIMIT = 30 * 1024 * 1024
 out = os.path.abspath(sys.argv[1])
 tmp = tempfile.mkdtemp(prefix="mv_apk_"); copy = os.path.join(tmp, "p")
 try:
-    top = {"builds", ".git", "tests", "backend", "server", "docs", "installer"}
+    top = {"builds", ".git", "tests", "backend", "relay", "server", "docs", "installer"}
     shutil.copytree(ROOT, copy, ignore=lambda d, names: [n for n in names if os.path.samefile(d, ROOT) and n in top])
     def shrink(path):
         new = path + ".new" + os.path.splitext(path)[1]

@@ -192,4 +192,4 @@ func key_label(action: String, pad: bool = false) -> String:
 		return ["A", "B", "X", "Y", "Back", "Home", "Start", "L3", "R3", "LB", "RB", "D-Up", "D-Down", "D-Left", "D-Right"][code] if code >= 0 and code < 15 else "—"
 	if code < 0:
 		return {1: "Mouse L", 2: "Mouse R", 3: "Mouse M"}.get(-code, "Mouse %d" % -code)
-	return OS.get_keycode_string(DisplayServer.keyboard_get_keycode_from_physical(code) if DisplayServer.get_name() != "headless" else code)
+	return OS.get_keycode_string(DisplayServer.keyboard_get_keycode_from_physical(code) if DisplayServer.get_name() not in ["headless", "web"] else code)
