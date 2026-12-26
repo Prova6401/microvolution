@@ -21,12 +21,12 @@ Le icone si rigenerano con `python tools/gd.py -- -s res://tools/make_icons.gd`.
 
 ## iPhone e iPad (test nativi, senza Xcode sul computer locale)
 
-Il workflow manuale [Microvolution iOS (IPA senza firma)](https://github.com/gattomorto24/microvolution/actions/workflows/build-ios.yml) usa un runner macOS 15 con Xcode e Godot 4.7.2, scaricato dalla release ufficiale e verificato tramite SHA-256. Modifica il preset iOS solo nella copia temporanea di CI, genera il progetto Xcode, compila per iPhoneOS ARM64 senza firma e prepara l'artifact `MICROVOLUTION-iOS-unsigned`. Non servono segreti Apple in GitHub, né si modificano gli altri preset.
+Il workflow manuale [Microvolution iOS (IPA senza firma)](https://github.com/gattomorto24/microvolution/actions/workflows/build-ios.yml) usa un runner macOS 26 con Xcode 26.6 (SDK iOS 26) e Godot 4.7.2, scaricato dalla release ufficiale e verificato tramite SHA-256. Modifica il preset iOS solo nella copia temporanea di CI, genera il progetto Xcode, compila per iPhoneOS ARM64 senza firma e prepara l'artifact `MICROVOLUTION-iOS-unsigned`. Non servono segreti Apple in GitHub, né si modificano gli altri preset.
 
 1. Aprire Actions, selezionare il workflow e premere Run workflow sul ramo main.
 2. A compilazione riuscita, scaricare l'artifact ZIP ed estrarre `MICROVOLUTION.ipa`.
 3. Firmare e installare l'IPA tramite [Sideloadly](https://sideloadly.io/) con il proprio account Apple. Con un account gratuito, la firma normalmente va rinnovata ogni sette giorni.
 
-**Stato:** workflow registrato e attivo il 26/12/2026, ma compilazione non ancora eseguita: l'account GitHub ha un blocco di fatturazione che ha impedito l'avvio di un precedente job. Prima di dichiarare iOS supportato occorre ottenere l'IPA, installarlo su un dispositivo reale e verificare avvio, safe area, touch, grafica, rete, sospensione e salvataggi. Il renderer del progetto non è stato cambiato.
+**Stato:** primo tentativo eseguito il 26/12/2026 su un fork autorizzato: importazione, parità delle regole ed esportazione Xcode riuscite. L'archivio è fallito al linker con Xcode 16.4/SDK iOS 18.5; il workflow è stato aggiornato a macOS 26/Xcode 26.6 e richiede un nuovo collaudo. Il repository originale ha un blocco di fatturazione su GitHub Actions. Prima di dichiarare iOS supportato occorre ottenere l'IPA, installarlo su un dispositivo reale e verificare avvio, safe area, touch, grafica, rete, sospensione e salvataggi. Il renderer del progetto non è stato cambiato.
 
 Al cambio di versione Godot, aggiornare anche `GODOT_VERSION` e i due checksum nel workflow, prendendoli dalla release ufficiale.
