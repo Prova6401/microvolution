@@ -1,6 +1,6 @@
 """Copia locale di Supabase e di un server STUN per le prove: stesse funzioni e stesse regole di
 backend/sql/supabase_*.sql, così i test non usano Internet. start() restituisce le variabili d'ambiente per il gioco."""
-import hashlib, http.server, json, os, random, re, secrets, socket, threading, time
+import gzip, hashlib, http.server, json, os, random, re, secrets, socket, threading, time
 rooms, accounts, tokens, tries = {}, {}, {}, {}
 ties = {}                        # (chi chiede, chi riceve) -> accettata
 lock = threading.RLock()
@@ -151,8 +151,10 @@ def save(b):
     if a["rev"] != b["p_rev"] and b["p_force"] is not True: return bad("ERR_CLOUD_CONFLICT") | {"rev": a["rev"], "doc": a["doc"]}
     e = verify(b["p_doc"], a["created"])
     if e: return bad(e)
-    a.update(doc=b["p_doc"], rev=a["rev"] + 1)
-    return {"ok": True, "rev": a["rev"]}
+    rev = a["rev"] + 1; had = a["doc"]["stats"].get("world", 0)      # il mondo più avanzato raggiunto non torna indietro
+    if had > b["p_doc"]["stats"].get("world", 0): b["p_doc"]["stats"]["world"] = had; a.update(doc=b["p_doc"], rev=rev + 1)
+    else: a.update(doc=b["p_doc"], rev=rev)
+    return {"ok": True, "rev": rev}
 
 
 def logout(b):
@@ -240,7 +242,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         with lock:
             calls.append(name)
             out = json.dumps(FUNCS[name](body)).encode()
-        self.send_response(200); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
+        self.send_response(200)
+        if self.headers["Origin"]:      # browser: compresso e con le stesse intestazioni di Supabase
+            out = gzip.compress(out); self.send_header("Content-Encoding", "gzip")
+            self.send_header("Access-Control-Allow-Origin", self.headers["Origin"]); self.send_header("Access-Control-Expose-Headers", "Content-Encoding, Content-Type")
+        self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
+    def do_OPTIONS(self):
+        self.send_response(204); self.send_header("Access-Control-Allow-Origin", self.headers["Origin"] or "*"); self.send_header("Access-Control-Allow-Headers", "content-type, apikey"); self.end_headers()
     def log_message(self, *a): pass
 
 
@@ -259,3 +267,9 @@ def start():
     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); udp.bind(("127.0.0.1", 0))
     threading.Thread(target=stun, args=(udp,), daemon=True).start()
     return {"MV_ROOMS_URL": f"http://127.0.0.1:{web.server_port}/", "MV_ROOMS_KEY": "prova", "MV_ROOMS_STUN": f"127.0.0.1:{udp.getsockname()[1]}", "MV_NO_UPNP": "1"}
+
+
+if __name__ == "__main__":      # python tests/cloud_mock.py porta: resta in ascolto, per provare il gioco nel browser
+    import sys
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler)
+    print("in ascolto su", srv.server_port, flush=True); srv.serve_forever()

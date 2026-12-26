@@ -21,6 +21,7 @@ static func config() -> Dictionary:
 static func call_fn(parent: Node, fn: String, body: Dictionary, timeout: float = 7.0) -> Dictionary:
 	var cfg := config()
 	var http := HTTPRequest.new()
+	http.accept_gzip = not OS.has_feature("web")      # il browser ha già decompresso la risposta: rifarlo la rovina
 	http.timeout = timeout
 	parent.add_child(http)
 	var err := http.request(str(cfg.url) + fn, ["Content-Type: application/json", "apikey: " + str(cfg.key)], HTTPClient.METHOD_POST, JSON.stringify(body))

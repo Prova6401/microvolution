@@ -10,6 +10,7 @@ var server_secret := ""
 ## Restituisce sempre un Dictionary con "ok"; gli errori di rete hanno retry = true.
 func call_api(method: int, path: String, body: Variant = null, extra: PackedStringArray = []) -> Dictionary:
 	var http := HTTPRequest.new()
+	http.accept_gzip = not OS.has_feature("web")      # il browser ha già decompresso la risposta: rifarlo la rovina
 	http.timeout = 8.0
 	add_child(http)
 	var headers := PackedStringArray(["Content-Type: application/json"])

@@ -173,6 +173,8 @@ func _settle(res: Dictionary) -> void:
 	if not _dirty or contains(doc, here):
 		keep_remote(false)
 	elif contains(here, doc):
+		here.stats["world"] = maxf(float(here.stats.get("world", 0.0)), float(doc.stats.get("world", 0.0)))      # un mondo sbloccato non si perde
+		AccountManager.refresh()
 		_rev = remote.rev
 		remote = {}
 		_due = 0.0

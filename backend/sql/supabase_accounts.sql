@@ -143,7 +143,7 @@ end $fn$;
 -- Salva i progressi. Se nel frattempo ha salvato un altro dispositivo, non sovrascrive: restituisce quelli presenti.
 create or replace function public.mv_acc_save(p_token text, p_rev int, p_doc jsonb, p_force boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $fn$
-declare a mv.accounts; v uuid := mv.session(p_token); v_err text;
+declare a mv.accounts; v uuid := mv.session(p_token); v_err text; v_more int := 0;
 begin
   select * into a from mv.accounts where id = v for update;
   if a.id is null then return jsonb_build_object('ok', false, 'error', 'ERR_SESSION'); end if;
@@ -152,7 +152,13 @@ begin
     return jsonb_build_object('ok', false, 'error', 'ERR_CLOUD_CONFLICT', 'rev', a.rev, 'doc', a.doc); end if;
   v_err := mv.verify(p_doc, a.created);
   if v_err <> '' then return jsonb_build_object('ok', false, 'error', v_err); end if;
-  update mv.accounts set doc = p_doc, xp = (p_doc ->> 'xp')::numeric, stats = p_doc -> 'stats', rev = a.rev + 1, saved = now() where id = a.id;
+  -- Il mondo più avanzato raggiunto non torna indietro, per esempio se è stato sbloccato da qui mentre si giocava.
+  -- La copia unita prende un numero in più: il dispositivo la scarica al prossimo avvio.
+  if jsonb_typeof(a.doc #> '{stats,world}') = 'number' and (a.doc #>> '{stats,world}')::numeric
+     > (case when jsonb_typeof(p_doc #> '{stats,world}') = 'number' then (p_doc #>> '{stats,world}')::numeric else 0 end) then
+    p_doc := jsonb_set(p_doc, '{stats,world}', a.doc #> '{stats,world}'); v_more := 1;
+  end if;
+  update mv.accounts set doc = p_doc, xp = (p_doc ->> 'xp')::numeric, stats = p_doc -> 'stats', rev = a.rev + 1 + v_more, saved = now() where id = a.id;
   return jsonb_build_object('ok', true, 'rev', a.rev + 1);
 end $fn$;
 
