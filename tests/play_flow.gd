@@ -32,6 +32,7 @@ func _ready() -> void:
 	for key: String in SettingsManager.DEFAULTS:
 		if key != "quality" and not key.begins_with("q_") and not key in ["render_scale", "vsync", "fps_cap", "window"]:
 			SettingsManager.write(key, SettingsManager.DEFAULTS[key])
+	SettingsManager.reset_bindings()      # i comandi scelti da chi usa questo PC non valgono nelle prove
 	await get_tree().process_frame
 	if await call("run_" + what) != true:
 		check("scenario arrivato in fondo", false)

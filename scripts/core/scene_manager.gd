@@ -244,6 +244,11 @@ func quit_game() -> void:
 	SettingsManager.save()
 	await NetworkManager.stop()
 	await AccountManager.cloud.flush()
+	if OS.has_feature("web"):
+		# Nel browser il motore va in errore smontando l'audio: si chiude ricaricando la pagina, a salvataggi scritti.
+		await get_tree().create_timer(0.6).timeout
+		JavaScriptBridge.eval("mvEsci()")
+		return
 	get_tree().quit()
 
 

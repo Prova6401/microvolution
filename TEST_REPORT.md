@@ -40,6 +40,8 @@ Dopo la correzione sono stati rifatti `unit1`–`unit4`, `parity` e `first_run`;
 ## Versione per il browser (`/play`)
 Provata a mano nel browser dell'app (motore Chromium, che si presenta come telefono Android, schermo 740×342), con tocchi simulati: primo avvio, nome utente, editor, partita con due dita, livello e DNA ancora presenti dopo il ricaricamento, avviso in verticale, avvio a server spento.
 - 75 fotogrammi al secondo in partita su questo PC, fotogramma peggiore 62 ms in 24 secondi. Prima del precaricamento dei suoni d'ambiente c'erano fermi di 400 e 800 ms.
+- Corretto: scegliendo «Esci» il motore andava in errore e lo schermo restava fermo; ora la pagina riparte e chiede se giocare ancora.
+- Batteria completa ripetuta dopo queste modifiche: 20 gruppi su 22 al primo giro. `friends` è passato da solo al secondo tentativo (causa non trovata). `first_run` falliva perché usava i comandi personali di questo PC: corretta la prova, ora passa.
 - **Mai aperta su un iPhone o con Safari.** Account dal browser: controllato solo che Supabase accetti richieste da altri siti, nessun accesso provato.
 
 ## Pacchetti
