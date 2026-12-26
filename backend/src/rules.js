@@ -1,6 +1,6 @@
 // Regole di progressione e validazione. Funzioni pure, gemelle di scripts/evolution/progression.gd
 // e scripts/creatures/blueprint.gd: tests/rules_parity.py verifica che diano gli stessi risultati.
-import { balance, parts, looks, missions } from './data.js';
+import { balance, parts, looks, missions, stages } from './data.js';
 
 const P = balance.progression;
 
@@ -62,6 +62,29 @@ export function complexity(bp) {
 
 export const requiredItems = (bp) => [...new Set(bp.parts.map((p) => p.id)), 'pattern:' + bp.pattern.id, 'material:' + bp.material.id, 'spec:' + bp.spec];
 
+// Uno stadio evolutivo ammette certe parti e ne pretende altre: vedi "stadi evolutivi" in blueprint.gd.
+const fits = (d, era) => era >= (d.st ?? 0) && era <= (d.end ?? 99);
+
+export function misfits(bp) {
+  const out = bp.parts.map((p, i) => (fits(parts[p.id], bp.era) ? -1 : i)).filter((i) => i >= 0);
+  return fits(looks.materials[bp.material.id], bp.era) ? out : [...out, 'material'];
+}
+
+function slenderness(nodes) {
+  const length = nodes[0].w + nodes.at(-1).w + nodes.slice(1).reduce((n, x) => n + x.g, 0);
+  return length / (Math.max(1, ...nodes.map((n) => n.w)) * 2);
+}
+
+export const lacks = (bp) => stages[bp.era].needs
+  .filter((n) => (n.slender ? slenderness(bp.body.nodes) < n.slender - 0.001 : !bp.parts.some((p) => n.any.includes(p.id)))).map((n) => n.id);
+
+// Le forme di una stirpe nei vari stadi occupano un posto solo; di ogni stadio ce n'è una.
+export function hasRoom(creatures, bp, level) {
+  const kin = creatures.filter((c) => (c.line ?? c.id) === bp.line);
+  if (!kin.length) return new Set(creatures.map((c) => c.line ?? c.id)).size < creatureSlots(level);
+  return !kin.some((c) => (c.era ?? 0) === bp.era);
+}
+
 const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo - 1e-6 && v <= hi + 1e-6;
 const int = (v, lo, hi) => num(v, lo, hi) && Number.isInteger(v);
 const color = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -70,9 +93,10 @@ const color = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 export function validateBlueprint(bp, owned, level) {
   const L = balance.blueprint;
   if (!bp || typeof bp !== 'object' || Array.isArray(bp)) return 'ERR_BP_INVALID';
-  if (bp.v !== 2) return 'ERR_BP_VERSION';
+  if (bp.v !== 3) return 'ERR_BP_VERSION';
   if (JSON.stringify(bp).length > L.max_bytes) return 'ERR_BP_SIZE';
   if (typeof bp.id !== 'string' || !/^c_[0-9a-f]{18}$/.test(bp.id)) return 'ERR_BP_INVALID';
+  if (typeof bp.line !== 'string' || !/^c_[0-9a-f]{18}$/.test(bp.line) || !int(bp.era, 0, stages.length - 1)) return 'ERR_BP_INVALID';
   if (typeof bp.name !== 'string' || bp.name.length < 1 || bp.name.length > 20 || /[<>[\]{}\\"\x00-\x1f]/.test(bp.name)) return 'ERR_BP_NAME';
   const nodes = bp.body?.nodes;
   if (!Array.isArray(nodes) || nodes.length < L.min_nodes || nodes.length > L.max_nodes) return 'ERR_BP_BODY';
@@ -101,6 +125,8 @@ export function validateBlueprint(bp, owned, level) {
   for (const k of ['p', 's', 't', 'app', 'eye', 'mem', 'glow']) if (!color(bp.colors?.[k])) return 'ERR_BP_COLOR';
   if (!Object.hasOwn(looks.patterns, bp.pattern?.id ?? '') || !Object.hasOwn(looks.materials, bp.material?.id ?? '')) return 'ERR_BP_INVALID';
   if (!['herb', 'omni', 'carn'].includes(bp.diet) || !Object.hasOwn(balance.specializations, bp.spec ?? '')) return 'ERR_BP_INVALID';
+  if (misfits(bp).length) return 'ERR_BP_ERA';
+  if (lacks(bp).length) return 'ERR_BP_NEEDS';
   if (requiredItems(bp).some((i) => !owned.has(i))) return 'ERR_BP_OWNED';
   if (complexity(bp) > complexityLimit(level)) return 'ERR_BP_COMPLEXITY';
   if (cosmetic > cosmeticLimit(level)) return 'ERR_BP_COSMETIC';

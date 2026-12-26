@@ -4,7 +4,7 @@ extends Control
 
 const PAGES := [["play", "NAV_PLAY", "play"], ["creatures", "NAV_CREATURES", "creature"], ["evolution", "NAV_EVOLUTION", "evolution"], ["missions", "NAV_MISSIONS", "missions"], ["friends", "NAV_FRIENDS", "friends"], ["party", "NAV_PARTY", "party"], ["shop", "NAV_SHOP", "shop"], ["profile", "NAV_PROFILE", "profile"], ["settings", "NAV_SETTINGS", "settings"]]
 
-const DEDICATED_ONLY := ["friends", "party"]      ## elenco amici e gruppi vivono nel backend di un server dedicato
+const DEDICATED_ONLY := ["party"]      ## i gruppi vivono nel backend di un server dedicato
 
 var page_id := "play"
 var page: MenuPage

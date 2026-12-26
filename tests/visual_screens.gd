@@ -71,12 +71,17 @@ func shot_editor(cat: String) -> void:
 	await snap("editor_" + cat)
 
 
-## Stadio marino: un'immagine per ambiente e la metamorfosi. Arg: bioma[,massa] oppure "ascend".
+## Un ambiente di uno stadio, con un corpo adatto. Arg: stadio,bioma[,massa mostrata], per esempio "3,coralgarden,20000".
 func shot_sea(arg: String) -> void:
 	var parts := arg.split(",")
+	var stage := int(parts[0])
 	SceneManager._busy = false
-	var jump := parts[0] == "ascend"
-	SceneManager.go("world", {"offline": {"biome": "surface", "seed": 4242, "bots": 34, "stage": 0 if jump else 1}})
+	if SceneManager.current_id == "world":
+		SceneManager.go("menu", {"page": "play"})
+		await get_tree().create_timer(1.2).timeout
+	if stage > 0:
+		mark("corpo: %s" % await TestKit.veteran(stage))
+	SceneManager.go("world", {"offline": {"biome": parts[1], "seed": 4242, "bots": 34, "stage": stage}})
 	await get_tree().create_timer(1.0).timeout
 	var w: WorldScreen = SceneManager.current
 	while w._loading or w.client == null:
@@ -85,47 +90,22 @@ func shot_sea(arg: String) -> void:
 	var server := NetworkManager.server
 	var me: SimCreature = server.sessions.values()[0].creature
 	me.protect_until = INF
-	if jump:
-		await get_tree().create_timer(1.0).timeout
-		me.mass = 296.0
-		await snap("sea_before", 1.6)
-		me.mass = 301.0
-		for i in 9:
-			await snap("sea_ascend_%d" % i, 0.55)
-		await snap("sea_after", 2.5)
-		await NetworkManager.stop()
-		return
-	var sea := server.world_at(1)
-	if parts.size() > 1:
-		me.mass = float(parts[1])
+	var sea := server.world_at(stage)
+	if parts.size() > 2:
+		me.mass = float(parts[2]) / sea.world.scale
 	var spot := Vector2.ZERO
 	var best := INF
 	for i in 4000:
 		var p := sea.random_open_pos(80.0)
-		if sea.world.biome_at(p) == parts[0] and sea.world.biome_blend(p)[0][1] > 0.97:
+		if sea.world.biome_at(p) == parts[1] and sea.world.biome_blend(p)[0][1] > 0.97:
 			var near := sea.world.nearest_thicket(p, 900.0)
 			var d := near.distance_to(p) if near != Vector2.INF else 2000.0
 			if absf(d - 420.0) < best:
 				best = absf(d - 420.0)
 				spot = p
 	me.motion.pos = spot
-	if parts.size() > 2:
-		# Ogni cibo marino in fila, per guardarlo da vicino.
-		var ids := ["seagrass", "kelp", "seafruit", "fillet", "shrimp", "roe"]
-		me.docked = true
-		me.motion.pos = spot
-		await get_tree().create_timer(1.5).timeout
-		for id in sea.foods.ids_near(spot, 700.0):
-			sea.foods.remove(id)
-		for i in ids.size():
-			for k in 4:
-				sea.add_food(spot + Vector2(-200 + i * 80, 90 + k * 60), ids[i])
-		await snap("sea_food", 1.5)
-		await NetworkManager.stop()
-		return
-	for i in 1200:
-		sea._spawn_food()
-	await snap("sea_" + parts[0], 7.0)
+	me.mass = maxf(me.mass, sea.world.start_mass)
+	await snap("stage%d_%s" % [stage, parts[1]], 7.0)
 	await NetworkManager.stop()
 
 

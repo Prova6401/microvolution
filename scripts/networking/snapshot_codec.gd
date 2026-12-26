@@ -16,7 +16,7 @@ static func encode(seq: int, base_seq: int, time: float, ack: int, self_state: A
 		b.put_u16(self_state[0])
 		for i in range(1, 11):
 			b.put_float(self_state[i])
-		b.put_u8(self_state[11])
+		b.put_u16(self_state[11])
 		for cd: float in self_state[12]:
 			b.put_u8(clampi(ceili(cd * 10.0), 0, 255))
 	var gone: Array[int] = []
@@ -44,12 +44,22 @@ static func encode(seq: int, base_seq: int, time: float, ack: int, self_state: A
 			if q[7] != o[7]: mask |= 32
 		if mask == 0:
 			continue
+		# Posizione: scarto dalla base in 2 byte per asse; per intero solo se nuova o balzata lontano.
+		var step := Vector2i.ZERO
+		if mask & 1:
+			if o != null:
+				step = Vector2i(q[0] - o[0], q[1] - o[1])
+			if o == null or absi(step.x) > 32000 or absi(step.y) > 32000:
+				mask |= 64
 		n += 1
 		b.put_u16(id)
 		b.put_u8(mask)
-		if mask & 1:
-			b.put_u16(q[0])
-			b.put_u16(q[1])
+		if mask & 64:
+			b.put_32(q[0])
+			b.put_32(q[1])
+		elif mask & 1:
+			b.put_16(step.x)
+			b.put_16(step.y)
 		if mask & 2:
 			b.put_u8(q[2])
 			b.put_u8(q[3])
@@ -72,7 +82,7 @@ static func decode(data: PackedByteArray, history: Dictionary) -> Dictionary:
 		var s := [b.get_u16()]
 		for i in 10:
 			s.append(b.get_float())
-		s.append(b.get_u8())
+		s.append(b.get_u16())
 		s.append([b.get_u8() * 0.1, b.get_u8() * 0.1, b.get_u8() * 0.1, b.get_u8() * 0.1])
 		out.self = s
 	var state := {}
@@ -90,9 +100,12 @@ static func decode(data: PackedByteArray, history: Dictionary) -> Dictionary:
 			q = (state[id] as PackedInt32Array).duplicate()
 		else:
 			q.resize(Protocol.Q_SIZE)
-		if mask & 1:
-			q[0] = b.get_u16()
-			q[1] = b.get_u16()
+		if mask & 64:
+			q[0] = b.get_32()
+			q[1] = b.get_32()
+		elif mask & 1:
+			q[0] += b.get_16()
+			q[1] += b.get_16()
 		if mask & 2:
 			q[2] = b.get_u8()
 			q[3] = b.get_u8()

@@ -16,6 +16,7 @@ var profile := {}
 var local: LocalAccount
 var api: BackendLink
 var cloud: CloudAccount
+var friends: CloudFriends
 var online_ready := false        ## ultimo esito noto del backend
 
 
@@ -25,6 +26,8 @@ func _ready() -> void:
 	add_child(api)
 	cloud = CloudAccount.new()
 	add_child(cloud)
+	friends = CloudFriends.new()
+	add_child(friends)
 
 
 ## true se il gioco è collegato a un server dedicato (backend/), con account e partite gestiti da lui.
@@ -64,10 +67,29 @@ func dna() -> int:
 	return int(profile.get("dna", 0))
 
 
-## Il mare è già stato raggiunto almeno una volta: da lì in poi si può anche cominciare lì.
-func sea_open() -> bool:
+## Uno stadio si può scegliere come punto di partenza dopo averlo raggiunto almeno una volta.
+func stage_open(stage: int) -> bool:
+	if stage <= 0:
+		return true
 	var stats: Dictionary = profile.get("stats", {})
-	return float(stats.get("ascensions", 0.0)) >= 1.0 or float(stats.get("max_mass", 0.0)) >= float(Catalog.stage(0).ascend)
+	# Fino alla 0.4 c'erano due soli mondi e le masse erano molto più facili: chi era arrivato in mare riparte dalle acque basse.
+	return float(stats.get("world", 0.0)) >= stage or (stage == 1 and float(stats.get("ascensions", 0.0)) >= 1.0)
+
+
+## Forma con cui vivere in uno stadio: quella della stirpe attiva, altrimenti l'ultima creata per quello stadio.
+## strict: solo la stirpe indicata. Vuoto se non esiste ancora: va fatta nell'editor.
+func form_for(stage: int, line: String = "", strict: bool = false) -> Dictionary:
+	if line == "":
+		line = str(active_creature().get("blueprint", {}).get("line", ""))
+	var best := {}
+	for c: Dictionary in profile.get("creatures", []):
+		if int(c.blueprint.era) != stage:
+			continue
+		if c.blueprint.line == line:
+			return c
+		if not strict and float(c.get("updated", 0.0)) >= float(best.get("updated", 0.0)):
+			best = c
+	return best
 
 
 func creature(id: String) -> Dictionary:

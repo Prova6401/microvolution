@@ -20,14 +20,18 @@
     "constellation":{"i":17,"lvl":10,"cost":240}
   },
   "materials": {
-    "membrane":   {"i":0, "lvl":1, "cost":0,   "alpha":0.80, "gloss":0.55, "iri":0.10, "sss":0.7},
-    "gelatin":    {"i":1, "lvl":1, "cost":0,   "alpha":0.58, "gloss":0.75, "iri":0.15, "sss":1.0},
+    "membrane":   {"i":0, "end":0, "lvl":1, "cost":0,   "alpha":0.80, "gloss":0.55, "iri":0.10, "sss":0.7},
+    "gelatin":    {"i":1, "end":0, "lvl":1, "cost":0,   "alpha":0.58, "gloss":0.75, "iri":0.15, "sss":1.0},
     "velvet":     {"i":2, "lvl":2, "cost":60,  "alpha":0.96, "gloss":0.10, "iri":0.0,  "sss":0.35},
     "chitin":     {"i":3, "lvl":3, "cost":120, "alpha":1.0,  "gloss":0.95, "iri":0.25, "sss":0.1},
     "pearl":      {"i":4, "lvl":5, "cost":180, "alpha":0.97, "gloss":0.8,  "iri":0.75, "sss":0.3},
-    "glass":      {"i":5, "lvl":7, "cost":220, "alpha":0.40, "gloss":1.0,  "iri":0.35, "sss":0.9},
+    "glass":      {"i":5, "end":1, "lvl":7, "cost":220, "alpha":0.40, "gloss":1.0,  "iri":0.35, "sss":0.9},
     "abyssal":    {"i":6, "lvl":9, "cost":260, "alpha":0.92, "gloss":0.4,  "iri":0.2,  "sss":0.2},
-    "opal":       {"i":7, "lvl":12,"cost":320, "alpha":0.85, "gloss":0.85, "iri":1.0,  "sss":0.6}
+    "opal":       {"i":7, "lvl":12,"cost":320, "alpha":0.85, "gloss":0.85, "iri":1.0,  "sss":0.6},
+    "skin":       {"i":8, "st":1, "end":2, "lvl":1, "cost":0,  "alpha":0.95, "gloss":0.45, "iri":0.10, "sss":0.28},
+    "sleek":      {"i":9, "st":3, "lvl":1, "cost":0,  "alpha":1.0,  "gloss":0.85, "iri":0.30, "sss":0.04},
+    "hide":       {"i":10, "st":2, "end":3, "lvl":1, "cost":0,  "alpha":1.0,  "gloss":0.22, "iri":0.04, "sss":0.12},
+    "pelagic":    {"i":11, "st":4, "lvl":1, "cost":0,  "alpha":1.0,  "gloss":0.85, "iri":0.14, "sss":0.02}
   },
   "palettes": {
     "lagoon":  ["#1fb8b0", "#0a5f86", "#c9fff2", "#4fe0c8", "#0d2b3a", "#9ff5ff", "#5ffff0"],

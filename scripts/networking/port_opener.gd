@@ -7,6 +7,7 @@ var external := ""                 ## "ip:porta" quando il router ha accettato
 var _thread := Thread.new()
 var _upnp: UPNP
 var _port := 0
+static var _closing := []          ## chiusure ancora in corso sul router
 
 
 func open(port: int) -> void:
@@ -27,6 +28,18 @@ func _run() -> void:
 	var ip := u.query_external_address()
 	if ip != "":
 		external = "%s:%d" % [ip, _port]
+
+
+## Richiude la porta senza fermare il gioco.
+func close_later() -> void:
+	_closing.append(WorkerThreadPool.add_task(close))
+
+
+## Alla chiusura del gioco: aspetta le porte che si stanno richiudendo.
+static func finish() -> void:
+	for task: int in _closing:
+		WorkerThreadPool.wait_for_task_completion(task)
+	_closing.clear()
 
 
 ## Attende il thread e richiude la porta sul router.

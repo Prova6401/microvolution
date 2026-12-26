@@ -26,21 +26,24 @@ def scene(path):
 
 
 def swim():
-    fs = [Image.open(f).convert("RGBA") for f in sorted(glob.glob(src("nuoto_*.png")))][::2]
+    fs = [Image.open(f).convert("RGBA") for f in sorted(glob.glob(src("nuoto_*.png")))][::3]
     bs = [box(f) for f in fs]; b = (min(x[0] for x in bs), min(x[1] for x in bs), max(x[2] for x in bs), max(x[3] for x in bs))
     fs = [f.crop(b) for f in fs]
-    for f in fs: f.thumbnail((520, 400), Image.LANCZOS)
+    for f in fs: f.thumbnail((420, 340), Image.LANCZOS)
     loop = fs + fs[-2:0:-1]      # avanti e indietro: nessuno scatto alla ripresa
-    loop[0].save(os.path.join(DST, "nuoto.webp"), save_all=True, append_images=loop[1:], duration=62, loop=0, quality=74, method=4)
+    loop[0].save(os.path.join(DST, "nuoto.webp"), save_all=True, append_images=loop[1:], duration=92, loop=0, quality=62, method=4)
     fs[0].save(os.path.join(DST, "nuoto-fermo.webp"), quality=84)
 
 
 with ThreadPoolExecutor(6) as ex:
-    list(ex.map(creature, [f for f in glob.glob(src("*.png")) if re.match(r"(prima|goccia\d|mare\d+|pesce\d)\.png", os.path.basename(f))]))
+    list(ex.map(creature, [f for f in glob.glob(src("*.png")) if re.match(r"(prima|goccia\d|(shallow|coast|sea|ocean)\d)\.png", os.path.basename(f))]))
     list(ex.map(scene, glob.glob(src("amb_*.png")) + glob.glob(src("editor_*.png")) + glob.glob(src("albero_*.png"))))
 swim()
-if os.path.exists(src("partita.avi")):
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "4", "-i", src("partita.avi"), "-t", "22", "-an", "-c:v", "libx264", "-crf", "27", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(DST, "partita.mp4")], check=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "9", "-i", src("partita.avi"), "-frames:v", "1", src("partita.png")], check=True)
-    Image.open(src("partita.png")).convert("RGB").save(os.path.join(DST, "partita.webp"), quality=78, method=6)
+clips = [f for f in (src("partita_0.avi"), src("partita_3.avi"), src("partita_4.avi")) if os.path.exists(f)]
+if clips:      # tre mondi, nove secondi l'uno
+    args = sum((["-ss", "3", "-t", "9", "-i", f] for f in clips), [])
+    join = "".join(f"[{i}:v]scale=1280:-2,setsar=1[v{i}];" for i in range(len(clips))) + "".join(f"[v{i}]" for i in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0[v]"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *args, "-filter_complex", join, "-map", "[v]", "-an", "-c:v", "libx264", "-crf", "28", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.join(DST, "partita.mp4")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "8", "-i", clips[min(1, len(clips) - 1)], "-frames:v", "1", src("partita.png")], check=True)
+    Image.open(src("partita.png")).convert("RGB").resize((1280, 720), Image.LANCZOS).save(os.path.join(DST, "partita.webp"), quality=78, method=6)
 for f in sorted(os.listdir(DST)): print(os.path.getsize(os.path.join(DST, f)) // 1024, "KB", f)

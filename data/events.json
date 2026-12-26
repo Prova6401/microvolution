@@ -5,7 +5,7 @@
     "rare":      { "duration": 60, "radius": 300, "food": "helix", "amount": 9 },
     "glow":      { "duration": 75, "radius": 520, "food": "nectar", "amount": 10 },
     "migration": { "duration": 80, "radius": 420, "herd": 14 },
-    "predator":  { "duration": 150, "radius": 500, "mass": 320, "mass_per_player": 60, "dna": 90, "xp": 260 },
+    "predator":  { "duration": 150, "radius": 500, "dna": 90, "xp": 260 },
     "shoal":     { "duration": 85, "radius": 560, "herd": 26 },
     "current":   { "duration": 45, "radius": 900, "force": 150 },
     "murk":      { "duration": 50, "radius": 1100 },

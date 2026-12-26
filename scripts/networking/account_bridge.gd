@@ -30,6 +30,11 @@ func notify_leave(_account: String) -> void:
 	pass
 
 
+## Profilo di chi ospita la partita sul proprio dispositivo, "" se non c'è.
+func owner() -> String:
+	return ""
+
+
 ## true se le ricompense di questo account vanno consegnate al suo client, che le salva da sé.
 func relays(_account: String) -> bool:
 	return false

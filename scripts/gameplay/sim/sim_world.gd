@@ -16,7 +16,9 @@ var eaten := {}                         ## id cibo -> id creatura (per l'animazi
 var clouds: Array[Dictionary] = []      ## {pos, r, until, slow, owner}
 var bots_target := 34
 var fauna_target := 46
-var food_target := 900
+var _every := 5                          ## ogni quanti tick si muove chi è lontano da tutti (sul telefono il doppio)
+var food_target := 900                  ## alimenti presenti, ricalcolati dalla densità e da chi gioca
+var food_density := 28.0                ## alimenti per milione di unità quadrate, attorno a chi gioca
 var rewards_enabled := true
 var friendly_fire := false
 var difficulty := 1.0
@@ -29,10 +31,11 @@ var rules: Dictionary = {}              ## stadio del mondo (data/stages.json)
 var _next_id := 1
 var _herds: Array[Dictionary] = []
 var _herd_total := 0.0
-var _food_base := 0
+var _people: Array[SimCreature] = []     ## giocatori presenti, aggiornati a ogni tick
+var _spots: Array[Dictionary] = []      ## zone ricche a portata di qualcuno
+var _groups := 1                        ## gruppi di giocatori lontani tra loro: ognuno ha la sua popolazione
 var _to_fill := Vector4i.ZERO           ## cibo, branchi, fauna e bot ancora da creare
 var _fauna_due := 0
-var _watch := PackedVector3Array()
 var _focus := Vector2.ZERO              ## centro della popolazione quando non ci sono giocatori
 var _respawns: Array[Dictionary] = []
 var _names := {}
@@ -47,20 +50,27 @@ func _init(config: Dictionary = {}) -> void:
 		world = WorldDef.generate(int(config.get("seed", 1)), str(config.get("biome", rules.main)), float(config.get("radius", rules.radius)), stage)
 	bots_target = int(config.get("bots", rules.bots))
 	fauna_target = int(config.get("fauna", rules.fauna))
-	food_target = int(config.get("food", rules.food))
-	_food_base = food_target
+	food_density = float(config.get("food", rules.food))
+	_every = maxi(1, roundi(float(rules.lod) * float(config.get("lod", 2.0 if OS.has_feature("mobile") else 1.0))))
 	rewards_enabled = bool(config.get("rewards", true))
 	friendly_fire = bool(config.get("friendly_fire", false))
 	difficulty = float(config.get("difficulty", 1.0))
 	events = EventDirector.new(self)
 	events.enabled = bool(config.get("events", true))
 	ascension = bool(config.get("ascension", true))
-	_focus = random_open_pos(60.0, 0.5)
+	var best := -INF
+	for i in 24:
+		var p := random_open_pos(60.0, 0.6)
+		var good := _welcoming(p)
+		if good > best:
+			best = good
+			_focus = p
+	_survey()
 	for kind: Dictionary in rules.herds:
 		for i in int(kind.n):
 			_herds.append({"kind": kind, "i": i, "w": float(kind.share) / float(kind.n)})
 			_herd_total += float(kind.share) / float(kind.n)
-	_to_fill = Vector4i(food_target, _herds.size(), fauna_target, bots_target)
+	_to_fill = Vector4i(food_target, _herds.size() if fauna_target > 0 else 0, fauna_target, bots_target)
 	if not config.get("lazy", false):
 		fill(0)
 
@@ -70,9 +80,9 @@ func fill(budget_us: int) -> void:
 	var end := Time.get_ticks_usec() + budget_us
 	while filling() and (budget_us <= 0 or Time.get_ticks_usec() < end):
 		if _to_fill.x > 0:
-			for i in mini(_to_fill.x, 20):
+			for i in 6:
 				_spawn_food()
-			_to_fill.x = maxi(_to_fill.x - 20, 0)
+			_to_fill.x = maxi(_to_fill.x - 24, 0) if foods.count < food_target else 0
 			if players == 0:
 				foods.flush()
 		elif _to_fill.y > 0:
@@ -101,6 +111,8 @@ func _register(c: SimCreature) -> SimCreature:
 	c.energy = c.stats.max_energy()
 	c.last_tier = Progression.tier_of(shown(c))
 	c.pace *= float(rules.pace)
+	c.stride = float(rules.stride) * (1.0 if c.kind == SimCreature.Kind.PLAYER else 0.5)
+	c.stride_from = float(rules.start)
 	c.reset_life(time)
 	c.life.max_mass = shown(c)
 	creatures[c.id] = c
@@ -112,29 +124,35 @@ func shown(c: SimCreature) -> float:
 	return c.mass * world.scale
 
 
-## Porta in questo mondo un giocatore che ha compiuto la metamorfosi: conserva ricompense e statistiche di vita.
-func adopt(old: SimCreature, from_time: float) -> SimCreature:
-	var c := add_player(old.account, old.name, old.blueprint, old.level, old.party)
+## Le creature attorno a chi sta per cambiare stadio, da ritrovare dall'altra parte ormai piccole.
+func neighbours(c: SimCreature) -> Array:
+	var near := []
+	for o: SimCreature in grid.query(c.pos(), world.view_half(c.mass)):
+		if o.alive and o.kind in [SimCreature.Kind.BOT, SimCreature.Kind.FAUNA] and o.mass < c.mass * 0.75:
+			near.append({"bp": o.blueprint, "m": shown(o), "at": (o.pos() - c.pos()) / c.radius(), "a": o.motion.angle, "p": o.party})
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.length_squared() < b.at.length_squared())
+	return near.slice(0, 12)
+
+
+## Porta in questo mondo un giocatore che ha compiuto la metamorfosi: conserva massa, ricompense e statistiche di vita.
+## near: le creature che aveva attorno, nelle stesse posizioni e proporzioni.
+func adopt(old: SimCreature, from: SimWorld, near: Array = []) -> SimCreature:
+	var mass := maxf(from.shown(old) / world.scale, float(rules.start) * 0.6)
+	var c := add_player(old.account, old.name, old.blueprint, old.level, old.party, mass)
 	c.life = old.life
-	c.born = time - (from_time - old.born)
+	c.born = time - (from.time - old.born)
 	c.counters = old.counters
 	c.pending_dna = old.pending_dna
 	c.pending_xp = old.pending_xp
 	c.match_dna = old.match_dna
 	c.last_activity = time
+	c.motion.angle = old.motion.angle
 	c.protect_until = time + Catalog.num("ascend/protect_s")
 	c.life.max_mass = maxf(c.life.max_mass, shown(c))
-	c.count("ascensions")
-	gain_dna(c, Catalog.num("ascend/dna"))
-	gain_xp(c, Catalog.num("ascend/xp"))
-	# Il benvenuto: un banco di pesciolini e creature della goccia ormai minuscole, proprio lì davanti.
-	for pack: Array in [["fish", 6, 330.0], ["hunter", 5, 300.0], ["grazer", 5, 420.0]]:
-		var bp := CreatureGenerator.random(rng.randi(), 8, pack[0], {}, 0)
-		var center := c.pos() + Vector2.from_angle(rng.randf() * TAU) * float(pack[2])
-		for i in int(pack[1]):
-			var o := spawn_custom(bp, rng.randf_range(1.6, 4.0), world.resolve(center + Vector2(rng.randfn(), rng.randfn()) * 70.0, 14.0), SimCreature.Kind.FAUNA, AiBrain.Mode.FAUNA, "welcome_%d_%s" % [c.id, pack[0]])
-			o.fish = pack[0] == "fish"
-			o.pace *= 0.8
+	for n: Dictionary in near:
+		var o := spawn_custom(n.bp, maxf(float(n.m) / world.scale, 1.2), c.pos() + (n.at as Vector2) * c.radius(), SimCreature.Kind.FAUNA, AiBrain.Mode.FAUNA, "near_%d_%s" % [c.id, n.p])
+		o.motion.angle = n.a
+		o.pace *= 0.7
 	return c
 
 
@@ -147,11 +165,14 @@ func add_player(account: String, display: String, bp: Dictionary, level: int, pa
 	c.party = party
 	c.set_blueprint(bp)
 	c.mass = start_mass if start_mass > 0.0 else float(rules.start)
+	_survey()
 	c.motion.pos = spawn_point(party)
 	c.motion.angle = rng.randf() * TAU
 	c.protect_until = time + Catalog.num("combat/spawn_protection")
 	_register(c)
 	players += 1
+	_people.append(c)
+	_survey()
 	return c
 
 
@@ -160,32 +181,49 @@ func remove_creature(id: int) -> void:
 	if c == null:
 		return
 	if c.kind == SimCreature.Kind.PLAYER:
-		players -= 1
+		_leave(c)
 	creatures.erase(id)
 
 
-## Punto di ingresso: vicino ai compagni di party se presenti, altrimenti zona tranquilla del bioma principale.
+## Punto di ingresso: vicino ai compagni di party se presenti, altrimenti in una zona tranquilla non lontana dagli altri.
 func spawn_point(party: String = "") -> Vector2:
 	if party != "":
-		for c: SimCreature in creatures.values():
-			if c.party == party and c.alive and c.kind == SimCreature.Kind.PLAYER:
-				var spread := Catalog.num("party/spawn_spread")
+		for c in _people:
+			if c.party == party and c.alive:
+				var spread := Catalog.num("party/spawn_spread") * world.view
 				return world.resolve(c.pos() + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(spread * 0.4, spread), 30.0)
 	var best := Vector2.ZERO
 	var best_score := -INF
-	var roam := float(rules.roam)
+	var a := _anchor()
+	var reach := bubble(a.z)
+	var fear := 900.0 * world.view
 	for i in 14:
-		var p := random_open_pos(40.0, 0.55) if roam <= 0.0 else _around(_anchor(), roam * 0.2, roam * 0.6, 40.0)
-		var score := 0.0
+		var p := _around(Vector2(a.x, a.y), 0.0 if players == 0 else reach * 0.3, reach * (0.3 if players == 0 else 0.7), 40.0)
+		var score := _welcoming(p) * 700.0 * world.view
 		for c: SimCreature in creatures.values():
-			if c.mass > 24.0:
+			if c.mass > float(rules.start) * 1.6:
 				var d := c.pos().distance_to(p)
-				if d < 900.0:
-					score -= (900.0 - d) * c.mass * 0.01
+				if d < fear:
+					score -= (fear - d) * minf(c.mass / float(rules.start), 9.0)
 		if score > best_score:
 			best_score = score
 			best = p
 	return best
+
+
+## Quanto è adatto un posto a chi comincia: acqua libera attorno, ambiente facile, cibo vicino.
+func _welcoming(p: Vector2) -> float:
+	var open := 0
+	for k in 16:
+		if world.is_open(p + Vector2.from_angle(k * 2.39996323) * (160.0 + 40.0 * k) * world.view, 40.0):
+			open += 1
+	var biome := world.biome_at(p)
+	var score := open / 16.0 * 4.0 - (float(Catalog.biomes[biome].difficulty) - 1.0) * 0.8 + (1.0 if biome == world.main_biome else 0.0)
+	var near := 1100.0 * world.view
+	for h in world.hotspots:
+		if h.kind == "rich":
+			near = minf(near, p.distance_to(h.pos))
+	return score + 1.5 * (1.0 - near / (1100.0 * world.view))
 
 
 func random_open_pos(r: float, reach: float = 0.95) -> Vector2:
@@ -193,55 +231,121 @@ func random_open_pos(r: float, reach: float = 0.95) -> Vector2:
 	return world.resolve(world.resolve(p, r), r)
 
 
-## Un giocatore a caso, o il centro iniziale: attorno a lui si distribuisce la vita dei mondi grandi.
-func _anchor() -> Vector2:
-	if players > 0:
-		var list := creatures.values().filter(func(c: SimCreature) -> bool: return c.kind == SimCreature.Kind.PLAYER)
-		if not list.is_empty():
-			return list[rng.randi() % list.size()].pos()
-	return _focus
+## Raggio della zona viva attorno a un giocatore: quel che c'è oltre nasce quando ci si avvicina.
+func bubble(mass: float) -> float:
+	return minf(world.view_half(mass) * 2.3 + 900.0, world.radius)
 
 
+## Raggio entro cui cresce il cibo.
+func _pasture(mass: float) -> float:
+	return minf(world.view_half(mass) * 1.25 + 700.0, world.radius)
+
+
+## Un giocatore a caso, o il centro iniziale: x e y il posto, z la massa.
+func _anchor() -> Vector3:
+	if _people.is_empty():
+		return Vector3(_focus.x, _focus.y, float(rules.start))
+	var c := _people[rng.randi() % _people.size()]
+	return Vector3(c.motion.pos.x, c.motion.pos.y, c.mass)
+
+
+## Un giocatore se ne va: se era l'ultimo, la vita resta attorno al punto in cui si trovava.
+func _leave(c: SimCreature) -> void:
+	players -= 1
+	_people.erase(c)
+	_focus = c.pos()
+
+
+## Quanto cibo serve, quali zone ricche sono a portata e quanti gruppi separati di giocatori ci sono.
+func _survey() -> void:
+	var spots := _people.map(func(c: SimCreature) -> Vector3: return Vector3(c.motion.pos.x, c.motion.pos.y, c.mass))
+	if spots.is_empty():
+		spots = [Vector3(_focus.x, _focus.y, float(rules.start))]
+	var area := 0.0
+	_groups = 0
+	_spots.clear()
+	for i in spots.size():
+		var p := Vector2(spots[i].x, spots[i].y)
+		var reach := _pasture(spots[i].z)
+		var before := 0
+		var inside := 0
+		for k in 24:      # vicino al confine metà del pascolo è fuori: conta solo l'acqua che c'è
+			if world.within(p + Vector2.from_angle(k * 2.39996323) * reach * sqrt((k + 0.5) / 24.0), 300.0 * world.view):
+				inside += 1
+		for k in i:
+			if p.distance_to(Vector2(spots[k].x, spots[k].y)) < reach:
+				before += 1
+		area += PI * reach * reach * inside / 24.0 / (1.0 + before)
+		_groups += 1 if before == 0 else 0
+		for h in world.hotspots:
+			if p.distance_to(h.pos) < reach and not _spots.has(h):
+				_spots.append(h)
+	food_target = mini(int(area * food_density * 1e-6), 9000)
+
+
+## Un punto a caso nell'anello attorno a center. Ciò che cadrebbe oltre il confine si sorteggia di nuovo verso l'interno:
+## riportarlo sul bordo ammucchierebbe tutto lì.
 func _around(center: Vector2, lo: float, hi: float, r: float) -> Vector2:
-	var p := center + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf_range(lo * lo, hi * hi))
-	return world.resolve(world.resolve(p, r), r)
-
-
-## Zona ricca verso cui migrare: nei mondi grandi solo tra quelle raggiungibili.
-func near_hotspot(p: Vector2) -> Vector2:
-	var reach := float(rules.roam)
 	for i in 6:
-		var spot: Vector2 = world.hotspots[rng.randi() % world.hotspots.size()].pos
-		if reach <= 0.0 or spot.distance_to(p) < reach:
-			return spot
-	return _around(p, 400.0, 1800.0, 60.0)
+		var p := center + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf_range(lo * lo, hi * hi))
+		if world.within(p, r + 60.0 * world.view):
+			return world.resolve(world.resolve(p, r), r)
+	var inward := (-center).angle() + rng.randf_range(-1.0, 1.0)
+	return world.resolve((center + Vector2.from_angle(inward) * rng.randf_range(lo, hi)).limit_length(world.radius * 0.96), r)
+
+
+## Un punto libero vicino a center: se cade oltre il confine o dentro un sasso prova dalla parte opposta.
+func scatter(center: Vector2, offset: Vector2, r: float) -> Vector2:
+	for k: float in [1.0, -1.0, 0.4, -0.4]:
+		if world.is_open(center + offset * k, r):
+			return center + offset * k
+	return world.resolve(center, r)
+
+
+## Zona ricca verso cui migrare, tra quelle raggiungibili.
+func near_hotspot(p: Vector2) -> Vector2:
+	if not _spots.is_empty() and rng.randf() < 0.8:
+		return _spots[rng.randi() % _spots.size()].pos
+	return _around(p, 400.0, 1500.0 * world.view, 60.0)
 
 
 func _renew_herd(herd: Dictionary) -> void:
 	var kind: Dictionary = herd.kind
-	var stage := 0 if kind.get("micro", false) else world.stage
-	herd["bp"] = CreatureGenerator.random(rng.randi(), rng.randi_range(int(kind.level[0]), int(kind.level[1])), kind.kinds[int(herd.i) % (kind.kinds as Array).size()], {}, stage)
+	var a := _anchor()
+	var reach := bubble(a.z)
+	herd["bp"] = CreatureGenerator.random(rng.randi(), rng.randi_range(int(kind.level[0]), int(kind.level[1])), kind.kinds[int(herd.i) % (kind.kinds as Array).size()], {}, int(kind.era))
 	herd["stats"] = StatsCalculator.compute(herd.bp)
-	herd["home"] = random_open_pos(60.0) if float(rules.roam) <= 0.0 else _around(_anchor(), 500.0 if players == 0 else 1500.0, float(rules.roam), 60.0)
+	herd["home"] = _around(Vector2(a.x, a.y), 300.0 if players == 0 else minf(world.view_half(a.z) * 1.2, reach * 0.7), reach, 60.0)
 	herd["mass"] = rng.randf_range(kind.mass[0], kind.mass[1])
 
 
+## Concorrenti: ogni stadio mescola creature del proprio tempo, ritardatarie e giganti (stages.json, crowd).
 func _spawn_bot(initial: bool = false) -> void:
+	var pick := rng.randf()
+	var group: Dictionary = rules.crowd[0]
+	for g: Dictionary in rules.crowd:
+		pick -= float(g.share)
+		if pick <= 0.0:
+			group = g
+			break
+	var era := int(group.era)
 	var c := SimCreature.new()
 	c.kind = SimCreature.Kind.BOT
-	c.level = clampi(int(1 + absf(rng.randfn(0.0, 7.0)) * difficulty), 1, 40)
-	c.fish = world.stage > 0 and rng.randf() < 0.32
-	if world.stage > 0:
-		c.level = mini(c.level + 8, 40)
-	c.set_blueprint(CreatureGenerator.fish(rng.randi(), rng.randf() < 0.6) if c.fish else CreatureGenerator.random(rng.randi(), c.level, "", {}, world.stage))
+	c.level = clampi(int(1 + absf(rng.randfn(0.0, 7.0)) * difficulty) + era * 6, 1, 40)
+	var kinds: Array = group.get("kinds", [""])
+	c.set_blueprint(CreatureGenerator.random(rng.randi(), c.level, kinds[rng.randi() % kinds.size()], {}, era))
 	c.name = c.blueprint.name
 	# Distribuzione di massa a coda lunga: molti piccoli, pochi dominanti.
-	c.mass = clampf(9.0 * exp(absf(rng.randfn(0.0, 1.15 if initial else 0.45))), 8.0, float(rules.bot_max))
-	if c.fish:
-		c.mass = rng.randf_range(4.0, 20.0)      # i pesci di queste acque sono ancora piccoli
-	c.motion.pos = _hidden_spawn(c.radius(), 0.25 if c.mass > 90.0 else 0.0)
+	var most := maxf(float(rules.bot_max), float(group.mass[0]) * 1.5)
+	if float(rules.cap) > 0.0:
+		most = minf(most, float(rules.cap))
+	c.mass = clampf(float(group.mass[0]) * exp(absf(rng.randfn(0.0, float(group.mass[1]) * (1.0 if initial else 0.6)))), 1.5, most)
+	c.pace = float(group.get("pace", 1.0))
+	c.motion.pos = _hidden_spawn(c.radius())
 	c.motion.angle = rng.randf() * TAU
 	c.brain = AiBrain.new(rng, AiBrain.Mode.BOT, difficulty)
+	if group.get("fierce", false):       # predatori: cercano prede invece di brucare
+		c.brain.aggression = rng.randf_range(0.8, 1.0)
 	_register(c)
 
 
@@ -257,10 +361,9 @@ func _spawn_fauna() -> void:
 	c.party = "herd_%d" % index
 	c.set_blueprint(herd.bp, herd.stats)
 	c.name = herd.bp.name
-	c.fish = herd.kind.kinds[0] == "fish"
 	c.pace = float(herd.kind.get("pace", 1.0))
 	c.mass = float(herd.mass) * rng.randf_range(0.8, 1.25)
-	c.motion.pos = world.resolve(herd.home + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0, 260), 20.0)
+	c.motion.pos = world.resolve(herd.home + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0, 260 * world.view), 20.0)
 	if _is_visible(c.motion.pos):
 		c.motion.pos = _hidden_spawn(20.0)
 	c.motion.angle = rng.randf() * TAU
@@ -286,29 +389,25 @@ func _is_visible(p: Vector2) -> bool:
 	var margin := Catalog.num("world/despawn_visible_margin")
 	for c: SimCreature in creatures.values():
 		if c.kind == SimCreature.Kind.PLAYER:
-			var near := maxf(margin, Protocol.view_half(c.mass, world.view) + 300.0)
+			var near := maxf(margin, world.view_half(c.mass) + 300.0)
 			if c.pos().distance_squared_to(p) < near * near:
 				return true
 	return false
 
 
-func _hidden_spawn(r: float, min_reach: float = 0.0) -> Vector2:
-	var roam := float(rules.roam)
-	if roam > 0.0:
-		var inner := 0.0 if players == 0 else roam * 0.45
-		for i in 10:
-			var p := _around(_anchor(), inner, roam, r)
-			if not _is_visible(p):
-				return p
-		return _around(_anchor(), roam * 0.8, roam, r)
+func _hidden_spawn(r: float) -> Vector2:
+	var a := _anchor()
+	var center := Vector2(a.x, a.y)
+	var reach := bubble(a.z)
 	for i in 10:
-		var p := random_open_pos(r)
-		if p.length() > world.radius * min_reach and not _is_visible(p):
+		var p := _around(center, 0.0 if players == 0 else reach * 0.5, reach, r)
+		if not _is_visible(p):
 			return p
-	return random_open_pos(r)
+	return _around(center, reach * 0.85, reach * 1.1, r)
 
 
 func _balance_population() -> void:
+	_survey()
 	var bots := 0
 	var fauna := 0
 	for c: SimCreature in creatures.values():
@@ -316,7 +415,8 @@ func _balance_population() -> void:
 			bots += 1
 		elif c.kind == SimCreature.Kind.FAUNA:
 			fauna += 1
-	var want := maxi(bots_target - players, bots_target / 3)
+	var more := minf(1.0 + 0.6 * (_groups - 1), 3.0)      # chi gioca lontano dagli altri trova comunque un mondo vivo
+	var want := maxi(int(bots_target * more) - players, bots_target / 3)
 	if bots < want:
 		_spawn_bot()
 	elif bots > want:
@@ -325,45 +425,48 @@ func _balance_population() -> void:
 			if c.kind == SimCreature.Kind.BOT and c.far:
 				remove_creature(c.id)
 				break
-	_fauna_due = clampi(fauna_target - fauna, 0, 1 if float(rules.roam) <= 0.0 else 6)
-	if float(rules.roam) > 0.0 and players > 0:
+	_fauna_due = clampi(int(fauna_target * more) - fauna, 0, 6)
+	if players > 0:
 		_follow_players()
 	if float(rules.ascend) > 0.0:
-		# Anche gli altri giganti lasciano la goccia, appena nessuno li guarda.
+		# Anche gli altri giganti lasciano questo stadio, appena nessuno li guarda.
 		for c: SimCreature in creatures.values():
-			if c.kind == SimCreature.Kind.BOT and c.far and shown(c) > float(rules.ascend):
+			if c.kind == SimCreature.Kind.BOT and c.far and c.era() == world.stage and shown(c) > float(rules.ascend):
 				remove_creature(c.id)
 				break
 
 
 ## Un branco rimasto troppo indietro si rinnova più avanti, lungo il cammino dei giocatori.
 func _check_herd(herd: Dictionary) -> void:
-	var limit := float(rules.roam) * 1.25
-	for c: SimCreature in creatures.values():
-		if c.kind == SimCreature.Kind.PLAYER and c.pos().distance_to(herd.home) < limit:
-			return
-	_renew_herd(herd)
+	if herd.has("home") and _lost(herd.home, 1.25):
+		_renew_herd(herd)
 
 
-## Mondi grandi: chi resta troppo lontano da tutti i giocatori ricompare lungo il loro cammino.
+## Fuori dalla portata di tutti i giocatori. slack: quante volte il raggio della zona viva.
+func _lost(p: Vector2, slack: float) -> bool:
+	for c in _people:
+		var limit := bubble(c.mass) * slack
+		if c.motion.pos.distance_squared_to(p) < limit * limit:
+			return false
+	return not _people.is_empty()
+
+
+## Chi resta troppo lontano da tutti i giocatori ricompare lungo il loro cammino; il cibo irraggiungibile si dissolve.
 func _follow_players() -> void:
-	var limit := float(rules.roam) * 1.25
-	var spots := PackedVector2Array()
-	for c: SimCreature in creatures.values():
-		if c.kind == SimCreature.Kind.PLAYER:
-			spots.append(c.pos())
-	var lost := func(p: Vector2) -> bool:
-		for s in spots:
-			if s.distance_squared_to(p) < limit * limit:
-				return false
-		return true
-	for i in 90:
-		var id := rng.randi() % maxi(foods.pos.size(), 1)
-		if id < foods.pos.size() and foods.alive[id] == 1 and lost.call(foods.pos[id]):
+	for i in mini(foods.pos.size(), 260):
+		var id := rng.randi() % foods.pos.size()
+		if foods.alive[id] == 0:
+			continue
+		var gone := true
+		for c in _people:
+			var limit := _pasture(c.mass) * 1.3
+			if c.motion.pos.distance_squared_to(foods.pos[id]) < limit * limit:
+				gone = false
+				break
+		if gone:
 			foods.remove(id)
-	food_target = mini(_food_base * (players + 1) / 2, 9000)
 	for c: SimCreature in creatures.values():
-		if not c.far or not lost.call(c.pos()):
+		if not c.far or not _lost(c.pos(), 1.3):
 			continue
 		if c.kind == SimCreature.Kind.FAUNA:
 			remove_creature(c.id)
@@ -375,44 +478,58 @@ func _follow_players() -> void:
 
 # --- cibo ---------------------------------------------------------------------
 
+## Una chiazza di alimenti dello stesso tipo, dove c'è qualcuno che può mangiarla ma non la vede spuntare.
 func _spawn_food() -> void:
+	var a := _anchor()
 	var p: Vector2
-	# Nei mondi grandi il cibo cresce dove c'è qualcuno che può mangiarlo.
-	var roam := float(rules.roam)
-	var center := _anchor() if roam > 0.0 else Vector2.ZERO
-	var spots := world.hotspots
-	if roam > 0.0:
-		spots = spots.filter(func(h: Dictionary) -> bool: return h.pos.distance_to(center) < roam)
-	if rng.randf() < (0.62 if roam <= 0.0 else minf(spots.size() * 0.06, 0.62)) and not spots.is_empty():
+	if not _spots.is_empty() and rng.randf() < minf(_spots.size() * 0.14, 0.45):
 		var total := 0.0
-		for h in spots:
+		for h in _spots:
 			total += h.w
 		var pick := rng.randf() * total
-		var spot: Dictionary = spots[0]
-		for h in spots:
+		var spot := _spots[0]
+		for h in _spots:
 			pick -= h.w
 			if pick <= 0.0:
 				spot = h
 				break
 		p = spot.pos + Vector2(rng.randfn(), rng.randfn()) * float(spot.r) * 0.5
-		if spot.kind == "hidden" and rng.randf() < 0.25 and (roam <= 0.0 or _far_from(_watch, p)):
-			add_food(world.resolve(p, 12.0), rules.rare)
+		if spot.kind == "hidden" and rng.randf() < 0.1:
+			if not _in_sight(p) and world.is_open(p, 12.0):
+				add_food(p, rules.rare)
 			return
 	else:
-		p = random_open_pos(12.0, 0.98) if roam <= 0.0 else _around(center, 0.0, roam * 1.1, 12.0)
-	p = world.resolve(p, 12.0)
-	if roam > 0.0 and not _far_from(_watch, p):
-		return      # ricresce fuori dalla vista: restare fermi nello stesso punto non conviene
+		p = _around(Vector2(a.x, a.y), 0.0, _pasture(a.z), 12.0)
+	if _in_sight(p):
+		return
+	# Le acque di confine sono povere: spingersi contro il bordo non conviene a nessuno.
+	var shore := (world.radius - p.length()) / (900.0 * world.view)
+	if shore < 0.15 or rng.randf() > shore + 0.1:
+		return
 	var biome: Dictionary = Catalog.biomes[world.biome_at(p)]
 	if rng.randf() > float(biome.density):
 		return
 	var roll := rng.randf()
+	var type := "algae"
 	for id: String in biome.food:
 		roll -= float(biome.food[id])
 		if roll <= 0.0:
-			add_food(p, id)
-			return
-	add_food(p, "algae")
+			type = id
+			break
+	var many := 1 if Catalog.foods[type].rare else rng.randi_range(2, 6)
+	for i in many:
+		var q := p + Vector2(rng.randfn(), rng.randfn()) * (58.0 * world.view if i > 0 else 0.0)
+		if world.is_open(q, 12.0) and (i == 0 or not _in_sight(q)):
+			add_food(q, type)
+
+
+## Dentro l'inquadratura di qualcuno (l'altezza segue gli schermi più quadrati).
+func _in_sight(p: Vector2) -> bool:
+	for c in _people:
+		var half := world.view_half(c.mass) + 60.0
+		if absf(p.x - c.motion.pos.x) < half and absf(p.y - c.motion.pos.y) < half * 0.76:
+			return true
+	return false
 
 
 ## Gli alimenti di base cambiano aspetto e sostanza con lo stadio: alghe → posidonia, resti → carne.
@@ -474,6 +591,9 @@ func add_mass(c: SimCreature, amount: float) -> void:
 	var cap := c.stats.max_health(c.mass)
 	if c.kind == SimCreature.Kind.BOT and c.mass > float(rules.bot_max):
 		amount *= 0.12      # nessun concorrente cresce all'infinito
+	elif c.kind == SimCreature.Kind.PLAYER and float(rules.cap) > 0.0:
+		# Il traguardo di questa versione: la taglia dei pesci più grandi. Ci si arriva sempre più piano.
+		amount *= clampf((float(rules.cap) - c.mass) / (float(rules.cap) * 0.2), 0.0, 1.0)
 	amount *= float(rules.gain)
 	c.mass += amount / (1.0 + c.mass / Catalog.num("mass/gain_falloff"))
 	c.health *= c.stats.max_health(c.mass) / cap      # crescere non fa perdere vita in proporzione
@@ -548,7 +668,7 @@ func _reward_kill(killer: SimCreature, victim: SimCreature) -> void:
 	gain_dna(killer, dna)
 	gain_xp(killer, xp)
 	killer.count("kills")
-	if victim.fish:
+	if victim.era() >= 3:
 		killer.count("fish_eaten")
 	killer.life.kills += 1
 	killer.last_activity = time
@@ -572,7 +692,7 @@ func try_attack(c: SimCreature) -> bool:
 	c.attack_until = time + 0.38
 	c.protect_until = minf(c.protect_until, time)
 	c.hide_until = 0.0
-	c.motion.vel += Vector2.from_angle(c.motion.angle) * Catalog.num("combat/bite_lunge") * minf(c.stats.speed, 1.2)
+	c.motion.vel += Vector2.from_angle(c.motion.angle) * Catalog.num("combat/bite_lunge") * minf(c.stats.speed, 1.2) * minf(world.sight_scale(c.mass), 1.7)
 	out.append({"t": "fx", "k": "bite", "id": c.id, "p": c.pos()})
 	return true
 
@@ -653,8 +773,8 @@ func damage(a: SimCreature, b: SimCreature, raw: float, origin: Vector2 = Vector
 	var amount := raw * (1.0 - clampf(guard, -0.3, 0.88))
 	var cap := b.stats.max_health(b.mass)
 	var tiny := a.mass > b.mass * float(rules.swallow_ratio)
-	if tiny and float(rules.swallow) >= 1.0 and b.kind != SimCreature.Kind.PLAYER and b.kind != SimCreature.Kind.BOSS:
-		amount = cap                  # in mare le creature della goccia cadono al primo morso
+	if tiny and b.kind != SimCreature.Kind.PLAYER and b.kind != SimCreature.Kind.BOSS:
+		amount = cap                  # chi è tanto più piccolo cade al primo morso
 	else:
 		amount = minf(amount, cap * (0.5 if tiny and a.stats.diet.meat > 0.3 else float(cb.max_hit_fraction)))
 	b.health -= amount
@@ -676,18 +796,20 @@ func damage(a: SimCreature, b: SimCreature, raw: float, origin: Vector2 = Vector
 
 
 func _contacts(c: SimCreature) -> void:
-	var p := c.pos()
+	# Ogni coppia è valutata una volta sola, dalla più grande: così si cerca entro il doppio del proprio
+	# ingombro e non entro quello del gigante più grosso del mondo.
+	var p := c.motion.pos
+	var ra := c.girth
 	var sa := c.stats.body_scale(c.mass)
-	var ra := c.stats.bound * sa
-	for o: SimCreature in grid.query(p, ra + 190.0):
-		if o.id <= c.id or not o.alive or o.docked:
+	for o: SimCreature in grid.query(p, ra * 2.0 + 40.0):
+		var rb := o.girth
+		if rb > ra or (rb == ra and o.id <= c.id) or not o.alive or o.docked:
 			continue
-		var sb := o.stats.body_scale(o.mass)
-		var rb := o.stats.bound * sb
-		var delta := o.pos() - p
+		var delta := o.motion.pos - p
 		var reach := ra + rb + 40.0
 		if delta.length_squared() > reach * reach:
 			continue
+		var sb := o.stats.body_scale(o.mass)
 		var hit := _overlap(c, sa, o, sb)
 		if hit.x > 0.0:
 			var n := delta.normalized() if delta.length_squared() > 1.0 else Vector2.RIGHT
@@ -702,23 +824,36 @@ func _contacts(c: SimCreature) -> void:
 				_strike(o, sb, c, sa, hit.x > 0.0)
 
 
-## Sovrapposizione tra catene di cerchi. x = profondità massima (<= 0 nessun contatto).
 func _overlap(a: SimCreature, sa: float, b: SimCreature, sb: float) -> Vector2:
 	var best := -INF
-	for i in a.stats.hit_radii.size():
-		var pa := a.motion.pos + (a.stats.hit_centers[i] * sa).rotated(a.motion.angle)
-		var r1 := a.stats.hit_radii[i] * sa
-		for k in b.stats.hit_radii.size():
-			var pb := b.motion.pos + (b.stats.hit_centers[k] * sb).rotated(b.motion.angle)
-			best = maxf(best, r1 + b.stats.hit_radii[k] * sb - pa.distance_to(pb))
+	var ha := _hits(a, sa)
+	var hb := _hits(b, sb)
+	var ra := a.stats.hit_radii
+	var rb := b.stats.hit_radii
+	var delta := a.motion.pos - b.motion.pos
+	for i in ha.size():
+		var pa := delta + ha[i]
+		var r1 := ra[i] * sa
+		for k in hb.size():
+			best = maxf(best, r1 + rb[k] * sb - pa.distance_to(hb[k]))
 	return Vector2(best, 0.0)
+
+
+## Cerchi del corpo ruotati e in scala, calcolati una volta per tick.
+func _hits(c: SimCreature, s: float) -> PackedVector2Array:
+	if c.hits_tick != tick_count:
+		c.hits_tick = tick_count
+		c.hits = Transform2D(c.motion.angle, Vector2(s, s), 0.0, Vector2.ZERO) * PackedVector2Array(c.stats.hit_centers)
+	return c.hits
 
 
 func _distance_to_body(p: Vector2, b: SimCreature, sb: float) -> float:
 	var best := INF
-	for k in b.stats.hit_radii.size():
-		var pb := b.motion.pos + (b.stats.hit_centers[k] * sb).rotated(b.motion.angle)
-		best = minf(best, p.distance_to(pb) - b.stats.hit_radii[k] * sb)
+	var hb := _hits(b, sb)
+	var rb := b.stats.hit_radii
+	var q := p - b.motion.pos
+	for k in hb.size():
+		best = minf(best, q.distance_to(hb[k]) - rb[k] * sb)
 	return best
 
 
@@ -761,15 +896,17 @@ func _strike(a: SimCreature, sa: float, b: SimCreature, sb: float, touching: boo
 			out.append({"t": "fx", "k": "hit", "id": a.id, "p": origin, "v": roundi(back), "a": b.id})
 
 
-## Boccone unico: preda molto più piccola e bocca adatta alla carne. I giocatori non spariscono mai in un colpo solo.
+## Boccone unico: preda molto più piccola e bocca adatta alla carne. Chi è minuscolo finisce in qualunque bocca.
+## I giocatori non spariscono mai in un colpo solo.
 func _can_swallow(a: SimCreature, b: SimCreature) -> bool:
-	return float(rules.swallow) >= 1.0 and a.mass > b.mass * float(rules.swallow_ratio) and float(a.stats.diet.meat) > 0.3 \
-		and b.kind != SimCreature.Kind.PLAYER and b.kind != SimCreature.Kind.BOSS and time >= b.fortify_until
+	if b.kind == SimCreature.Kind.PLAYER or b.kind == SimCreature.Kind.BOSS or time < b.fortify_until:
+		return false
+	return a.mass > b.mass * (float(rules.swallow_ratio) if float(a.stats.diet.meat) > 0.3 else 12.0)
 
 
 func _swallow(a: SimCreature, b: SimCreature) -> void:
 	b.alive = false
-	add_mass(a, b.mass * Catalog.num("mass/remains_fraction") * minf(float(a.stats.diet.meat), 1.4))
+	add_mass(a, minf(b.mass * Catalog.num("mass/remains_fraction") * clampf(float(a.stats.diet.meat), 0.45, 1.4), a.mass * float(rules.meal_max)))
 	a.energy = minf(a.energy + 9.0, a.stats.max_energy())
 	if a.kind == SimCreature.Kind.PLAYER:
 		a.last_activity = time
@@ -778,7 +915,7 @@ func _swallow(a: SimCreature, b: SimCreature) -> void:
 		a.count("meat_eaten")
 		a.life.food += 1
 		if b.kind == SimCreature.Kind.FAUNA:
-			if b.fish:
+			if b.era() >= 3:
 				a.count("fish_eaten")
 			gain_dna(a, Catalog.num("combat/swallow_dna"))
 			gain_xp(a, Catalog.num("combat/swallow_xp"))
@@ -807,10 +944,10 @@ func _die(c: SimCreature, cause: String) -> void:
 	var pieces := clampi(int(2.0 + sqrt(c.mass) * 0.9), 2, 16)
 	var worth := c.mass * Catalog.num("mass/remains_fraction") / (pieces * float(Catalog.foods.remains.mass))
 	for i in pieces:
-		add_food(world.resolve(c.pos() + Vector2.from_angle(rng.randf() * TAU) * c.radius() * rng.randf_range(0.1, 1.3), 10.0), "remains", clampf(worth, 0.4, 12.0))
+		add_food(scatter(c.pos(), Vector2.from_angle(rng.randf() * TAU) * c.radius() * rng.randf_range(0.1, 1.3), 10.0), "remains", clampf(worth, 0.4, 12.0))
 	out.append({"t": "death", "id": c.id, "p": c.pos(), "by": killer.id if killer else 0, "name": c.name, "killer": ("boss" if killer.kind == SimCreature.Kind.BOSS else killer.name) if killer else "", "cause": cause})
 	if c.kind == SimCreature.Kind.PLAYER:
-		players -= 1
+		_leave(c)
 		c.count_max("best_life_s", time - c.born)
 	creatures.erase(c.id)
 
@@ -868,14 +1005,16 @@ func tick(dt: float) -> void:
 	grid.clear()
 	var list: Array = creatures.values()
 	var watchers := PackedVector3Array()      # posizione e quadrato della vista di ogni giocatore
+	_people.clear()
 	for c: SimCreature in list:
 		grid.insert(c.motion.pos, c)
+		c.girth = c.stats.bound * c.stats.body_scale(c.mass)
 		if c.kind == SimCreature.Kind.PLAYER:
-			var sight := maxf(1200.0, Protocol.view_half(c.mass, world.view) + 330.0)
+			var sight := maxf(1200.0, world.view_half(c.mass) + 330.0)
 			watchers.append(Vector3(c.motion.pos.x, c.motion.pos.y, sight * sight))
-	_watch = watchers
+			_people.append(c)
 	# LOD di simulazione: gli organismi lontani avanzano solo ogni tanto, a turno e con un passo più lungo.
-	var every := int(rules.lod)
+	var every := _every
 	var due: Array[SimCreature] = []
 	for c: SimCreature in list:
 		if c.brain and (tick_count + c.id) % 10 == 0:
@@ -907,7 +1046,7 @@ func tick(dt: float) -> void:
 	timings = PackedInt32Array([ai_time_us, t2 - t1, t3 - t2, t4 - t3, t5 - t4])
 	_update_clouds()
 	events.update(dt)
-	for i in 8:
+	for i in 4:
 		if foods.count < food_target:
 			_spawn_food()
 	# Il lavoro di popolazione è sparso su più tick: tutto insieme si sentirebbe come uno scatto.
@@ -918,7 +1057,7 @@ func tick(dt: float) -> void:
 	elif _fauna_due > 0 and tick_count % 3 == 0:
 		_fauna_due -= 1
 		_spawn_fauna()
-	elif float(rules.roam) > 0.0 and players > 0 and tick_count % 2 == 0:
+	elif players > 0 and fauna_target > 0 and tick_count % 2 == 0:
 		_check_herd(_herds[tick_count / 2 % _herds.size()])
 
 
@@ -977,8 +1116,7 @@ func _vitals(c: SimCreature, dt: float) -> void:
 		if tier > c.last_tier:
 			c.last_tier = tier
 			c.level += 2
-			if not c.fish:
-				c.set_blueprint(CreatureGenerator.evolve(c.blueprint, rng, c.level, world.stage))
+			c.set_blueprint(CreatureGenerator.evolve(c.blueprint, rng, c.level))
 			out.append({"t": "evolve", "id": c.id, "p": c.pos()})
 
 
@@ -1041,11 +1179,17 @@ func _player_progress(c: SimCreature, dt: float) -> void:
 	if ascension and float(rules.ascend) > 0.0 and c.ascend_at < 0.0 and shown(c) >= float(rules.ascend):
 		c.ascend_at = time + Catalog.num("ascend/swell_s")
 		c.dock_progress = -1.0
+		c.count("ascensions")
+		c.count_max("world", world.stage + 1.0)
+		gain_dna(c, Catalog.num("ascend/dna"))
+		gain_xp(c, Catalog.num("ascend/xp"))
 		out.append({"t": "ascend_begin", "id": c.id, "s": Catalog.num("ascend/swell_s")})
 	elif c.ascend_at >= 0.0:
 		c.health = c.stats.max_health(c.mass)
 		if time >= c.ascend_at:
 			c.ascend_at = INF      # da qui in poi se ne occupa chi gestisce i mondi
+			c.docked = true        # chiusa in sé stessa: nessuno può toccarla mentre cambia
+			c.motion.vel = Vector2.ZERO
 			out.append({"t": "ascend", "id": c.id})
 	if c.dock_progress >= 0.0:
 		if world.chamber_at(c.pos()) < 0 or time - c.last_combat < 1.0:

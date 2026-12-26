@@ -8,7 +8,7 @@
 "nomad":        {"stat":"distance","goal":500000,"dna":300,"xp":500},
 "symbiosis":    {"stat":"party_s","goal":3600,"dna":400,"xp":700},
 "seafarer":     {"stat":"max_mass","mode":"max","goal":500,"dna":400,"xp":700},
-"leviathan":    {"stat":"max_mass","mode":"max","goal":10000,"dna":1200,"xp":2500},
+"leviathan":    {"stat":"max_mass","mode":"max","goal":100000,"dna":4000,"xp":10000},
 "gourmand":     {"stat":"swallowed","goal":500,"dna":400,"xp":700},
 "architect":    {"stat":"species_created","goal":10,"dna":300,"xp":400},
 "collector":    {"stat":"parts_unlocked","goal":40,"dna":1000,"xp":1500}

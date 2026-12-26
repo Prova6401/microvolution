@@ -8,6 +8,7 @@ same('oggetti iniziali', [...p.starter].sort(), [...R.starterItems()].sort());
 const starter = new Set(p.starter);
 p.creatures.forEach((c, i) => {
   same(`complessità ${i}`, c.complexity, R.complexity(c.bp));
+  same(`stadio ${i}`, [c.misfits, c.lacks], [R.misfits(c.bp), R.lacks(c.bp)]);
   same(`oggetti richiesti ${i}`, [...c.items].sort(), [...R.requiredItems(c.bp)].sort());
   same(`validazione con tutto ${i}`, c.owned, R.validateBlueprint(c.bp, new Set(c.items), c.level));
   same(`validazione iniziale ${i}`, c.starter, R.validateBlueprint(c.bp, starter, c.level));

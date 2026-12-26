@@ -78,6 +78,35 @@ func undo() -> void:
 	_swap(_undo, _redo)
 
 
+func era() -> int:
+	return int(bp.get("era", 0))
+
+
+## Parte che lo stadio non ammette: l'area di modifica la evidenzia.
+func flagged(i: int) -> bool:
+	return i < bp.parts.size() and not Catalog.part(bp.parts[i].id).fits(era())
+
+
+func swap_out(id: String) -> void:
+	edit(func() -> void: Blueprint.swap(bp, id))
+	select(-1)
+
+
+func grow(need: String) -> void:
+	edit(func() -> void: Blueprint.sprout(bp, need))
+	select(-1 if need == "body" else bp.parts.size() - 1)
+
+
+func suggest() -> void:
+	edit(func() -> void: bp = Blueprint.recast(bp, era(), Progression.complexity_limit(level)))
+	select(-1)
+
+
+## Sagome pronte adatte allo stadio.
+func shapes() -> Array:
+	return SHAPES.keys().filter(func(id: String) -> bool: return int(SHAPE_ERA.get(id, 0)) == era())
+
+
 func redo() -> void:
 	_swap(_redo, _undo)
 
@@ -255,7 +284,17 @@ const SHAPES := {
 	"spindle": [[14, 0], [24, 24], [28, 26], [20, 26], [10, 24]], "drop": [[26, 0], [30, 22], [22, 24], [13, 24], [8, 22]], "orb": [[27, 0], [36, 20], [27, 20]],
 	"worm": [[13, 0], [15, 26], [15, 26], [15, 26], [14, 26], [12, 26], [9, 24]], "manta": [[16, 0], [44, 26], [40, 24], [12, 28]], "hourglass": [[24, 0], [28, 20], [13, 24], [24, 24], [16, 20]],
 	"bean": [[20, 0], [26, 24], [25, 24], [20, 24]], "club": [[34, 0], [32, 20], [14, 28], [11, 26], [9, 24]],
+	"tadpole": [[17, 0], [24, 24], [22, 24], [14, 26], [10, 26], [8, 24]], "larva": [[13, 0], [19, 24], [21, 24], [19, 24], [15, 24], [11, 24], [8, 22]], "lancelet": [[9, 0], [14, 24], [17, 24], [17, 24], [15, 24], [12, 24], [8, 24]],
+	"bulky": [[24, 0], [31, 26], [29, 26], [18, 28], [12, 28], [9, 26]], "eelet": [[11, 0], [14, 26], [14, 26], [13, 26], [12, 26], [11, 26], [10, 26], [8, 26]],
+	"herring": [[9, 0], [16, 18], [19, 18], [18, 18], [14, 18], [9, 18]], "bream": [[12, 0], [24, 19], [30, 19], [28, 19], [18, 19], [10, 19]], "puffer": [[16, 0], [28, 21], [32, 21], [27, 21], [13, 22]],
+	"pike": [[9, 0], [14, 22], [17, 22], [18, 22], [17, 22], [14, 22], [9, 20]], "tuna": [[10, 0], [20, 21], [26, 21], [26, 21], [20, 21], [12, 21], [8, 20]], "eel": [[10, 0], [13, 26], [14, 26], [14, 26], [13, 26], [12, 26], [11, 26], [10, 26], [8, 24]],
+	"shield": [[20, 0], [25, 21], [24, 21], [17, 22], [11, 22], [7, 20]], "placoderm": [[24, 0], [30, 22], [26, 22], [16, 23], [9, 23], [6, 20]], "lamprey": [[12, 0], [16, 21], [18, 21], [18, 21], [17, 21], [14, 21], [10, 21], [7, 20]],
+	"lobefin": [[14, 0], [20, 22], [23, 22], [23, 22], [19, 22], [13, 22], [8, 20]], "boxfish": [[17, 0], [27, 20], [29, 20], [26, 20], [17, 20], [10, 18]],
+	"tunny": [[10, 0], [20, 21], [27, 21], [28, 21], [23, 21], [14, 21], [8, 20]], "shark": [[9, 0], [18, 22], [24, 22], [25, 22], [22, 22], [16, 22], [11, 22], [7, 20]], "blueshark": [[8, 0], [14, 22], [19, 22], [21, 22], [20, 22], [17, 22], [13, 22], [9, 22], [7, 20]],
+	"sunfish": [[18, 0], [31, 22], [36, 22], [31, 22], [16, 22]], "grouper": [[14, 0], [26, 21], [31, 21], [30, 21], [22, 21], [12, 20]],
 }
+const SHAPE_ERA := {"tadpole": 1, "larva": 1, "lancelet": 1, "bulky": 1, "eelet": 1, "shield": 2, "placoderm": 2, "lamprey": 2, "lobefin": 2, "boxfish": 2,
+	"herring": 3, "bream": 3, "puffer": 3, "pike": 3, "tuna": 3, "eel": 3, "tunny": 4, "shark": 4, "blueshark": 4, "sunfish": 4, "grouper": 4}
 
 
 func apply_shape(id: String) -> void:
@@ -287,10 +326,11 @@ func randomize_all(archetype: String = "") -> void:
 	var budget := dna
 	# Il generatore può proporre parti non possedute solo se il DNA disponibile basta per tutte.
 	for attempt in 12:
-		var d := CreatureGenerator.random(randi(), level, archetype, {} if attempt < 8 else available)
+		var d := CreatureGenerator.random(randi(), level, archetype, {} if attempt < 8 else available, era())
 		if Blueprint.missing_cost(d, owned) <= budget and Blueprint.complexity(d) <= Progression.complexity_limit(level):
 			edit(func() -> void:
 				d.id = bp.id
+				d.line = bp.line
 				d.owner = bp.owner
 				d.name = bp.name
 				bp = d)

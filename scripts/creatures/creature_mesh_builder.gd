@@ -232,6 +232,10 @@ func _part(inst: PartInstance) -> void:
 				_disc(p, _axis(), r * sl, r * sw, c, Kind.SPOT if def.shape == "spots" else Kind.BUMP)
 		"stripe":
 			_stripe(inst, def, sl, c)
+		"gills":
+			_gills(inst, def, sl, sw, c)
+		"cord":
+			_cord(def, sw, c)
 
 
 func _part_color(inst: PartInstance) -> Color:
@@ -246,6 +250,8 @@ func _part_color(inst: PartInstance) -> Color:
 			"mouth": c = _colors.app
 			"plate", "plates", "shell": c = (_colors.s as Color).lerp(_colors.app, 0.45)
 			"spots", "stripe": c = _colors.t
+			"gills": c = (_colors.s as Color).darkened(0.35).lerp(Color("7a1f2a"), 0.35)
+			"cord": c = (_colors.p as Color).lightened(0.35)
 			_: c = _colors.app
 	c.a = inst.alpha
 	return c
@@ -433,3 +439,43 @@ func _stripe(inst: PartInstance, def: PartDef, sl: float, c: Color) -> void:
 			_anchor(tt, s * 0.985)
 			_pv(_o, Vector2(r * 2.0 - 1.0, s), c, Kind.SPOT)
 	_grid(first, 2, COLUMNS.size())
+
+
+## Fessure branchiali (n tagli paralleli) oppure un solo opercolo ad arco.
+func _gills(inst: PartInstance, def: PartDef, sl: float, sw: float, c: Color) -> void:
+	var n := int(def.p("n", 3))
+	var arc := def.p("arc") > 0.0
+	var room := _shape.length
+	_extra = floorf(_extra / 10.0) * 10.0 + 5.0 + fmod(_extra, 1.0)
+	for k in n:
+		var t0 := inst.t + (k - (n - 1) * 0.5) * def.p("step") * sl / room
+		var half := def.p("a") * sw / maxf(_shape.max_width, 1.0)
+		var first := _pos.size()
+		var rows := 7
+		for r in rows:
+			var v := float(r) / (rows - 1) * 2.0 - 1.0
+			var bow := (def.p("a") * 0.55 if arc else def.p("a") * 0.22) * sl / room * (1.0 - v * v)
+			var thick := def.p("b") * sl / room * (1.0 - v * v * 0.85)
+			for side: float in [-1.0, 1.0]:
+				_anchor(clampf(t0 + bow + side * thick, 0.03, 0.97), clampf(inst.s + v * half, -0.95, 0.95))
+				_pv(_o, Vector2(side, v), c, Kind.SPOT)
+		_grid(first, rows, 2)
+
+
+## Corda dorsale: una linea chiara sotto la pelle, dal capo alla coda.
+func _cord(def: PartDef, sw: float, c: Color) -> void:
+	var first := _pos.size()
+	var beads := def.p("beads")            # vertebre: una fila di grani invece di una linea continua
+	var rows := 14 if beads <= 0.0 else int(beads) * 4 + 1
+	_extra = floorf(_extra / 10.0) * 10.0 + 5.0 + fmod(_extra, 1.0)
+	c.a *= 0.75
+	for r in rows:
+		var v := float(r) / (rows - 1)
+		var tt := lerpf(0.16, 0.95, v)
+		var w := def.p("w") * sw * (1.0 - 0.7 * v) / maxf(_shape.max_width, 1.0)
+		if beads > 0.0:
+			w *= 0.3 + 0.7 * absf(sin(v * beads * PI))
+		for side: float in [-1.0, 1.0]:
+			_anchor(tt, side * w)
+			_pv(_o, Vector2(side, v), c, Kind.SPOT)
+	_grid(first, rows, 2)

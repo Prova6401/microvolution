@@ -159,6 +159,12 @@ static func show_recovery(code: String) -> void:
 	var shown := UI.label(code, "heading", UI.ACCENT)
 	shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(shown)
+	# Due codici diversi: quello di recupero è segreto, quello amico si dà a chi si vuole.
+	if AccountManager.friends.usable() and await AccountManager.friends.refresh():
+		var mine := AccountManager.friends.shown_code()
+		v.add_child(UI.separator())
+		v.add_child(UI.hbox(UI.S3, [UI.expand(UI.label("FRIEND_CODE", "body")), UI.label(mine, "heading", UI.ACCENT_2), UI.icon_button("copy", TranslationServer.translate("COPY"), FriendsPage.copy_code, 42)]))
+		v.add_child(UI.label("FRIEND_CODE_FIRST", "small", UI.MUTED, true))
 	var state := [false]
 	var root: Control = SceneManager.modal(v, 520, false)
 	root.set_meta("on_close", func() -> void: state[0] = true)

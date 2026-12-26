@@ -15,6 +15,7 @@ var host_name := ""
 var listed := true                  ## solo host: la stanza è raggiungibile da nuovi amici
 var port := 0
 var count := Callable()             ## solo host: quanti giocatori ci sono adesso
+var home := ""                      ## solo dopo un cambio di host: codice noto agli amici, da riprendere appena si libera
 
 var _cfg: Dictionary
 var _peer := Crypto.new().generate_random_bytes(16).hex_encode()
@@ -26,7 +27,10 @@ var _opener: PortOpener
 var _timer := 0.0
 var _stun_timer := 0.0
 var _busy := false
+var asleep := false                 ## telefono in pausa: la stanza passa a chi continua a giocare
 var _closed := false
+var _spare := ""                    ## punto di ritrovo della successione, tenuto aperto ancora un po' per chi arriva tardi
+var _spare_until := 0
 
 
 func _init() -> void:
@@ -75,6 +79,19 @@ func enter(p_code: String, player: String, info: Dictionary, tries: int = TRIES)
 		if _closed:
 			return {"ok": false, "error": "CANCEL"}
 	return {"ok": false, "error": "ERR_FRIENDS_NAT"}
+
+
+## Dopo l'uscita di chi ospitava ci si ritrova in una stanza con il codice segreto che lui aveva dato a tutti:
+## chi viene prima nell'ordine la apre, gli altri lo raggiungono. p_home: il codice che gli amici conoscono.
+func succeed(p_code: String, order: int, p_home: String, player: String, info: Dictionary) -> Dictionary:
+	status.emit("FR_HANDOVER")
+	await get_tree().create_timer(clampi(order, 0, 7) * 0.9).timeout
+	if _closed:
+		return {"ok": false, "error": "CANCEL"}
+	var res := await enter(p_code, player, info, 2)
+	if res.ok and res.role == "host":
+		home = clean_code(p_home)
+	return res
 
 
 ## Partita aperta: entra nella migliore che riesce a raggiungere, altrimenti ne apre una nuova.
@@ -167,17 +184,23 @@ func _candidates(host: Dictionary, patience: float) -> Array:
 	for a: String in [str(host.get("upnp", "")), pub]:
 		if _is_address(a) and not wan.any(func(x: Array) -> bool: return x[0] == a):
 			wan.append([a, patience])
+	# IPv6 solo se ce l'hanno entrambi: è la strada più diretta tra due reti diverse.
+	var six := str(host.get("v6", ""))
+	if _is_address(six) and str(_addr.get("v6", "")) != "":
+		wan.push_front([six, 2.5])
 	out = lan + wan if same_net or pub == "" else wan + lan
 	return out
 
 
 static func _is_address(a: String) -> bool:
-	var p := a.get_slice(":", 1)
-	return a.get_slice(":", 0).is_valid_ip_address() and p.is_valid_int() and int(p) > 0 and int(p) < 65536
+	var at := a.rsplit(":", true, 1)
+	if at.size() != 2 or not at[1].is_valid_int() or int(at[1]) <= 0 or int(at[1]) > 65535:
+		return false
+	return at[0].begins_with("[") == at[0].contains(":") and at[0].trim_prefix("[").trim_suffix("]").is_valid_ip_address()
 
 
 func _process(delta: float) -> void:
-	if role != "host" or _listen == null:
+	if role != "host" or _listen == null or asleep:
 		return
 	_stun_timer -= delta
 	if _stun_timer <= 0.0:
@@ -215,11 +238,28 @@ func _beat() -> void:
 			_rpc_call("mv_room_leave", {"p_code": code, "p_peer": _peer})
 			return
 	listed = res.ok
+	if home != "" and home != code:
+		var back := await _rpc_call("mv_room_enter", {"p_code": home, "p_peer": _peer, "p_name": host_name.left(16), "p_version": _version(), "p_addr": _addr, "p_info": _info})
+		if _closed:
+			_rpc_call("mv_room_leave", {"p_code": home, "p_peer": _peer})
+			return
+		if back.ok and back.get("role", "") == "host":
+			_spare = code
+			_spare_until = Time.get_ticks_msec() + 25000
+			code = home
+	elif _spare != "":
+		if Time.get_ticks_msec() < _spare_until:
+			await _rpc_call("mv_room_beat", {"p_code": _spare, "p_peer": _peer, "p_addr": _addr, "p_info": _info})
+		else:
+			_rpc_call("mv_room_leave", {"p_code": _spare, "p_peer": _peer})
+			_spare = ""
+		if _closed:
+			return
 	for g: Variant in res.get("guests", []) if res.ok else []:
 		if g is not Dictionary:
 			continue
 		# Pacchetti verso chi sta entrando: aprono il passaggio nel nostro router.
-		for a: String in [str(g.get("pub", ""))] + (g.get("lan", []) as Array).map(func(x: Variant) -> String: return str(x)):
+		for a: String in [str(g.get("pub", "")), str(g.get("v6", ""))] + (g.get("lan", []) as Array).map(func(x: Variant) -> String: return str(x)):
 			if _is_address(a):
 				_listen.punch(a, PackedByteArray([0]))
 	_busy = false
@@ -232,8 +272,9 @@ func leave() -> void:
 	role = ""
 	_listen = null
 	if _opener:
-		var o := _opener
+		_opener.close_later()
 		_opener = null
-		WorkerThreadPool.add_task(o.close)
+	if _spare != "":
+		_rpc_call("mv_room_leave", {"p_code": _spare, "p_peer": _peer})
 	if was != "":
 		await _rpc_call("mv_room_leave", {"p_code": code, "p_peer": _peer})

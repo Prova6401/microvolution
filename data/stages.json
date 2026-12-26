@@ -1,25 +1,136 @@
 {
 "list": [
   {
-    "id": "drop", "scale": 1.0, "view": 1.0, "pace": 1.0, "main": "surface", "ascend": 300.0,
-    "radius": 5200.0, "lod": 3, "gain": 1.0, "start": 10.0, "decay": 330.0, "food": 2400, "bots": 34, "fauna": 46, "roam": 0.0, "bot_max": 285.0,
-    "chambers": 5, "rich": 7, "niches": 5, "rocks": 1.0, "rock_size": 1.0, "thickets": 1.0, "thicket_size": 1.0, "blend": 700.0,
-    "swallow_ratio": 3.2, "swallow": 0.5,
-    "rare": "nectar", "swap": {},
+    "id": "drop", "scale": 1.0, "start": 10.0, "lens": 574.0, "widen": 0.2, "pace": 1.0, "stride": 0.1, "main": "surface", "ascend": 300.0,
+    "cap": 0.0, "radius": 16000.0, "patches": 13, "lod": 5, "gain": 0.6, "meal_max": 0.028, "decay": 330.0, "food": 28.0, "bots": 26,
+    "fauna": 56, "bot_max": 285.0, "chambers": 30, "rich": 56, "niches": 24, "rocks": 1.0, "rock_size": 1.0, "thickets": 1.0, "thicket_size": 1.0,
+    "blend": 900.0, "swallow_ratio": 5.0, "boss": 320.0, "herd": [9.0, 26.0], "shoal": [2.4, 6.0], "rare": "nectar",
+    "swap": {},
+    "needs": [],
+    "crowd": [
+      {"era": 0, "mass": [9.0, 1.15], "share": 0.8},
+      {"era": 0, "mass": [70.0, 0.3], "share": 0.1, "pace": 0.92, "kinds": ["hunter"], "fierce": true},
+      {"era": 0, "mass": [165.0, 0.3], "share": 0.1, "pace": 0.86, "kinds": ["hunter"], "fierce": true}
+    ],
     "herds": [
-      {"n": 7, "kinds": ["grazer", "cleaner", "drifter", "grazer"], "level": [1, 6], "mass": [4.5, 13.0], "share": 1.0}
+      {"n": 5, "kinds": ["grazer", "cleaner", "drifter", "grazer"], "era": 0, "level": [1, 6], "mass": [4.5, 13.0], "share": 0.56, "pace": 0.9},
+      {"n": 3, "kinds": ["cleaner", "grazer"], "era": 0, "level": [1, 2], "mass": [1.6, 3.4], "share": 0.26, "pace": 0.6},
+      {"n": 2, "kinds": ["tank", "grazer"], "era": 0, "level": [4, 9], "mass": [30.0, 70.0], "share": 0.1, "pace": 0.7},
+      {"n": 2, "kinds": ["drifter", "cleaner"], "era": 0, "level": [2, 6], "mass": [14.0, 26.0], "share": 0.08, "pace": 0.85}
     ]
   },
   {
-    "id": "sea", "scale": 25.0, "start": 20.0, "view": 1.45, "pace": 1.18, "main": "meadow", "ascend": 0.0,
-    "radius": 14000.0, "lod": 6, "gain": 0.45, "decay": 640.0, "food": 3000, "bots": 34, "fauna": 116, "roam": 3900.0, "bot_max": 420.0,
-    "chambers": 14, "rich": 26, "niches": 10, "rocks": 0.42, "rock_size": 1.75, "thickets": 0.42, "thicket_size": 1.6, "blend": 1300.0,
-    "swallow_ratio": 2.5, "swallow": 1.0,
-    "rare": "roe", "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet"},
+    "id": "shallow", "scale": 3.0, "start": 100.0, "lens": 730.0, "widen": 0.36, "pace": 0.95, "stride": 0.3, "main": "lagoon", "ascend": 2500.0,
+    "cap": 0.0, "radius": 40000.0, "patches": 21, "lod": 7, "gain": 0.95, "meal_max": 0.018, "decay": 900.0, "food": 54.0, "bots": 30,
+    "fauna": 150, "bot_max": 820.0, "chambers": 140, "rich": 190, "niches": 50, "rocks": 0.36, "rock_size": 1.6, "thickets": 0.36, "thicket_size": 1.5,
+    "blend": 1700.0, "swallow_ratio": 3.2, "boss": 1100.0, "herd": [40.0, 80.0], "shoal": [14.0, 34.0], "rare": "roe",
+    "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet"},
+    "needs": [
+      {"id": "tail", "any": ["tail_larval"]},
+      {"id": "limbs", "any": ["fin_bud", "fin_side", "leg_paddle"]},
+      {"id": "breath", "any": ["gill_slits"]},
+      {"id": "body", "slender": 2.1}
+    ],
+    "crowd": [
+      {"era": 1, "mass": [62.0, 0.95], "share": 0.58},
+      {"era": 0, "mass": [42.0, 0.35], "share": 0.08},
+      {"era": 1, "mass": [230.0, 0.3], "share": 0.1, "pace": 0.9, "kinds": ["hunter"], "fierce": true},
+      {"era": 2, "mass": [480.0, 0.35], "share": 0.12, "pace": 0.84, "kinds": ["hunter", "drifter"], "fierce": true},
+      {"era": 3, "mass": [900.0, 0.2], "share": 0.12, "pace": 0.78, "kinds": ["hunter", "tank"], "fierce": true}
+    ],
     "herds": [
-      {"n": 6, "kinds": ["hunter", "drifter", "grazer", "tank", "cleaner"], "level": [3, 14], "mass": [1.4, 5.0], "share": 0.46, "pace": 0.84, "micro": true},
-      {"n": 7, "kinds": ["fish"], "level": [6, 14], "mass": [2.6, 8.0], "share": 0.45},
-      {"n": 2, "kinds": ["grazer", "cleaner"], "level": [8, 18], "mass": [11.0, 26.0], "share": 0.09}
+      {"n": 8, "kinds": ["hunter", "drifter", "grazer", "tank", "cleaner"], "era": 0, "level": [3, 14], "mass": [4.0, 20.0], "share": 0.46, "pace": 0.62},
+      {"n": 3, "kinds": ["grazer", "hunter"], "era": 0, "level": [8, 18], "mass": [30.0, 85.0], "share": 0.12, "pace": 0.75},
+      {"n": 5, "kinds": ["grazer", "drifter", "cleaner"], "era": 1, "level": [4, 14], "mass": [22.0, 58.0], "share": 0.24, "pace": 0.85},
+      {"n": 3, "kinds": ["grazer", "drifter"], "era": 1, "level": [2, 8], "mass": [7.0, 16.0], "share": 0.1, "pace": 0.8},
+      {"n": 2, "kinds": ["shoal"], "era": 2, "level": [6, 14], "mass": [40.0, 90.0], "share": 0.05, "pace": 0.95},
+      {"n": 1, "kinds": ["tank"], "era": 1, "level": [8, 16], "mass": [180.0, 320.0], "share": 0.03, "pace": 0.6}
+    ]
+  },
+  {
+    "id": "coast", "scale": 18.0, "start": 139.0, "lens": 765.0, "widen": 0.36, "pace": 0.92, "stride": 0.3, "main": "cliffs", "ascend": 10000.0,
+    "cap": 0.0, "radius": 60000.0, "patches": 27, "lod": 7, "gain": 0.42, "meal_max": 0.02, "decay": 1300.0, "food": 52.0, "bots": 32,
+    "fauna": 160, "bot_max": 950.0, "chambers": 210, "rich": 260, "niches": 60, "rocks": 0.3, "rock_size": 1.85, "thickets": 0.3, "thicket_size": 1.7,
+    "blend": 2400.0, "swallow_ratio": 2.8, "boss": 1200.0, "herd": [70.0, 130.0], "shoal": [16.0, 40.0], "rare": "roe",
+    "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet"},
+    "needs": [
+      {"id": "tail", "any": ["tail_lobe", "fin_caudal"]},
+      {"id": "limbs", "any": ["fin_lobe", "fin_side", "fin_pectoral", "fin_fringe"]},
+      {"id": "spine", "any": ["vertebrae"]},
+      {"id": "breath", "any": ["gill_pouches", "gill_arches"]},
+      {"id": "body", "slender": 1.95}
+    ],
+    "crowd": [
+      {"era": 2, "mass": [82.0, 0.95], "share": 0.5},
+      {"era": 1, "mass": [46.0, 0.5], "share": 0.12},
+      {"era": 2, "mass": [260.0, 0.3], "share": 0.14, "pace": 0.9, "kinds": ["hunter"], "fierce": true},
+      {"era": 3, "mass": [480.0, 0.25], "share": 0.12, "pace": 0.85, "kinds": ["hunter", "drifter"], "fierce": true},
+      {"era": 3, "mass": [800.0, 0.2], "share": 0.12, "pace": 0.78, "kinds": ["hunter", "tank"], "fierce": true}
+    ],
+    "herds": [
+      {"n": 4, "kinds": ["hunter", "drifter", "grazer", "tank", "cleaner"], "era": 0, "level": [3, 14], "mass": [1.0, 6.0], "share": 0.18, "pace": 0.5},
+      {"n": 5, "kinds": ["hunter", "drifter", "grazer", "tank", "cleaner"], "era": 1, "level": [4, 14], "mass": [8.0, 30.0], "share": 0.28, "pace": 0.7},
+      {"n": 3, "kinds": ["grazer", "hunter", "tank"], "era": 1, "level": [8, 16], "mass": [42.0, 90.0], "share": 0.12, "pace": 0.75},
+      {"n": 4, "kinds": ["grazer", "drifter", "cleaner"], "era": 2, "level": [4, 14], "mass": [28.0, 80.0], "share": 0.2, "pace": 0.82},
+      {"n": 5, "kinds": ["shoal"], "era": 3, "level": [6, 14], "mass": [12.0, 36.0], "share": 0.17, "pace": 0.95},
+      {"n": 2, "kinds": ["tank", "drifter"], "era": 2, "level": [8, 18], "mass": [170.0, 330.0], "share": 0.05, "pace": 0.65}
+    ]
+  },
+  {
+    "id": "sea", "scale": 72.0, "start": 139.0, "lens": 723.0, "widen": 0.36, "pace": 0.92, "stride": 0.3, "main": "coralgarden", "ascend": 35000.0,
+    "cap": 0.0, "radius": 80000.0, "patches": 33, "lod": 7, "gain": 0.14, "meal_max": 0.02, "decay": 1300.0, "food": 54.0, "bots": 34,
+    "fauna": 165, "bot_max": 1000.0, "chambers": 290, "rich": 330, "niches": 70, "rocks": 0.2, "rock_size": 1.9, "thickets": 0.21, "thicket_size": 1.8,
+    "blend": 2600.0, "swallow_ratio": 2.7, "boss": 1200.0, "herd": [70.0, 130.0], "shoal": [14.0, 36.0], "rare": "pearl",
+    "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet"},
+    "needs": [
+      {"id": "tail", "any": ["tail_fan", "fin_caudal", "fin_lunate"]},
+      {"id": "limbs", "any": ["fin_ray", "fin_side", "fin_pectoral", "fin_wing"]},
+      {"id": "back", "any": ["fin_dorsal", "fin_spiny", "sail_crest"]},
+      {"id": "breath", "any": ["gill_cover", "gill_arches"]},
+      {"id": "body", "slender": 1.6}
+    ],
+    "crowd": [
+      {"era": 3, "mass": [76.0, 0.95], "share": 0.5},
+      {"era": 2, "mass": [52.0, 0.6], "share": 0.12},
+      {"era": 3, "mass": [240.0, 0.28], "share": 0.14, "pace": 0.92, "kinds": ["hunter"], "fierce": true},
+      {"era": 3, "mass": [440.0, 0.22], "share": 0.11, "pace": 0.86, "kinds": ["hunter", "drifter"], "fierce": true},
+      {"era": 4, "mass": [780.0, 0.22], "share": 0.13, "pace": 0.8, "kinds": ["hunter"], "fierce": true}
+    ],
+    "herds": [
+      {"n": 3, "kinds": ["hunter", "drifter", "grazer", "tank", "cleaner"], "era": 1, "level": [4, 14], "mass": [1.4, 8.0], "share": 0.14, "pace": 0.55},
+      {"n": 4, "kinds": ["hunter", "tank", "grazer", "drifter"], "era": 2, "level": [6, 16], "mass": [9.0, 34.0], "share": 0.2, "pace": 0.72},
+      {"n": 6, "kinds": ["shoal"], "era": 3, "level": [6, 14], "mass": [7.0, 20.0], "share": 0.26, "pace": 0.95},
+      {"n": 4, "kinds": ["shoal", "grazer"], "era": 3, "level": [6, 16], "mass": [30.0, 75.0], "share": 0.2, "pace": 0.92},
+      {"n": 3, "kinds": ["tank", "hunter"], "era": 2, "level": [8, 18], "mass": [70.0, 140.0], "share": 0.1, "pace": 0.7},
+      {"n": 3, "kinds": ["grazer", "drifter", "tank"], "era": 3, "level": [8, 20], "mass": [160.0, 320.0], "share": 0.1, "pace": 0.78}
+    ]
+  },
+  {
+    "id": "ocean", "scale": 250.0, "start": 140.0, "lens": 689.0, "widen": 0.36, "pace": 0.95, "stride": 0.3, "main": "openblue", "ascend": 0.0,
+    "cap": 412.0, "radius": 110000.0, "patches": 41, "lod": 7, "gain": 0.2, "meal_max": 0.02, "decay": 1300.0, "food": 54.0, "bots": 34,
+    "fauna": 170, "bot_max": 410.0, "chambers": 430, "rich": 430, "niches": 60, "rocks": 0.07, "rock_size": 2.1, "thickets": 0.08, "thicket_size": 2.0,
+    "blend": 3200.0, "swallow_ratio": 2.6, "boss": 560.0, "herd": [70.0, 130.0], "shoal": [12.0, 30.0], "rare": "pearl",
+    "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet"},
+    "needs": [
+      {"id": "tail", "any": ["tail_falcate", "fin_lunate"]},
+      {"id": "limbs", "any": ["fin_sickle", "fin_pectoral", "fin_wing"]},
+      {"id": "back", "any": ["fin_high", "sail_crest"]},
+      {"id": "breath", "any": ["gill_cover", "gill_arches"]},
+      {"id": "body", "slender": 1.8}
+    ],
+    "crowd": [
+      {"era": 4, "mass": [72.0, 0.85], "share": 0.44},
+      {"era": 3, "mass": [42.0, 0.6], "share": 0.18},
+      {"era": 4, "mass": [210.0, 0.2], "share": 0.18, "pace": 0.95, "kinds": ["hunter", "drifter"], "fierce": true},
+      {"era": 4, "mass": [330.0, 0.18], "share": 0.2, "pace": 0.92, "kinds": ["hunter", "tank"], "fierce": true}
+    ],
+    "herds": [
+      {"n": 3, "kinds": ["hunter", "tank", "drifter"], "era": 2, "level": [6, 16], "mass": [1.4, 9.0], "share": 0.12, "pace": 0.6},
+      {"n": 7, "kinds": ["shoal"], "era": 3, "level": [6, 14], "mass": [2.6, 9.0], "share": 0.26, "pace": 0.95},
+      {"n": 5, "kinds": ["shoal", "grazer", "tank"], "era": 3, "level": [8, 18], "mass": [14.0, 42.0], "share": 0.24, "pace": 0.9},
+      {"n": 4, "kinds": ["shoal"], "era": 4, "level": [8, 18], "mass": [36.0, 90.0], "share": 0.18, "pace": 0.95},
+      {"n": 3, "kinds": ["hunter", "tank"], "era": 3, "level": [10, 20], "mass": [70.0, 130.0], "share": 0.1, "pace": 0.8},
+      {"n": 3, "kinds": ["grazer", "drifter"], "era": 4, "level": [10, 22], "mass": [170.0, 300.0], "share": 0.1, "pace": 0.8}
     ]
   }
 ]

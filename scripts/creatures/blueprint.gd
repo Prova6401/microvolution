@@ -4,7 +4,7 @@ extends RefCounted
 ## questa classe contiene creazione, migrazione, sanificazione, validazione ed espansione.
 ## Le statistiche non vengono mai serializzate: sono sempre ricalcolate (vedi StatsCalculator).
 
-const SCHEMA := 2
+const SCHEMA := 3
 const SYM_NONE := 0
 const SYM_BILATERAL := 1
 const SYM_RADIAL := 2
@@ -27,7 +27,7 @@ static func default_creature(creature_name: String = "Primordia") -> Dictionary:
 		],
 		"colors": palette_colors("lagoon"),
 		"pattern": {"id": "none"}, "material": {"id": "membrane"},
-		"diet": "herb", "spec": "none",
+		"diet": "herb", "spec": "none", "era": 0,
 	})
 
 
@@ -73,6 +73,13 @@ static func migrate(d: Dictionary) -> Dictionary:
 				cols[COLOR_KEYS[i]] = arr[i]
 			out["colors"] = cols
 		out["v"] = 2
+	if version < 3:
+		# v2: nessuno stadio evolutivo. Tutte le creature di allora sono microrganismi:
+		# le parti da pesce, che oggi arrivano più avanti, lasciano il posto alle loro equivalenti.
+		out["era"] = 0
+		out["v"] = 3
+		if out.get("parts") is Array:
+			out = recast(out, 0)
 	return out
 
 
@@ -84,6 +91,9 @@ static func sanitize(source: Dictionary) -> Dictionary:
 	out["id"] = _clean_id(d.get("id", ""))
 	out["owner"] = str(d.get("owner", "")).left(64)
 	out["name"] = clean_name(str(d.get("name", "")))
+	out["era"] = int(_num(d.get("era"), 0, 0, Catalog.stages.size() - 1))
+	var line := str(d.get("line", ""))
+	out["line"] = line if _is_id(line) else out.id      # stirpe: le forme della stessa creatura nei vari stadi
 	var body: Dictionary = d.get("body") if d.get("body") is Dictionary else {}
 	out["body"] = {"nodes": sanitize_nodes(body.get("nodes") if body.get("nodes") is Array else [])}
 	var parts := []
@@ -336,6 +346,10 @@ static func validate(d: Dictionary, owned: Dictionary, level: int) -> String:
 		return "ERR_BP_MOUTH"
 	if not has_drive:
 		return "ERR_BP_DRIVE"
+	if not misfits(d).is_empty():
+		return "ERR_BP_ERA"
+	if not lacks(d).is_empty():
+		return "ERR_BP_NEEDS"
 	if not missing_items(d, owned).is_empty():
 		return "ERR_BP_OWNED"
 	if complexity(d) > Progression.complexity_limit(level):
@@ -361,8 +375,185 @@ static func from_text(text: String) -> Dictionary:
 		return {}
 	var d := sanitize(data.creature)
 	d.id = new_id()
+	d.line = d.id
 	d.owner = ""
 	return d
+
+
+# --- stadi evolutivi ----------------------------------------------------------
+
+## Elementi che un corpo di questo stadio non può più (o non può ancora) avere: indici delle parti, e "material".
+static func misfits(d: Dictionary) -> Array:
+	var era := int(d.get("era", 0))
+	var out := []
+	for i in d.parts.size():
+		var def := Catalog.part(d.parts[i].id)
+		if def and not def.fits(era):
+			out.append(i)
+	if not material_fits(d.material.id, era):
+		out.append("material")
+	return out
+
+
+static func material_fits(id: String, era: int) -> bool:
+	var m: Dictionary = Catalog.materials.get(id, {})
+	return era >= int(m.get("st", 0)) and era <= int(m.get("end", 99))
+
+
+## Ciò che lo stadio pretende e ancora manca: coda, abbozzi di pinne, branchie, corpo affusolato…
+static func lacks(d: Dictionary) -> Array:
+	var out := []
+	for need: Dictionary in Catalog.stage(int(d.get("era", 0))).needs:
+		if not meets(d, need):
+			out.append(need.id)
+	return out
+
+
+static func meets(d: Dictionary, need: Dictionary) -> bool:
+	if need.has("slender"):
+		return slenderness(d.body.nodes) >= float(need.slender) - 0.001
+	return (d.parts as Array).any(func(p: Dictionary) -> bool: return (need.any as Array).has(p.id))
+
+
+## Lunghezza del corpo rispetto alla larghezza massima.
+static func slenderness(nodes: Array) -> float:
+	var length: float = nodes[0].w + nodes[-1].w
+	var widest := 1.0
+	for i in nodes.size():
+		length += float(nodes[i].g) if i > 0 else 0.0
+		widest = maxf(widest, nodes[i].w)
+	return length / (widest * 2.0)
+
+
+## Con che cosa si rimpiazza una parte fuori dal suo stadio, per categoria. Tutte gratuite e di livello 1.
+const HEIRS: Array[Dictionary] = [
+	{"mouth": "mouth_filter", "eye": "eye_simple", "propulsion": "flag_simple"},
+	{"mouth": "mouth_slit", "eye": "eye_simple", "propulsion": "fin_bud", "support": "gill_slits"},
+	{"mouth": "mouth_gape", "eye": "eye_simple", "propulsion": "fin_lobe", "support": "gill_pouches"},
+	{"mouth": "mouth_fry", "eye": "eye_simple", "propulsion": "fin_ray", "support": "gill_cover"},
+	{"mouth": "mouth_basker", "eye": "eye_simple", "propulsion": "fin_sickle", "support": "gill_cover"},
+]
+const HUNTER_MOUTHS := {1: "mouth_sucker", 2: "mouth_shear", 4: "mouth_maw"}
+const TAILS: PackedStringArray = ["flag_simple", "tail_larval", "tail_lobe", "tail_fan", "tail_falcate"]
+const MATERIALS: PackedStringArray = ["membrane", "skin", "hide", "sleek", "pelagic"]
+## Dove nasce ciò che manca: parte, t, s, simmetria, altri valori.
+const SPROUTS: Array[Dictionary] = [
+	{},
+	{"tail": ["tail_larval", 1.0, 0.0, SYM_NONE, {}], "limbs": ["fin_bud", 0.36, 1.0, SYM_BILATERAL, {"rot": 12.0}], "breath": ["gill_slits", 0.27, 0.62, SYM_BILATERAL, {}]},
+	{"tail": ["tail_lobe", 1.0, 0.0, SYM_NONE, {}], "limbs": ["fin_lobe", 0.38, 1.0, SYM_BILATERAL, {"rot": 14.0}], "spine": ["vertebrae", 0.5, 0.0, SYM_NONE, {}], "breath": ["gill_pouches", 0.29, 0.6, SYM_BILATERAL, {}]},
+	{"tail": ["tail_fan", 1.0, 0.0, SYM_NONE, {}], "limbs": ["fin_ray", 0.36, 1.0, SYM_BILATERAL, {"rot": 14.0}], "back": ["fin_spiny", 0.46, 0.0, SYM_NONE, {}], "breath": ["gill_cover", 0.25, 0.6, SYM_BILATERAL, {}]},
+	{"tail": ["tail_falcate", 1.0, 0.0, SYM_NONE, {}], "limbs": ["fin_sickle", 0.36, 1.0, SYM_BILATERAL, {"rot": 16.0}], "back": ["fin_high", 0.42, 0.0, SYM_NONE, {}], "breath": ["gill_cover", 0.25, 0.6, SYM_BILATERAL, {}]},
+]
+## Sagome tipiche, dal muso alla coda: girino, protopesce dalla testa corazzata, pesce, grande nuotatore. E la loro snellezza.
+const PROFILES := {1: [0.72, 1.0, 0.92, 0.6, 0.36, 0.22], 2: [0.8, 1.0, 0.98, 0.78, 0.52, 0.3], 3: [0.5, 0.86, 1.0, 0.92, 0.62, 0.34], 4: [0.4, 0.76, 1.0, 1.0, 0.8, 0.48, 0.24]}
+const SLENDER := {1: 2.35, 2: 2.3, 3: 2.35, 4: 2.45}
+
+
+## Evoluzione suggerita: la stessa creatura ripensata per un altro stadio. Tiene colori, posizioni e tutto ciò che è ammesso,
+## sostituisce il resto con parti gratuite e aggiunge ciò che manca. limit: complessità massima, 0 = nessuna.
+static func recast(d: Dictionary, era: int, limit: int = 0) -> Dictionary:
+	var out := d.duplicate(true)
+	out["era"] = era
+	swap(out)
+	if era > 0 and out.get("body") is Dictionary and out.body.get("nodes") is Array and out.body.nodes.size() >= 3:
+		sprout(out, "body")
+		for need in lacks(out):
+			sprout(out, need)
+	while limit > 0 and complexity(out) > limit:
+		# Troppi organi per l'esperienza raggiunta: via il più ingombrante tra quelli non indispensabili.
+		var worst := -1
+		var weight := 0.0
+		for i in out.parts.size():
+			var w := part_complexity(out.parts[i])
+			if w > weight and Catalog.part(out.parts[i].id).category not in ["mouth", "propulsion"]:
+				var rest := out.duplicate()
+				rest["parts"] = (out.parts as Array).duplicate()
+				(rest.parts as Array).remove_at(i)
+				if lacks(rest).size() == lacks(out).size():
+					worst = i
+					weight = w
+		if worst < 0:
+			break
+		(out.parts as Array).remove_at(worst)
+	return out
+
+
+## Sostituisce sul posto le parti fuori stadio. only: una sola parte per id, oppure "material"; vuoto = tutto.
+static func swap(out: Dictionary, only: String = "") -> void:
+	var era := int(out.era)
+	var parts := []
+	var has_tail := false
+	for raw: Variant in out.parts:
+		var p: Dictionary = raw if raw is Dictionary else {}
+		var def := Catalog.part(str(p.get("id", "")))
+		if def and def.zone == "tail" and def.fits(era):
+			has_tail = true
+	for raw: Variant in out.parts:
+		var p: Dictionary = raw if raw is Dictionary else {}
+		var def := Catalog.part(str(p.get("id", "")))
+		if def == null:
+			continue
+		if def.fits(era) or (only != "" and only != def.id):
+			parts.append(p)
+			continue
+		var at := _num(p.get("t"), 0.5, 0, 1)
+		var heir: String = HEIRS[era].get(def.category, "")
+		if def.category == "propulsion" and at > 0.9:
+			heir = "" if has_tail else TAILS[era]
+			has_tail = true
+		if def.category == "mouth" and str(out.get("diet", "")) == "carn":
+			heir = HUNTER_MOUTHS.get(era, heir)
+		if heir == "" or (def.category != "propulsion" and parts.any(func(q: Dictionary) -> bool: return q.id == heir)):
+			continue
+		var q := p.duplicate()
+		q["id"] = heir
+		if heir == TAILS[era]:
+			q.merge({"t": 1.0, "s": 0.0, "sym": SYM_NONE, "sc": 0.85 if era > 0 else 1.0, "len": 1.0, "wid": 1.0, "rot": 0.0, "cur": 0.0, "var": 0}, true)
+		elif def.category == "propulsion":
+			if parts.filter(func(x: Dictionary) -> bool: return x.id == heir).size() >= 2:
+				continue
+			q.merge({"t": clampf(at, 0.3, 0.74), "s": 1.0, "sym": SYM_BILATERAL, "rot": 12.0, "cur": 0.0}, true)
+		parts.append(q)
+	out["parts"] = parts
+	if only in ["", "material"] and out.get("material") is Dictionary and not material_fits(str(out.material.get("id", "")), era):
+		out.material["id"] = MATERIALS[era]
+
+
+## Fa crescere ciò che lo stadio pretende: un organo, oppure la sagoma ("body").
+static func sprout(out: Dictionary, need: String) -> void:
+	var era := int(out.era)
+	if need == "body":
+		out.body["nodes"] = _reshape(out.body.nodes, PROFILES[era], SLENDER[era])
+		return
+	var s: Variant = SPROUTS[era].get(need)
+	if s != null:
+		out.parts.append(new_part(s[0], s[1], s[2], s[3], s[4]))
+
+
+## Corpo ridisegnato sulla sagoma dello stadio, conservando in parte quella di partenza.
+static func _reshape(nodes: Array, profile: Array, slender: float) -> Array:
+	var length := 0.0
+	var widest := 1.0
+	for i in nodes.size():
+		length += float(nodes[i].g) if i > 0 else 0.0
+		widest = maxf(widest, nodes[i].w)
+	var n := profile.size()
+	var gap := clampf(length / (n - 1), 16.0, 34.0)
+	var out := []
+	for i in n:
+		var u := float(i) / (n - 1) * (nodes.size() - 1)
+		var a := mini(int(u), nodes.size() - 2)
+		var old := lerpf(nodes[a].w, nodes[a + 1].w, u - a) / widest
+		out.append({"g": gap if i > 0 else 0.0, "w": lerpf(old, profile[i], 0.72), "y": lerpf(nodes[a].y, nodes[a + 1].y, u - a) * 0.4, "a": 0.0})
+	# Larghezza che dà esattamente la snellezza voluta: L = (n-1)·gap + (primo+ultimo)·W, W cercata.
+	var ends: float = out[0].w + out[-1].w
+	var top := 0.0
+	for x: Dictionary in out:
+		top = maxf(top, x.w)
+	var width := gap * (n - 1) / maxf(slender * 2.0 * top - ends, 0.5)
+	for x: Dictionary in out:
+		x.w = maxf(x.w * width, 8.0)
+	return sanitize_nodes(out)
 
 
 static func clean_name(raw: String) -> String:
@@ -375,8 +566,11 @@ static func clean_name(raw: String) -> String:
 
 static func _clean_id(raw: Variant) -> String:
 	var text := str(raw)
-	var rx := RegEx.create_from_string("^c_[0-9a-f]{18}$")
-	return text if rx.search(text) else new_id()
+	return text if _is_id(text) else new_id()
+
+
+static func _is_id(text: String) -> bool:
+	return text.length() == 20 and text.begins_with("c_") and text.substr(2).is_valid_hex_number() and text == text.to_lower()
 
 
 static func _clean_color(raw: Variant, fallback: String) -> String:

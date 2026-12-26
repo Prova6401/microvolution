@@ -26,7 +26,7 @@ func build() -> void:
 		var browse := UI.icon_button("server", tr("MODE_BROWSER"), _browser)
 		browse.size_flags_horizontal = Control.SIZE_SHRINK_END
 		v.add_child(browse)
-	elif AccountManager.sea_open():
+	elif AccountManager.stage_open(1):
 		_stage_choice(v)
 	else:
 		start_stage = 0
@@ -34,7 +34,18 @@ func build() -> void:
 
 
 func _play() -> void:
-	SceneManager.go("world", {"play": {"stage": start_stage}})
+	_launch({"play": {"stage": start_stage}})
+
+
+## Ogni stadio vuole un corpo adatto: se manca, prima lo si crea nell'editor.
+func _launch(args: Dictionary) -> void:
+	if not AccountManager.form_for(start_stage).is_empty():
+		SceneManager.go("world", args)
+		return
+	var from := AccountManager.form_for(start_stage - 1)
+	if from.is_empty():
+		from = AccountManager.active_creature()
+	SceneManager.go("editor", {"blueprint": from.blueprint, "morph": start_stage, "then": args})
 
 
 func _creature_caption() -> Control:
@@ -78,6 +89,12 @@ func _friends() -> void:
 		SceneManager.toast(tr("FR_NO_WEB"), "warning", UI.WARN)
 		return
 	var v := UI.vbox(UI.S3, [UI.label("MODE_FRIENDS", "heading"), UI.label("FR_HOW", "small", UI.MUTED, true)])
+	# Chi è già in partita si raggiunge con un tocco, senza scambiarsi codici.
+	var playing := AccountManager.friends.friends.filter(func(x: Dictionary) -> bool: return x.on and x.place.has("room"))
+	for x: Dictionary in playing.slice(0, 3):
+		v.add_child(MenuPage.row("avatar_" + str(x.avatar), x.name, FriendsPage.state_text(x), [UI.button("FRIEND_JOIN", "play", "normal", func() -> void:
+			SceneManager.close_all()
+			AccountManager.friends.join(x))], UI.good()))
 	var f := UI.field(tr("FR_CODE_HINT"))
 	f.max_length = 12
 	f.text = str(SettingsManager.read("room_code"))
@@ -95,7 +112,7 @@ func _friends() -> void:
 	var seg := Segmented.new([[true, "FR_COOP"], [false, "FR_RIVALS"]], state.coop)
 	seg.selected.connect(func(x: bool) -> void: state.coop = x)
 	v.add_child(seg)
-	if AccountManager.sea_open():
+	if AccountManager.stage_open(1):
 		_stage_choice(v)
 	v.add_child(UI.label("FR_PRIVACY", "caption", UI.FAINT, true))
 	if AccountManager.local == null:
@@ -108,7 +125,7 @@ func _friends() -> void:
 		SettingsManager.write("room_code", f.text)
 		SettingsManager.write("room_coop", state.coop)
 		SceneManager.close(root)
-		SceneManager.go("world", {"friends": {"code": f.text, "coop": state.coop, "stage": start_stage}})
+		_launch({"friends": {"code": f.text, "coop": state.coop, "stage": start_stage}})
 	f.text_submitted.connect(go)
 	v.add_child(UI.hbox(UI.S3, [UI.spacer(), UI.button("CANCEL", "", "normal", func() -> void: SceneManager.close(root)), UI.button("FR_ENTER", "play", "primary", go)]))
 
@@ -121,14 +138,19 @@ func _quick_play() -> void:
 	SceneManager.go("world", {"online": true, "prefs": {"pings": NetworkManager.known_pings, "region": SettingsManager.read("region")}})
 
 
-## Da dove si parte: compare solo dopo aver raggiunto il mare almeno una volta.
+## Da dove si parte: compaiono gli stadi già raggiunti almeno una volta.
 func _stage_choice(v: Control) -> void:
 	v.add_child(UI.label("OFFLINE_STAGE", "small", UI.MUTED))
-	var note := UI.label("STAGE_SEA_D" if start_stage > 0 else "STAGE_DROP_D", "caption", UI.FAINT)
-	var seg := Segmented.new([[0, "STAGE_DROP"], [1, "STAGE_SEA"]], start_stage)
+	var list := []
+	for i in Catalog.stages.size():
+		if AccountManager.stage_open(i):
+			list.append([i, "STAGE_" + str(Catalog.stages[i].id).to_upper()])
+	start_stage = mini(start_stage, list.size() - 1)
+	var note := UI.label("STAGE_%s_D" % str(Catalog.stage(start_stage).id).to_upper(), "caption", UI.FAINT, true)
+	var seg := Segmented.new(list, start_stage)
 	seg.selected.connect(func(x: int) -> void:
 		start_stage = x
-		note.text = "STAGE_SEA_D" if x > 0 else "STAGE_DROP_D")
+		note.text = "STAGE_%s_D" % str(Catalog.stage(x).id).to_upper())
 	v.add_child(seg)
 	v.add_child(note)
 

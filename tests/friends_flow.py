@@ -3,6 +3,7 @@
 copie locali (tests/cloud_mock.py): la prova non usa Internet. Durata: circa un minuto e mezzo.
   (nessuna opzione)  tre amici con lo stesso codice: il primo ospita, poi esce; il secondo host viene chiuso di colpo
   --sea              due giocatori in stadi diversi
+  --mates            due account: codice amico, richiesta, presenza, "Raggiungi", rimozione
   --open             tre giocatori che premono solo "Gioca"
   --live             usa la rubrica Supabase e i server STUN veri, sempre su questo PC
   --release          usa il motore finale (preset "Prove Windows")"""
@@ -20,11 +21,11 @@ if "--live" in sys.argv:      # rubrica Supabase e STUN veri, sempre su questo P
     env["MV_FLOW_LIVE"] = "1"
 exe = os.path.join(ROOT, "builds", "prove", "prove.exe")      # --release: preset "Prove Windows", motore finale
 GAME = ([exe] if "--release" in sys.argv else [godot(), "--path", ROOT, "res://tests/play_flow.tscn"]) + ["--position", "6000,6000", "--audio-driver", "Dummy"]
-sea, opened = "--sea" in sys.argv, "--open" in sys.argv      # sea: uno passa in mare e poi l'host esce
-scene, short = ("crossing", "cr") if sea else (("open", "op") if opened else ("friends", "am"))
-procs, killed, failed = {}, "" if sea or opened else None, 0
+sea, opened, mates = "--sea" in sys.argv, "--open" in sys.argv, "--mates" in sys.argv      # sea: uno passa in mare e poi l'host esce
+scene, short = ("mates", "ma") if mates else ("crossing", "cr") if sea else (("open", "op") if opened else ("friends", "am"))
+procs, killed, failed = {}, "" if sea or opened or mates else None, 0
 try:
-    for role in "ab" if sea else "abc":
+    for role in "ab" if sea or mates else "abc":
         p = subprocess.Popen(GAME + ["--", f"{scene}_{role}", f"tag={short}_{role}"], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
         p.lines = []
         def read(p=p):
@@ -50,7 +51,7 @@ try:
             if l.startswith(("PASS", "FAIL", "FLOW")) or "ERROR" in l or ("res://" in l and "at:" in l): print(l.rstrip()[:220])
         bad = any(l.startswith("FAIL") or "SCRIPT ERROR" in l for l in p.lines)
         failed += 1 if bad or (role != killed and not (done and any("FLOW" in l and ": OK" in l for l in p.lines))) else 0
-    if not killed and not sea and not opened: failed += 1; print("FAIL passaggio dell'host mai avvenuto")
+    if not killed and not sea and not opened and not mates: failed += 1; print("FAIL passaggio dell'host mai avvenuto")
 finally:
     for p in procs.values():
         if p.poll() is None: p.kill()

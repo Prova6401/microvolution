@@ -26,6 +26,8 @@ func _ready() -> void:
 		profiles = ["low", "medium", "high", "ultra"]
 	AccountManager.create_local("Perf")
 	AccountManager.save_creature(Blueprint.default_creature("Perf"), true)
+	if stage > 0:
+		print("corpo: ", await TestKit.veteran(stage))
 	SettingsManager.write("quality", profiles[0])
 	SceneManager.go("world", {"offline": {"biome": biome, "seed": 4242, "bots": 34, "stage": stage}})
 	var end := Time.get_ticks_msec() + 25000

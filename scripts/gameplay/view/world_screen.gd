@@ -25,7 +25,11 @@ var _tutorial: Tutorial
 var _panel_root: Control
 var _loading: Control
 var _loading_label: Label
-var _carry := {}                        ## mondo e massa da portare in una nuova stanza
+var _carry := {}                        ## mondo, corpo e stato da portare in una nuova stanza
+var _body_id := ""
+var _seen := {}                         ## creature e persone attorno, rilette due volte al secondo
+var _look_timer := 0.0
+var _life := {"t": 0.0, "kills": 0, "food": 0, "top": 0.0}      ## vita in corso, contata anche da qui
 var _notice: GlassPanel
 var _notice_label: Label
 var _sandbox_box: Control
@@ -52,6 +56,7 @@ var _surge := ColorRect.new()           ## ondata che copre il cambio di mondo
 var _swell := -1.0                      ## avanzamento della metamorfosi in secondi, -1 = nessuna
 var _swell_s := 1.0
 var _reveal := false
+var _morph_sent := false                ## nuovo corpo inviato, si attende il mondo successivo
 
 
 func _ready() -> void:
@@ -117,6 +122,9 @@ func _show_loading() -> void:
 		_loading.queue_free()
 	_loading = Control.new()
 	UI.full(_loading)
+	if _args.get("still") is Texture2D:
+		_still_loading()
+		return
 	var c := CenterContainer.new()
 	UI.full(c)
 	_loading.add_child(c)
@@ -148,18 +156,49 @@ func _show_loading() -> void:
 	add_child(_loading)
 
 
-## Tra amici la partita non finisce con l'host: si rientra nella stessa stanza e il primo che arriva ospita.
+## Cambio di host: l'ultima immagine ferma e un avviso, senza schermata di caricamento.
+func _still_loading() -> void:
+	var t := TextureRect.new()
+	t.texture = _args.still
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	t.modulate = Color(0.62, 0.72, 0.78)
+	UI.full(t)
+	_loading.add_child(t)
+	var p := UI.panel(UI.Glass.DEEP, 0, UI.CAPSULE)
+	p.set_padding(Vector4(20, 12, 22, 12))
+	_loading_label = UI.label("FR_HANDOVER", "body")
+	p.add_child(UI.hbox(10, [UI.icon("friends", 22, UI.ACCENT), _loading_label]))
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_loading.add_child(p)
+	add_child(_loading)
+
+
+## Tra giocatori la partita non finisce con chi ospita: chi resta si ritrova da solo in un'altra stanza e continua da dov'era.
 func _ended(reason: String) -> void:
 	if _leaving:
 		return
 	for way: String in ["friends", "play"]:
 		if reason == "ERR_HOST_LEFT" and _args.has(way) and _ready_world:
 			var next: Dictionary = _args[way].duplicate()
+			for old: String in ["carry", "roster", "near", "heir", "mass", "creature", "strict"]:
+				next.erase(old)
 			next.merge(_carry, true)
+			if not NetworkManager.heir.is_empty():
+				next["heir"] = NetworkManager.heir
 			SceneManager.toast(tr("FR_HOST_LEFT"), "friends", UI.WARN)
-			SceneManager.go("world", {way: next})
+			SceneManager.go("world", {way: next, "still": _still()}, true)
 			return
 	_failed(reason)
+
+
+## Ultima immagine della partita: resta sullo schermo mentre si cambia host, al posto del caricamento.
+func _still() -> Texture2D:
+	if DisplayServer.get_name() == "headless":
+		return null
+	return ImageTexture.create_from_image(get_viewport().get_texture().get_image())
 
 
 func _failed(error: String) -> void:
@@ -251,6 +290,8 @@ func _build() -> void:
 	AudioManager.music("explore")
 	_claimable = _done_missions()
 	_ready_world = true
+	if client.morph >= 0:
+		_begin_swell(0.5)      # metamorfosi lasciata a metà: si riprende dall'editor
 	if _args.get("tutorial", false):
 		_tutorial = Tutorial.new()
 		add_child(_tutorial)
@@ -271,7 +312,7 @@ func _build_scenery() -> void:
 	_space.move_child(_decor, 0)
 	_space.add_child(_decor.front)
 	_decor.build(client.world)
-	WorldMap.paint(client.world)
+	WorldMap.prepare(client.world)
 	for id: int in client.events:
 		_add_zone(client.events[id])
 
@@ -285,12 +326,14 @@ func _begin_swell(seconds: float) -> void:
 	_swell = 0.0
 	_swell_s = maxf(seconds, 0.5)
 	_reveal = false
+	_morph_sent = false
 	_surge.visible = true
 	_surge.material.set_shader_parameter("open_", 0.0)
 	_surge.material.set_shader_parameter("plain", UI.reduced_motion())
 	AudioManager.sfx("ascend")
 	controls.vibrate(0.5, _swell_s)
-	_hud.banner(tr("ASCEND_BEGIN"), tr("ASCEND_BEGIN_D"), UI.ACCENT_2)
+	var to := str(Catalog.stage(client.stage + 1).id).to_upper()
+	_hud.banner(tr("ASCEND_TO_" + to), tr("ASCEND_TO_%s_D" % to), UI.ACCENT_2)
 
 
 ## Il server ci ha già spostati nel mondo successivo: si ricostruisce tutto sotto l'ondata.
@@ -307,13 +350,17 @@ func _enter_stage() -> void:
 	await _await_body()
 	if not is_inside_tree() or client == null:
 		return
-	_zoom = _target_zoom() * 2.6      # si parte vicini e ci si allontana: ora si vede l'acqua intera
+	_zoom = _target_zoom() * 1.18      # stessa taglia di prima sullo schermo: cambia il mondo, non la creatura
 	_decor.stream(_cam, size * 0.5 / _target_zoom(), true)
 	_biome = ""
 	_bg.set_biomes(client.world.biome_blend(_cam), true)
 	_set_biome(client.world.biome_at(client.render_pos), false)
 	_reveal = true
-	_hud.banner(tr("ASCEND_DONE"), tr("ASCEND_DONE_D"), UI.ACCENT_2)
+	_swell = _swell_s
+	if panel_id == "" and not _leaving:
+		controls.enabled = client.phase == GameClient.Phase.PLAYING      # spenti dall'editor della metamorfosi
+	var here := str(Catalog.stage(client.stage).id).to_upper()
+	_hud.banner(tr("ASCEND_%s" % here), tr("ASCEND_%s_D" % here), UI.ACCENT_2)
 	_hud.count("ascensions")
 
 
@@ -345,6 +392,10 @@ func _update_swell(delta: float, me: CreatureLayer.Body) -> void:
 	creatures.swell = 1.0 + 0.55 * u * u
 	var c := clampf((u - 0.7) / 0.27, 0.0, 1.0)
 	_paint_surge(c * c, 0.0)
+	if client.morph >= 0:
+		if u >= 1.0 and not _morph_sent and panel_id == "":
+			open_morph()
+		return
 	if _swell > _swell_s + 6.0:
 		_swell = -1.0       # il passaggio non è arrivato (connessione persa o partita finita)
 		creatures.swell = 1.0
@@ -371,11 +422,40 @@ func to_screen(p: Vector2) -> Vector2:
 
 
 func _target_zoom() -> float:
-	var half := Protocol.view_half(client.my_mass, client.world.view)
+	var half := client.world.view_half(client.my_mass)
 	half = minf(half * float(SettingsManager.read("zoom")), half + 190.0)
 	if _swell >= 0.0 and not _reveal:
 		half *= 1.0 + 0.3 * clampf(_swell / _swell_s, 0.0, 1.0)
 	return size.x * 0.5 / half
+
+
+## Tutto ciò che serve per continuare la stessa vita con un altro host: mondo, corpo, posizione e stato.
+func _remember(alive: bool) -> void:
+	_carry = {"seed": client.world.seed_value, "biome": client.world.main_biome, "coop": NetworkManager.server_info.get("coop", true), "code": NetworkManager.server_info.code, "stage": client.stage, "mass": client.my_mass if alive else -1.0}
+	_look_timer -= get_process_delta_time()
+	if _look_timer <= 0.0:
+		_look_timer = 0.5
+		_seen = {"near": _surroundings(), "roster": client.people().map(func(r: Dictionary) -> Array: return [Blueprint.clean_name(str(r.n)), float(r.m)])}
+	_carry.merge(_seen)
+	var me: GameClient.Entity = client.entities.get(client.my_id)
+	if me and me.blueprint.has("id"):
+		_carry["creature"] = me.blueprint.id
+		_body_id = me.blueprint.id
+	elif _body_id != "":
+		_carry["creature"] = _body_id
+	if alive:
+		_carry["carry"] = {"x": client.render_pos.x, "y": client.render_pos.y, "a": client.render_angle, "h": client.my_health,
+			"e": client.my_energy / maxf(client.my_stats.max_energy(), 1.0) if client.my_stats else 1.0, "t": _life.t, "kills": _life.kills, "food": _life.food, "top": maxf(float(_life.top), client.shown_mass())}
+
+
+## Le creature in vista, per chi dovrà far girare il mondo al posto di chi è uscito.
+func _surroundings() -> Array:
+	var out := []
+	for id: int in client.entities:
+		var e: GameClient.Entity = client.entities[id]
+		if id != client.my_id and e.version >= 0 and e.kind in [SimCreature.Kind.BOT, SimCreature.Kind.FAUNA] and e.health > 0.0:
+			out.append({"bp": e.blueprint, "m": e.mass * client.world.scale, "at": e.pos, "a": e.angle, "l": e.level, "bot": e.kind == SimCreature.Kind.BOT})
+	return out
 
 
 func _process(delta: float) -> void:
@@ -387,16 +467,16 @@ func _process(delta: float) -> void:
 	var time := client.server_time()
 	var me := creatures.body(client.my_id)
 	var alive := client.phase == GameClient.Phase.PLAYING and me != null
-	if NetworkManager.kind == NetworkManager.Kind.FRIENDS:
-		_carry = {"seed": client.world.seed_value, "biome": client.world.main_biome, "coop": NetworkManager.server_info.get("coop", true), "mass": client.my_mass if alive else -1.0, "stage": client.stage}
-		if NetworkManager.is_open():
-			_carry["code"] = NetworkManager.server_info.code
+	if NetworkManager.kind == NetworkManager.Kind.FRIENDS and client.phase in [GameClient.Phase.PLAYING, GameClient.Phase.DEAD]:      # a collegamento caduto resta l'ultimo stato buono
+		if alive:
+			_life.t += delta
+		_remember(alive)
 	controls.body_px = (me.radius if me else 20.0) * _zoom
 	controls.update(delta)
 	if alive:
 		var lead := client.me.vel * 0.13
 		_cam = _cam.lerp(client.render_pos + lead, 1.0 - exp(-7.0 * delta))
-		if _cam.distance_to(client.render_pos) > 900.0:
+		if _cam.distance_to(client.render_pos) > 1.6 * client.world.view_half(client.my_mass):
 			_cam = client.render_pos
 	_zoom = lerpf(_zoom, _target_zoom(), 1.0 - exp(-1.8 * delta))
 	_shake = maxf(_shake - delta * 2.6, 0.0)
@@ -437,7 +517,7 @@ func _atmosphere(delta: float, alive: bool) -> void:
 	var want := clampf((1.0 - float(b.visibility) * murk) * 0.95 + (1.0 - light) * 0.5, 0.0, 0.9)
 	_dark_now = lerpf(_dark_now, want if alive else want * 0.6, 1.0 - exp(-1.4 * delta))
 	if client.my_stats:
-		_sight = lerpf(_sight, client.my_stats.perception(light) * murk * client.world.view + 80.0, 1.0 - exp(-2.0 * delta))
+		_sight = lerpf(_sight, client.my_stats.perception(light) * murk * client.world.sight_scale(client.my_mass) + 80.0, 1.0 - exp(-2.0 * delta))
 	overlay.sight = _sight if _dark_now > 0.12 else 9000.0
 	creatures.light = lerpf(0.62, 1.0, light)
 	_hurt = maxf(_hurt - delta * 1.5, 0.0)
@@ -463,7 +543,7 @@ func _slow(alive: bool, time: float) -> void:
 		for id: int in creatures.bodies:
 			var o: CreatureLayer.Body = creatures.bodies[id]
 			if id != client.my_id and not o.entity.mate and o.mass > client.my_mass * 1.5 and o.entity.kind != SimCreature.Kind.FAUNA:
-				near = maxf(near, 1.0 - o.entity.pos.distance_to(client.render_pos) / (620.0 * client.world.view))
+				near = maxf(near, 1.0 - o.entity.pos.distance_to(client.render_pos) / (620.0 * client.world.sight_scale(client.my_mass)))
 	_danger = maxf(clampf(near, 0.0, 0.7), 1.0 - (time - _last_hit) / 6.0)
 	AudioManager.set_danger(clampf(_danger, 0.0, 1.0) if alive else 0.0)
 	# Camere Evolutive.
@@ -482,7 +562,7 @@ func _slow(alive: bool, time: float) -> void:
 		_hud.prompt(tr("PROMPT_CHAMBER"), _key("interact"))
 	else:
 		_hud.prompt("")
-	if _waypoint != Vector2.INF and _waypoint.distance_to(client.render_pos) < 220.0:
+	if _waypoint != Vector2.INF and _waypoint.distance_to(client.render_pos) < 220.0 * client.world.view:
 		_set_waypoint(Vector2.INF)
 
 
@@ -611,7 +691,7 @@ func _open(id: String, content: Control, width: float, dismissable: bool = true,
 	_hud_visible(id in ["pause", "party", "error"])
 	UI.appear(p)
 	AudioManager.ui("open")
-	SceneManager._focus_first.call_deferred(content)
+	SceneManager._focus_first.call_deferred(content.get_instance_id())
 	_freeze(id not in ["death", "error"])
 
 
@@ -716,6 +796,33 @@ func open_editor(after_death: bool) -> void:
 	_hud_visible(false)
 
 
+## La goccia non ci contiene più: si riapre l'editor e se ne esce solo con un corpo adatto al mondo successivo.
+func open_morph() -> void:
+	if _panel_root:
+		_panel_root.queue_free()
+	panel_id = "editor"
+	controls.enabled = false
+	var bp: Dictionary = client.entities[client.my_id].blueprint if client.entities.has(client.my_id) and client.entities[client.my_id].blueprint.has("id") else AccountManager.active_creature().blueprint
+	var ed := CreatureEditor.new()
+	ed.set_meta("args", {"embedded": true, "blueprint": bp, "morph": client.morph})
+	ed.theme = theme
+	UI.full(ed)
+	_panel_root = ed
+	ed.quit.connect(leave)
+	ed.closed.connect(func(id: String) -> void:
+		panel_id = ""
+		_panel_root = null
+		ed.queue_free()
+		_world_visible(true)
+		_hud_visible(true)
+		_morph_sent = true
+		client.request({"r": "evolve", "creature": id}))
+	add_child(ed)
+	UI.appear(ed)
+	_world_visible(false)
+	_hud_visible(false)
+
+
 func _world_visible(on: bool) -> void:
 	_space.visible = on
 	_bg.visible = on
@@ -755,6 +862,7 @@ func _on_food_removed(id: int, eater: int) -> void:
 	_fx.swallow(p, c, float(def.radius) * 1.5, func() -> Vector2:
 		return b.entity.pos + Vector2.from_angle(b.entity.angle) * b.radius * 0.9)
 	if eater == client.my_id:
+		_life.food += 1
 		AudioManager.sfx("eat_rare" if def.rare else "eat", -3.0 if def.rare else -9.0, 1.0 if def.rare else randf_range(0.85, 1.2))
 		_hud.count("food_eaten")
 		_hud.count(def.stat)
@@ -783,6 +891,7 @@ func _on_event(e: Dictionary) -> void:
 				_open("death", WorldPanels.death(_death, _death_context(), self), 720, false)
 		"respawned":
 			_death = {}
+			_life = {"t": 0.0, "kills": 0, "food": 0, "top": 0.0}
 			_docked = false
 			panel_id = ""
 			if _panel_root:
@@ -863,6 +972,7 @@ func _on_event(e: Dictionary) -> void:
 				AccountManager.refresh()
 		"error":
 			SceneManager.check({"error": e.error})
+			_morph_sent = false      # corpo rifiutato: l'editor si riapre
 		"joined":
 			SceneManager.toast(tr("PLAY_JOINED") % Blueprint.clean_name(str(e.get("n", ""))), "user_plus")
 		"gone":
@@ -906,6 +1016,7 @@ func _on_death(e: Dictionary) -> void:
 	_fx.burst(b.entity.pos, 10, Color(0.8, 1.0, 1.0, 0.7), 70.0, 7.0, 1.4, FxLayer.BUBBLE)
 	_fx.ring(b.entity.pos, b.radius * 0.5, b.radius * 2.6, Color(c.lightened(0.4), 0.6), 0.6)
 	if int(e.by) == client.my_id:
+		_life.kills += 1
 		AudioManager.sfx("kill")
 		_hud.count("kills")
 		controls.vibrate(0.5, 0.15)

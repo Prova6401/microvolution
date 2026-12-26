@@ -371,6 +371,14 @@ func _draw_overlay() -> void:
 				_knob(o, hs[k][1], HANDLE if k == 0 else HANDLE * 0.78, UI.ACCENT if on else UI.TEXT, k == 0)
 		return
 	for inst in _insts:
+		if model.flagged(inst.index) and inst.index != _hover and not model.selection.has(inst.index):
+			# Organo che questo stadio non ammette: cerchio che respira finché non lo si cambia.
+			var seg := _segment(inst)
+			var p := to_screen((seg[0] + seg[1]) * 0.5)
+			var r := clampf(extent(inst).y * s + 9.0, 15.0, 44.0) * (1.0 + 0.06 * sin(_t * 4.0))
+			o.draw_arc(p, r, 0, TAU, 32, Color(0, 0.06, 0.08, 0.5), 5.0, true)
+			o.draw_arc(p, r, 0, TAU, 32, Color(UI.WARN, 0.9), 2.4, true)
+	for inst in _insts:
 		var chosen := model.selection.has(inst.index)
 		if not chosen and inst.index != _hover:
 			continue

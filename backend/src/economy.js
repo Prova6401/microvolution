@@ -61,8 +61,9 @@ export function economy(db, clock = Date.now) {
     });
   }
 
-  const MAX_STATS = new Set(['max_mass', 'best_life_s']);
+  const MAX_STATS = new Set(['max_mass', 'best_life_s', 'world']);
   const KNOWN = new Set([...Object.values(missions), ...Object.values(achievements)].map((m) => m.stat));
+  KNOWN.add('world');
   for (const b of Object.keys(biomes)) KNOWN.add(`biome_${b}_s`);
 
   // Aggiorna statistica totale e tutte le missioni che la osservano.

@@ -12,7 +12,7 @@ data/*.json ── Catalog ──┬─ SimWorld ── GameServer ══ Transp
 | `scripts/core` | Catalogo, profilo, impostazioni, lingue, scene, negozio |
 | `scripts/gameplay/sim` | Simulazione pura, senza nodi né grafica: mondo, creature, cibo, eventi |
 | `scripts/ai` | Bot e fauna |
-| `scripts/networking` | Server, client, protocollo, trasporti, partite aperte e tra amici, account in rete |
+| `scripts/networking` | Server, client, protocollo, trasporti, partite aperte e tra amici, passaggio dell'host, account e amici in rete |
 | `scripts/creatures`, `scripts/evolution` | Progetto della creatura, forma, statistiche, editor |
 | `scripts/gameplay/view` | Disegno del mondo, comandi, effetti |
 | `scripts/ui` | Menu, pagine, HUD, componenti |
@@ -25,7 +25,7 @@ data/*.json ── Catalog ──┬─ SimWorld ── GameServer ══ Transp
 - Nascite e rinnovi dei branchi sono distribuiti su più tick per evitare scatti.
 
 ## Più mondi
-`GameServer.sims` contiene un `SimWorld` per stadio. Quello del mare nasce quando qualcuno inizia la metamorfosi: la geometria si genera su un altro thread (`WorldDef.Job`), la popolazione a piccoli passi (`SimWorld.fill`). Il client prepara lo stesso mondo in parallelo con i dati dell'evento `ascend_begin`. I mondi senza giocatori si fermano.
+`GameServer.sims` contiene un `SimWorld` per stadio (cinque). Il successivo nasce quando qualcuno inizia la metamorfosi: la geometria si genera su un altro thread (`WorldDef.Job`), la popolazione a piccoli passi (`SimWorld.fill`). Il client prepara lo stesso mondo in parallelo con i dati dell'evento `ascend_begin`. I mondi senza giocatori si fermano.
 
 `massa mostrata = massa simulata × scale`: ogni stadio lavora con numeri simili, così combattimento e movimento non cambiano comportamento.
 

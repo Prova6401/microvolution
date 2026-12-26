@@ -6,7 +6,7 @@ import { economy, GameError } from './economy.js';
 import { social } from './social.js';
 import { auth } from './auth.js';
 import { balance } from './data.js';
-import { levelFromXp, requiredItems, validateBlueprint, creatureSlots } from './rules.js';
+import { levelFromXp, requiredItems, validateBlueprint, hasRoom } from './rules.js';
 
 export function createApp(options = {}) {
   const clock = options.clock ?? Date.now;
@@ -48,7 +48,7 @@ export function createApp(options = {}) {
       if (old && old.account_id !== me) throw new GameError('ERR_CREATURE', 403);
       const text = JSON.stringify({ ...bp, owner: me });
       if (!old) {
-        if (db.get('SELECT COUNT(*) n FROM creatures WHERE account_id = ?', me).n >= creatureSlots(level)) throw new GameError('ERR_SLOTS', 409);
+        if (!hasRoom(creatures(me).map((c) => c.blueprint), bp, level)) throw new GameError('ERR_SLOTS', 409);
         db.run('INSERT INTO creatures (id, account_id, name, blueprint, schema_version, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', bp.id, me, bp.name, text, bp.v, clock(), clock());
         eco.bump(me, 'species_created', 1);
       } else if (old.blueprint !== text) {
@@ -114,7 +114,7 @@ export function createApp(options = {}) {
     'POST /v1/creatures/active': (me, b) => { own(me, b.id); db.run('UPDATE accounts SET active_creature = ? WHERE id = ?', b.id, me); return withProfile(me); },
     'POST /v1/creatures/delete': (me, b) => db.tx(() => {
       own(me, b.id);
-      if (db.get('SELECT COUNT(*) n FROM creatures WHERE account_id = ?', me).n <= 1) throw new GameError('ERR_LAST_CREATURE', 409);
+      if (!creatures(me).some((c) => c.id !== b.id && !c.blueprint.era)) throw new GameError('ERR_LAST_CREATURE', 409);
       db.run('DELETE FROM creatures WHERE id = ?', b.id);
       db.run('UPDATE accounts SET active_creature = (SELECT id FROM creatures WHERE account_id = ?1 LIMIT 1) WHERE id = ?1 AND active_creature = ?2', me, b.id);
       return withProfile(me);

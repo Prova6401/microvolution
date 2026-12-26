@@ -14,7 +14,7 @@ Il server decide sempre movimento, morsi, crescita e ricompense; il client invia
 ## Gioca: partita aperta
 1. `NetworkManager.start_play` chiede alla rubrica (`mv_play`) una partita aperta della stessa versione con posto libero. Se c'è si entra, altrimenti se ne apre una con un codice casuale. Le richieste passano una alla volta, così due persone che premono insieme finiscono nella stessa partita.
 2. Se chi ospita non è raggiungibile si prova la partita successiva; dopo due tentativi falliti se ne apre una nuova. Una partita che nessuno riesce a raggiungere smette di essere proposta.
-3. Il collegamento è lo stesso delle partite tra amici, compreso il passaggio dell'host. Si gioca ognuno per sé, al massimo in 8, con 34 bot.
+3. Il collegamento è lo stesso delle partite tra amici, compreso il passaggio dell'host. Si gioca ognuno per sé, al massimo in 8, insieme ai bot.
 4. Senza rete, senza rubrica o con "Partita aperta" spenta si gioca da soli, con gli stessi bot. Se la rete non risponde la ricerca dura al massimo circa 6 secondi.
 
 Chi ospita è uno sconosciuto: il gioco controlla il mondo ricevuto (`GameClient._world_ok`) e limita le ricompense (`AccountBridgeFriends.clean_reward`, `relay_*` in `data/balance.json`). Chi entra può vedere l'indirizzo Internet di chi ospita: le Impostazioni lo dicono.
@@ -25,10 +25,22 @@ Chi ospita è uno sconosciuto: il gioco controlla il mondo ricevuto (`GameClient
 2. `NatProbe` scopre con STUN l'indirizzo Internet della porta di gioco. ENet riusa la stessa porta locale.
 3. L'host invia piccoli pacchetti a chi sta entrando (ogni 1,5 s) per aprire il passaggio nel proprio router. `PortOpener` prova anche UPnP, disattivabile nelle Impostazioni.
 4. Chi entra prova gli indirizzi: rete locale se l'IP pubblico coincide, altrimenti UPnP, IP pubblico e infine rete locale (utile con Radmin VPN, Hamachi, Tailscale).
-5. Se l'host esce, si toglie dalla rubrica e avvisa: gli altri rientrano con lo stesso codice, il primo ospita, con lo stesso seme del mondo, lo stadio (goccia o mare) e la massa di ciascuno. Se sparisce di colpo, la stanza scade dopo 12 secondi. Bot, cibo ed eventi ripartono da zero.
+5. Se l'host esce, la partita passa a un altro (qui sotto).
+
+### Passaggio dell'host (partite aperte e tra amici)
+- Durante la partita chi ospita tiene una graduatoria degli eredi: prima chi ha una buona linea e non è un telefono, poi chi è entrato prima. Ognuno sa il proprio posto (`_line_up`, evento `heir`).
+- Quando l'host esce, mette il telefono in tasca o sparisce, il primo erede apre la stanza con un codice di successione che solo i presenti conoscono; gli altri entrano da lui, in ordine. Se il primo non riesce, tocca al secondo.
+- Il nuovo host ricrea lo stesso mondo (stesso seme) e rimette ciascuno dov'era, con la massa che aveva. La massa dichiarata è accettata solo se sta entro quella che gli altri avevano visto poco prima. Intorno al nuovo host ricompaiono le stesse creature; il resto della popolazione, il cibo e gli eventi ripartono.
+- Sullo schermo resta l'ultima immagine con un avviso. Interruzione misurata su un solo PC: 0,5–1,4 s quando l'host esce, circa 6 s quando viene chiuso di colpo.
+- Chi ospitava e torna rientra come ospite.
+
+### Telefono, Windows e Mac insieme
+- Stesso protocollo e stessa versione ovunque: la rubrica fa incontrare solo giochi con la stessa versione.
+- Il mondo è calcolato da ogni dispositivo a partire dal seme. Il server ne manda l'impronta: se un dispositivo ottiene un risultato anche di poco diverso, chiede la geometria esatta e usa quella (`WorldDef.pack`, messaggio `GEOMETRY`).
+- Oltre all'indirizzo IPv4 ognuno pubblica quello IPv6, se ce l'ha: sulle reti cellulari spesso è l'unico raggiungibile.
 
 ### Limiti e sicurezza
-- Con un router "simmetrico" (tipico delle reti cellulari) il collegamento diretto può fallire: il gioco lo dice. Non c'è un server di rilancio.
+- Con un router "simmetrico" (tipico delle reti cellulari) e senza IPv6 il collegamento diretto può fallire: il gioco lo dice. Non c'è un server di rilancio.
 - Chi conosce il codice può vedere l'indirizzo Internet dell'host. Gli indirizzi spariscono quando la stanza chiude; quelle abbandonate sono eliminate al successivo ingresso di chiunque.
 - L'host verifica la creatura con le regole complete, ma parti possedute, livello e massa iniziale (max 400) sono dichiarati da ciascuno, e un host modificato potrebbe falsare le ricompense. È una modalità tra persone che si fidano; per l'account in rete valgono i limiti descritti qui sotto.
 - La chiave in `data/rooms.json` è quella pubblica: può soltanto chiamare le funzioni di `backend/sql/supabase_*.sql`. Le tabelle sono in uno schema non raggiungibile.
@@ -41,6 +53,12 @@ Chi ospita è uno sconosciuto: il gioco controlla il mondo ricevuto (`GameClient
 - La copia parte 3 secondi dopo una modifica nel menu, ogni 2 minuti in partita, e alla fine della partita. Ogni salvataggio indica la revisione da cui parte: se un altro dispositivo ha salvato nel frattempo, il gioco tiene da solo i progressi più completi oppure chiede quali tenere.
 - Il servizio rifiuta profili in cui il registro del DNA non torna con il saldo, il bonus iniziale è ripetuto o DNA ed esperienza crescono più in fretta del possibile. Riduce i trucchi, non li esclude: le partite le calcola il dispositivo di un giocatore.
 - Tentativi limitati per nome e per indirizzo.
+
+## Amici
+Servono un account e `backend/sql/supabase_friends.sql`. In `CloudFriends`:
+- Ogni account ha un codice amico di 8 caratteri, mostrato alla creazione e sempre visibile in Profilo → Account e in Amici. Non è un segreto e non è il codice di recupero della password.
+- Con il codice si manda una richiesta; l'amicizia vale quando l'altro accetta. Al massimo 20 tentativi ogni 10 minuti.
+- Solo gli amici vedono se si è in linea e in partita. "Raggiungi" entra nella loro partita se c'è posto. La presenza si aggiorna ogni 30–60 secondi e scade da sola dopo 75.
 
 ### Variabili per le prove
 `MV_ROOMS_URL`, `MV_ROOMS_KEY`, `MV_ROOMS_STUN` (ip:porta, separati da virgola), `MV_NO_UPNP`.

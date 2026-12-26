@@ -24,7 +24,7 @@ async function boot(opts = {}) {
 const part = (id, t, s, sym = 0, extra = {}) => ({ id, t, s, sym, n: 2, rot: 0, sc: 1, len: 1, wid: 1, cur: 0, var: 0, col: '', al: 1, gl: 0, z: 0, ...extra });
 let serial = 0;
 const bp = (over = {}) => ({
-  v: 2, id: 'c_' + (++serial).toString(16).padStart(18, '0'), owner: '', name: 'Primordia',
+  v: 3, id: 'c_' + (++serial).toString(16).padStart(18, '0'), line: 'c_' + serial.toString(16).padStart(18, '0'), era: 0, owner: '', name: 'Primordia',
   body: { nodes: [{ g: 0, w: 20, y: 0, a: 0 }, { g: 24, w: 29, y: 0, a: 0 }, { g: 26, w: 25, y: 0, a: 0 }, { g: 24, w: 14, y: 0, a: 0 }] },
   parts: [part('mouth_filter', 0.04, 0), part('eye_simple', 0.2, 0.52, 1), part('flag_simple', 1, 0)],
   colors: { p: '#1fb8b0', s: '#0a5f86', t: '#c9fff2', app: '#4fe0c8', eye: '#0d2b3a', mem: '#9ff5ff', glow: '#5ffff0' },

@@ -1,11 +1,11 @@
 {
-"locomotion":  {"angle":-90, "color":"#4fe0ff", "nodes":["flag_short","cilia_row","flag_double","fin_side","fin_dorsal","flag_long","leg_paddle","fin_caudal","membrane_wave","jet_siphon","fin_pectoral","fin_lunate","fin_ribbon"]},
+"locomotion":  {"angle":-90, "color":"#4fe0ff", "nodes":["fin_fold","flag_short","cilia_row","flag_double","fin_side","fin_dorsal","flag_long","leg_paddle","fin_caudal","membrane_wave","jet_siphon","fin_pectoral","fin_lunate","fin_ribbon","fin_fringe","fin_wing"]},
 "feeding":     {"angle":-50, "color":"#8ff08a", "nodes":["mouth_herb","mouth_omni","mouth_carn","mouth_detritus","mouth_scraper","mouth_suction","mouth_beak","mouth_proboscis","mouth_segment","mouth_crusher"], "specs":["filter","detritivore"]},
-"defense":     {"angle":-10, "color":"#ffd27a", "nodes":["spike_short","armor_plate","membrane_thick","spike_quill","scale_plates","gel_layer","guard_arms","shell_dome","fish_scales"]},
-"perception":  {"angle":30,  "color":"#c6a4ff", "nodes":["eye_bulging","antenna","eye_sunken","receptor","light_sensor","eye_compound","feeler","vibration_organ","eye_light","eye_cluster","eye_dark","proximity_ring","eye_fish","lateral_line"]},
-"metabolism":  {"angle":70,  "color":"#ffb0d8", "nodes":["energy_vacuole","mitochondria","gill_arches","swim_bladder"], "specs":["photosynthetic"]},
+"defense":     {"angle":-10, "color":"#ffd27a", "nodes":["spike_short","armor_plate","membrane_thick","spike_quill","scutes","head_shield","scale_plates","gel_layer","guard_arms","shell_dome","fish_scales"]},
+"perception":  {"angle":30,  "color":"#c6a4ff", "nodes":["eye_bulging","antenna","eye_sunken","receptor","light_sensor","eye_compound","feeler","barbels","vibration_organ","eye_light","eye_cluster","eye_dark","proximity_ring","eye_fish","lateral_line"]},
+"metabolism":  {"angle":70,  "color":"#ffb0d8", "nodes":["energy_vacuole","notochord","mitochondria","gill_arches","swim_bladder"], "specs":["photosynthetic"]},
 "attack":      {"angle":110, "color":"#ff8f7a", "nodes":["fang_side","mouth_mandible","spear_horn","grasper","slow_apparatus","emission_gland","mouth_parasite","contact_blades","electro_organ","mouth_jaws","sword_bill"], "specs":["parasite"]},
 "adaptation":  {"angle":150, "color":"#ffb45c", "nodes":["camo_skin"], "specs":["thermotroph"]},
-"aesthetics":  {"angle":190, "color":"#f7a8ff", "nodes":["spots","stripe_band","ring_deco","nodules","crest","horn_deco","filaments","tentacle_deco","eye_ornate","veil","photophores","lure_light","glass_plume","sail_crest"]},
+"aesthetics":  {"angle":190, "color":"#f7a8ff", "nodes":["spots","stripe_band","ring_deco","nodules","crest","horn_deco","filaments","tentacle_deco","eye_ornate","veil","dorsal_stripe","photophores","lure_light","glass_plume","sail_crest"]},
 "cooperation": {"angle":230, "color":"#7af0c8", "nodes":["symbiont_pod"], "specs":["symbiotic"]}
 }

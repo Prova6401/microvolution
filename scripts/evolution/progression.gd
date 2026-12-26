@@ -49,6 +49,25 @@ static func creature_slots(level: int) -> int:
 	return mini(int(p.creature_slots_base) + int(p.creature_slots_per_10_levels) * (level / 10), int(p.creature_slots_max))
 
 
+## Le forme della stessa stirpe nei vari stadi occupano un posto solo; di ogni stadio la stirpe ha una forma.
+static func lines(creatures: Array) -> int:
+	var seen := {}
+	for c: Dictionary in creatures:
+		seen[line_of(c)] = true
+	return seen.size()
+
+
+static func line_of(c: Dictionary) -> String:
+	return str(c.blueprint.get("line", c.id))
+
+
+static func has_room(creatures: Array, bp: Dictionary, level: int) -> bool:
+	var kin := creatures.filter(func(c: Dictionary) -> bool: return line_of(c) == str(bp.line))
+	if kin.is_empty():
+		return lines(creatures) < creature_slots(level)
+	return not kin.any(func(c: Dictionary) -> bool: return int(c.blueprint.get("era", 0)) == int(bp.era))
+
+
 static func level_up_dna(level: int) -> int:
 	var e: Dictionary = Catalog.balance.economy
 	return int(e.level_up_dna_base + e.level_up_dna_per_level * level)

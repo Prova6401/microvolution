@@ -66,7 +66,7 @@ begin
      or jsonb_typeof(p_doc -> 'owned') is distinct from 'array' or jsonb_typeof(p_doc -> 'stats') is distinct from 'object'
      or jsonb_typeof(p_doc -> 'xp') is distinct from 'number' or jsonb_typeof(p_doc -> 'dna') is distinct from 'number'
      or jsonb_typeof(p_doc -> 'name') is distinct from 'string' or length(p_doc ->> 'name') > 24
-     or jsonb_array_length(p_doc -> 'creatures') > 40 or jsonb_array_length(p_doc -> 'ledger') > 1700 then return 'ERR_CLOUD_DATA'; end if;
+     or jsonb_array_length(p_doc -> 'creatures') > 64 or jsonb_array_length(p_doc -> 'ledger') > 1700 then return 'ERR_CLOUD_DATA'; end if;
   select coalesce(sum((e ->> 'amount')::numeric), 0), coalesce(sum(greatest((e ->> 'amount')::numeric, 0)), 0),
          count(*) filter (where e ->> 'type' = 'grant') into total, earned, grants from jsonb_array_elements(p_doc -> 'ledger') e;
   if total <> (p_doc ->> 'dna')::numeric or total < 0 or grants <> 1 then return 'ERR_CLOUD_DATA'; end if;

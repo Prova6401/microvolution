@@ -55,16 +55,25 @@ var recent_kills := {}      ## chiave vittima -> ultimo tempo
 var visited := {}
 var seen_biomes := {}
 var last_tier := 0
-var fish := false
 var pace := 1.0             ## andatura dello stadio o del branco
+var stride := 0.0           ## quanto si allunga la nuotata crescendo dentro lo stadio
+var stride_from := 10.0
 var ascend_at := -1.0       ## istante della metamorfosi; >= 0 mentre è in corso
 
 var brain: AiBrain
 var far := false            ## lontano da ogni giocatore: simulazione ridotta
+var girth := 0.0            ## raggio che racchiude tutto il corpo, aggiornato a ogni tick
+var hits := PackedVector2Array()      ## cerchi del corpo già ruotati e in scala, relativi alla posizione
+var hits_tick := -1
 
 
 func pos() -> Vector2:
 	return motion.pos
+
+
+## Stadio evolutivo del corpo: 0 microrganismo, 1 protopesce, 2 pesce.
+func era() -> int:
+	return int(blueprint.get("era", 0))
 
 
 func radius() -> float:
@@ -97,12 +106,12 @@ func count_max(stat: String, value: float) -> void:
 func speed_mult(time: float) -> float:
 	if docked or time < stun_until:
 		return 0.0
-	var m := pace
+	var m := pace * clampf(pow(mass / stride_from, stride), 0.35, 2.4)
 	if time < slow_until:
 		m *= 1.0 - slow_amount
 	if time < fortify_until:
 		m *= float(Catalog.abilities.fortify.speed)
-	if cover > 0.3 and radius() > 48.0:
+	if cover > 0.3 and mass > stride_from * 12.0:
 		m *= 0.72
 	return m
 
@@ -125,6 +134,6 @@ func stealth(time: float) -> float:
 	var s := stats.camo * 0.6
 	if time < hide_until:
 		s = maxf(s + 0.55, 0.75)
-	if cover > 0.2 and radius() < 46.0:
+	if cover > 0.2 and mass < stride_from * 11.0:
 		s = maxf(s, 0.25 + 0.55 * cover)
 	return clampf(s, 0.0, 0.95)

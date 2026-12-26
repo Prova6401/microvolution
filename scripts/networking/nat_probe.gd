@@ -18,7 +18,7 @@ static func free_port(preferred: int) -> int:
 ## Restituisce {pub: "ip:porta" oppure "", sym: bool, lan: ["ip:porta", ...], stun: [server raggiunti], busy?: porta occupata}.
 ## sym = il router usa una porta diversa per ogni destinazione: il collegamento diretto può fallire.
 static func discover(tree: SceneTree, port: int, servers: Array) -> Dictionary:
-	var out := {"pub": "", "sym": false, "lan": local_addresses(port), "stun": []}
+	var out := {"pub": "", "sym": false, "lan": local_addresses(port), "v6": global6(port), "stun": []}
 	var sock := PacketPeerUDP.new()
 	if sock.bind(port, "0.0.0.0") != OK:
 		out["busy"] = true      # un altro programma l'ha presa in questo istante
@@ -87,6 +87,15 @@ static func parse(d: PackedByteArray, id: PackedByteArray) -> String:
 			plain = text
 		o += 4 + size + (4 - size % 4) % 4
 	return plain
+
+
+## Indirizzo IPv6 pubblico, se la rete ne dà uno: con quello due dispositivi si vedono senza traduzioni del router,
+## anche dietro gli operatori mobili che condividono lo stesso IPv4 tra molti clienti. "" se non c'è.
+static func global6(port: int) -> String:
+	for ip in IP.get_local_addresses():
+		if ip.contains(":") and ip.get_slice(":", 0).length() == 4 and ip[0] in ["2", "3"] and not ip.begins_with("2001:0:") and not ip.begins_with("2002:"):
+			return "[%s]:%d" % [ip.get_slice("%", 0), port]
+	return ""
 
 
 ## Indirizzi IPv4 delle schede di rete, comprese le reti virtuali tra amici (Radmin, Hamachi, Tailscale).

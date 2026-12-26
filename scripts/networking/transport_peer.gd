@@ -29,7 +29,7 @@ static func connect_url(url: String) -> TransportPeer:
 		var hp := url.substr(7).get_slice("?", 0).rsplit(":", true, 1)
 		var local := int(url.get_slice("?local=", 1)) if url.contains("?local=") else 0
 		var e := ENetMultiplayerPeer.new()
-		return _wrap(e, false) if e.create_client(hp[0], int(hp[1]), 0, 0, 0, local) == OK else null
+		return _wrap(e, false) if e.create_client(hp[0].trim_prefix("[").trim_suffix("]"), int(hp[1]), 0, 0, 0, local) == OK else null
 	var w := WebSocketMultiplayerPeer.new()
 	w.inbound_buffer_size = 1 << 19
 	w.outbound_buffer_size = 1 << 17
@@ -93,4 +93,5 @@ func punch(address: String, data: PackedByteArray) -> void:
 	var enet := _peer as ENetMultiplayerPeer
 	if enet == null or enet.host == null:
 		return
-	enet.host.socket_send(address.get_slice(":", 0), int(address.get_slice(":", 1)), data)
+	var at := address.rsplit(":", true, 1)
+	enet.host.socket_send(at[0].trim_prefix("[").trim_suffix("]"), int(at[1]), data)

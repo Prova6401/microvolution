@@ -3,7 +3,7 @@
 Tutti i valori sono in `data/balance.json`, `data/parts.json` e `data/shop.json`.
 
 - **DNA iniziale:** 2.000, una volta sola per profilo.
-- **Si guadagna** con missioni, obiettivi, livelli (30 + 5 per livello), scoperta di un ambiente (100), uccisioni (5–80 secondo la massa), prede ingoiate, sopravvivenza (4 al minuto), metamorfosi (150).
+- **Si guadagna** con missioni, obiettivi, livelli (30 + 5 per livello), scoperta di un ambiente (100), uccisioni (5–80 secondo la massa), prede ingoiate, sopravvivenza (4 al minuto), metamorfosi (150 ciascuna; il cambio di corpo proposto è gratuito).
 - **Limiti:** oltre 900 DNA in una partita la resa scende al 35%. Uccidere di nuovo la stessa creatura entro 5 minuti rende il 25%, un compagno di squadra nulla.
 - **Si spende** per sbloccare parti, motivi, materiali e specializzazioni. Uno sblocco è permanente.
 - **Registro:** ogni movimento è scritto con una causale e una chiave che impedisce di accreditarlo due volte. Il saldo lo calcola chi custodisce il profilo (server o dispositivo), mai la schermata di gioco.

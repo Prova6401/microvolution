@@ -7,6 +7,7 @@ Serve Godot 4.7.2 con i modelli di esportazione ufficiali. Strumenti in `../Micr
 | Windows | `Windows Desktop`, poi `ISCC.exe installer/microvolution.iss` (Inno Setup 6) | `builds/installer/` |
 | Mac | `macOS` (firma ad hoc, universale) | `builds/macos/` |
 | Android | `Android` (arm64 e armv7) | `builds/android/` |
+| Confronto dei mondi tra piattaforme | `Prove Web`, con `python tests/worlds.py export` e poi `serve` | `builds/prove_web/` |
 | Prova del motore finale | `Prove Windows`: parte dai test invece che dal gioco | `builds/prove/` |
 
 Comando: `godot --headless --path . --export-release "<preset>" <file>`.

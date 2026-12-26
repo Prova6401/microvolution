@@ -65,7 +65,7 @@ func _apply_look() -> void:
 	_u("pat_a", Vector4(p.scale, p.density, deg_to_rad(p.rot), p.contrast))
 	_u("pat_b", Vector4(p.dist, p.intensity, p.seed, p.warp))
 	_u("mat_a", Vector4(m.grad, m.amt, float(mat.alpha) * float(m.alpha), clampf(float(mat.iri) + float(m.iri), 0.0, 1.0)))
-	_u("mat_b", Vector4(clampf(float(mat.gloss) * 0.5 + float(m.gloss) * 0.6, 0.0, 1.0), m.glow, mat.sss, 0.0))
+	_u("mat_b", Vector4(clampf(float(mat.gloss) * 0.5 + float(m.gloss) * 0.6, 0.0, 1.0), m.glow, mat.sss, float(blueprint.get("era", 0))))
 	_u("body_len", shape.length)
 	_u("body_w", shape.max_width)
 

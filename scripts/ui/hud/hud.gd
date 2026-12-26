@@ -368,7 +368,7 @@ func _fill_party() -> void:
 		var m: Dictionary = others[i]
 		p.get_meta("h").value = m.h
 		if int(m.get("st", 0)) != client.stage:
-			p.get_meta("info").text = "%s · %s" % [LocalizationManager.number(int(m.m)), tr("STAGE_SEA" if int(m.st) > 0 else "STAGE_DROP")]
+			p.get_meta("info").text = "%s · %s" % [LocalizationManager.number(int(m.m)), tr("STAGE_" + str(Catalog.stage(int(m.st)).id).to_upper())]
 			continue
 		p.get_meta("info").text = "%s · %d" % [LocalizationManager.number(int(m.m)), roundi(Vector2(m.x, m.y).distance_to(client.render_pos) / 10.0)]
 

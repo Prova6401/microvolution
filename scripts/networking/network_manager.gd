@@ -17,6 +17,8 @@ var room: FriendsRoom
 var _bye := false
 var _host_gone := false
 var _open := {}                    ## opzioni della partita aperta in corso, per riprovare altrove
+var heir := {}                     ## {i, code}: posto nella successione e punto di ritrovo, se chi ospita sparisce
+var _slept := 0.0                  ## quando il telefono di chi ospitava è andato in pausa: la partita è passata a un altro
 var _relay := {}                   ## quanto ci ha accreditato chi ospita in questa sessione
 
 
@@ -28,8 +30,14 @@ func _hello(blueprint: Dictionary) -> Dictionary:
 	return {"name": AccountManager.profile.get("name", "Cell"), "blueprint": blueprint}
 
 
+## Creatura con cui entrare: quella già in vita, oppure la forma adatta allo stadio scelto.
+func _body(options: Dictionary) -> Dictionary:
+	var c := AccountManager.creature(str(options.get("creature", "")))
+	return c if not c.is_empty() else AccountManager.form_for(int(options.get("stage", 0)))
+
+
 func start_offline(options: Dictionary = {}) -> void:
-	_start_host(Kind.OFFLINE, options, AccountManager.active_creature().get("blueprint", {}))
+	_start_host(Kind.OFFLINE, options, _body(options).get("blueprint", {}))
 
 
 ## Sandbox: nessuna ricompensa, comandi di prova attivi, anche con creature non ancora salvate.
@@ -44,11 +52,12 @@ func _start_host(p_kind: Kind, options: Dictionary, blueprint: Dictionary) -> vo
 		return
 	kind = p_kind
 	var sandbox := p_kind == Kind.SANDBOX
+	var stage := int(blueprint.get("era", 0))
 	var pair := TransportLocal.pair()
 	server = GameServer.new()
 	add_child(server)
-	server.setup(pair[0], AccountBridgeLocal.new(), {"seed": int(options.get("seed", randi() % 1000000)), "biome": options.get("biome", "surface"), "bots": int(options.get("bots", 8 if sandbox else 34)), "fauna": int(options.get("fauna", 20 if sandbox else 46)),
-		"difficulty": float(options.get("difficulty", 1.0)), "rewards": not sandbox and AccountManager.local != null, "dev": sandbox, "mode": "sandbox" if sandbox else "offline", "max_players": 1, "radius": 3000.0 if sandbox else float(Catalog.stage(0).radius), "start_stage": int(options.get("stage", 0))})
+	server.setup(pair[0], AccountBridgeLocal.new(), {"seed": int(options.get("seed", randi() % 1000000)), "biome": options.get("biome", "surface"), "bots": int(options.get("bots", 8 if sandbox else int(Catalog.stage(0).bots))), "fauna": int(options.get("fauna", 20 if sandbox else int(Catalog.stage(0).fauna))),
+		"difficulty": float(options.get("difficulty", 1.0)), "rewards": not sandbox and AccountManager.local != null, "dev": sandbox, "mode": "sandbox" if sandbox else "offline", "max_players": 1, "radius": 3000.0 if sandbox else float(Catalog.stage(0).radius), "start_stage": stage})
 	server_info = {"name": "MODE_SANDBOX" if sandbox else "MODE_OFFLINE", "region": "local"}
 	_make_client()
 	var hello := _hello(blueprint)
@@ -116,8 +125,9 @@ func start_friends(options: Dictionary) -> void:
 
 func _start_room(options: Dictionary, open: bool) -> void:
 	await stop()
-	var bp: Dictionary = AccountManager.active_creature().get("blueprint", {})
-	if bp.is_empty():
+	heir = {}
+	var body := _body(options)
+	if body.is_empty():
 		session_failed.emit("ERR_NO_CREATURE")
 		return
 	kind = Kind.FRIENDS
@@ -128,14 +138,27 @@ func _start_room(options: Dictionary, open: bool) -> void:
 	var coop := not open and bool(options.get("coop", true))
 	var info := {"coop": coop, "biome": options.get("biome", "surface")}
 	var res := {"ok": false, "error": "ERR_ROOM_CODE"}
+	var home := "" if open else str(options.get("code", ""))
 	if open:
 		info.merge({"public": true, "max": int(r._cfg.max_rivals), "n": 1})
-		if options.has("code"):
+	if options.get("strict", false):
+		# Si vuole raggiungere proprio quell'amico: se la sua partita non c'è più non se ne apre un'altra.
+		res = await r.enter(str(options.code), str(AccountManager.profile.name), info, 1)
+		if room == r and res.ok and res.role == "host":
+			res = {"ok": false, "error": "ERR_FRIEND_GONE"}
+		if room == r and not res.ok:
+			await stop()
+			session_failed.emit(res.error)
+			return
+	elif options.has("heir"):
+		res = await r.succeed(str(options.heir.code), int(options.heir.i), home, str(AccountManager.profile.name), info)
+	if open:
+		if options.has("code") and not res.ok and room == r and not options.has("heir"):
 			res = await r.enter(str(options.code), str(AccountManager.profile.name), info, 2)
 		if room == r and not res.ok and res.error != "ERR_NETWORK":
 			res = await r.play(str(AccountManager.profile.name), info, options.get("skip", []))
-	else:
-		res = await r.enter(str(options.code), str(AccountManager.profile.name), info)
+	elif room == r and not res.ok and res.error != "CANCEL":
+		res = await r.enter(home, str(AccountManager.profile.name), info)
 	if room != r:
 		return      # annullato dal giocatore
 	if not res.ok:
@@ -147,10 +170,12 @@ func _start_room(options: Dictionary, open: bool) -> void:
 		else:
 			session_failed.emit(res.error)
 		return
-	_open = options.duplicate() if open else {}
+	_open = options.duplicate() if open and not options.get("strict", false) else {}
 	_relay = {"since": Time.get_ticks_msec(), "dna": 0, "xp": 0}
-	server_info = {"name": r.code, "code": r.code, "open": open, "coop": coop if res.role == "host" else bool(res.info.get("coop", true)), "biome": info.biome}
-	var hello := _friend_card({"name": AccountManager.profile.name, "account": AccountManager.profile.id, "discovered": AccountManager.profile.get("discovered", []), "mass": options.get("mass", -1.0), "stage": int(options.get("stage", 0))})
+	var shown := r.code if home == "" else FriendsRoom.clean_code(home)
+	server_info = {"name": shown, "code": shown, "open": open, "coop": coop if res.role == "host" else bool(res.info.get("coop", true)), "biome": info.biome}
+	var hello := _friend_card({"name": AccountManager.profile.name, "account": AccountManager.profile.id, "discovered": AccountManager.profile.get("discovered", []), "mass": options.get("mass", -1.0), "carry": options.get("carry", {}),
+		"sturdy": not OS.has_feature("mobile") and not bool(r._addr.get("sym", false)) and str(r._addr.get("pub", "")) != ""}, body)
 	if res.role == "host":
 		var pair := TransportLocal.pair()
 		var mux := TransportMux.new()
@@ -161,17 +186,19 @@ func _start_room(options: Dictionary, open: bool) -> void:
 		var bridge := AccountBridgeFriends.new(coop)
 		if open and options.has("seed"):
 			bridge.trust_mass_until = Time.get_ticks_msec() + 45000      # chi rientra dopo il cambio di host conserva la massa
+			bridge.roster = options.get("roster", [])
 		elif open:
 			bridge.trust_mass_until = 0
 		server.setup(mux, bridge, {"seed": int(options.get("seed", randi() % 1000000)), "biome": info.biome, "bots": int(r._cfg.open_bots if open else r._cfg.bots), "fauna": int(r._cfg.open_fauna) if open else 40,
-			"mode": "friends", "max_players": int(r._cfg.max_coop if coop else r._cfg.max_rivals), "radius": float(Catalog.stage(0).radius)})
+			"near": options.get("near", []), "succession": FriendsRoom.random_code() + FriendsRoom.random_code(), "mode": "friends", "max_players": int(r._cfg.max_coop if coop else r._cfg.max_rivals), "radius": float(Catalog.stage(0).radius)})
 		r.count = server.player_count
 		_make_client()
 		client.decorate = _friend_request
 		client.start_local(pair[1], hello)
 	else:
 		_make_client()
-		client.max_retries = 1
+		client.max_retries = 0
+		client.patience = 3.0      # se chi ospita sparisce si deve ripartire in fretta
 		client.decorate = _friend_request
 		client.start_transport(res.transport, res.url, hello)
 	client.game_event.connect(_on_friend_event)
@@ -201,6 +228,9 @@ func _on_friend_event(e: Dictionary) -> void:
 			AccountManager.refresh()
 			if AccountManager.level() > before and client:
 				client.game_event.emit({"t": "level", "level": AccountManager.level()})
+		"heir":
+			var code := FriendsRoom.clean_code(str(e.get("code", "")))
+			heir = {"i": clampi(int(e.get("i", 0)), 0, 7), "code": code} if code.length() == 12 else {}
 		"bye":
 			_bye = true
 		"shutdown":
@@ -215,6 +245,24 @@ func _host_left() -> void:
 		await stop()
 		_host_gone = false
 		session_ended.emit("ERR_HOST_LEFT")
+
+
+## Telefono in tasca o app in secondo piano: chi ospita non può più far girare il mondo, quindi lo cede subito.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED and is_host() and server and server.player_count() > 1:
+		server.farewell()
+		room.asleep = true
+		heir = {"i": 3, "code": str(server.config.get("succession", ""))}
+		_slept = Time.get_unix_time_from_system()
+	elif what == NOTIFICATION_APPLICATION_RESUMED and _slept > 0.0:
+		if Time.get_unix_time_from_system() - _slept > 20.0 and not is_open():
+			heir = {}      # a quest'ora gli altri sono già tornati al codice che conosciamo
+		_slept = 0.0
+		if kind == Kind.FRIENDS:
+			_host_gone = true
+			await stop()
+			_host_gone = false
+			session_ended.emit("ERR_HOST_LEFT")
 
 
 func _debug_lag() -> Dictionary:

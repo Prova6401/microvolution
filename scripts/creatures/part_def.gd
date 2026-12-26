@@ -18,7 +18,8 @@ extends Resource
 @export var params: Dictionary
 @export var weapon: float
 @export var drain: float
-@export var stage: int            ## stadio del mondo da cui la usano bot e fauna (0 goccia, 1 mare)
+@export var stage: int            ## primo stadio evolutivo in cui si può avere (0 microrganismo, 1 protopesce, 2 pesce)
+@export var last_stage: int       ## ultimo stadio in cui si può avere
 
 
 static func from_dict(p_id: String, d: Dictionary) -> PartDef:
@@ -40,7 +41,12 @@ static func from_dict(p_id: String, d: Dictionary) -> PartDef:
 	def.weapon = float(d.get("weapon", 0.0))
 	def.drain = float(d.get("drain", 0.0))
 	def.stage = int(d.get("st", 0))
+	def.last_stage = int(d.get("end", 99))
 	return def
+
+
+func fits(era: int) -> bool:
+	return era >= stage and era <= last_stage
 
 
 func title_key() -> String:

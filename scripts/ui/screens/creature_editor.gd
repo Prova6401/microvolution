@@ -5,6 +5,7 @@ extends Control
 ## Usato dal menu, dall'onboarding e, come sovrapposizione, dalla Camera Evolutiva in partita.
 
 signal closed(saved_id: String)
+signal quit                            ## metamorfosi: il giocatore preferisce lasciare la partita
 
 const CATEGORIES := ["body", "mouth", "eye", "propulsion", "defense", "attack", "sensory", "support", "deco", "colors", "pattern", "material", "diet"]
 const COLOR_ROLES := ["p", "s", "t", "app", "eye", "mem", "glow"]
@@ -15,6 +16,7 @@ var model := EditorModel.new()
 var canvas: EditorCanvas
 var embedded := false                  ## in partita: niente prova e chiusura verso il mondo
 var onboarding := false
+var morph := -1                        ## metamorfosi: stadio da raggiungere; non si esce finché il corpo non è adatto
 var compact := false
 
 var _category := "body"
@@ -42,6 +44,8 @@ var _side_key := ""
 var _color_role := "p"
 var _saving := false
 var _refresh_cards := false
+var _todo: Container                   ## elenco di ciò che resta da cambiare nella metamorfosi
+var _todo_key := ""
 
 
 func _ready() -> void:
@@ -56,8 +60,12 @@ func _ready() -> void:
 		base = draft.baseline
 	if source.is_empty():
 		source = Blueprint.default_creature(AccountManager.profile.get("name", "Primordia"))
+	morph = int(args.get("morph", -1))
+	if morph >= 0:
+		source = _successor(Blueprint.sanitize(source))
+		base = {}
 	model.load_blueprint(source, base)
-	_base_stats = StatsCalculator.compute(model.baseline)
+	_base_stats = StatsCalculator.compute(args.blueprint if morph >= 0 else model.baseline)
 	model.shape_changed.connect(_on_model)
 	model.look_changed.connect(_on_model)
 	model.selection_changed.connect(_on_selection)
@@ -73,6 +81,17 @@ func _ready() -> void:
 		if _is_compact() != compact:
 			rebuild())
 	rebuild()
+
+
+## Il corpo di partenza della metamorfosi: la forma già creata per quello stadio, oppure quella attuale da trasformare.
+func _successor(from: Dictionary) -> Dictionary:
+	var known := AccountManager.form_for(morph, from.line, true)
+	if not known.is_empty():
+		return known.blueprint
+	var out := from.duplicate(true)
+	out.id = Blueprint.new_id()
+	out.era = morph
+	return out
 
 
 func _sync_account() -> void:
@@ -121,19 +140,20 @@ func _build_layout() -> Control:
 	_side_box = UI.vbox(UI.S3)
 	UI.expand(_side_box)
 	_side.add_child(UI.scroll(_side_box))
+	var gap: Control = _build_todo() if morph >= 0 else UI.spacer()
 	if compact:
-		middle.add_child(UI.spacer())
+		middle.add_child(gap)
 		middle.add_child(_side)
 		_side.visible = false
 		_side_open = false
 		root.add_child(_build_sheet())
-		canvas.insets = Vector4(20, 90, 20, 290)
+		canvas.insets = Vector4(20, 90 if morph < 0 else 190, 20, 290)
 	else:
 		middle.add_child(_build_inventory())
-		middle.add_child(UI.spacer())
+		middle.add_child(gap)
 		middle.add_child(_side)
 		_side_open = true
-		canvas.insets = Vector4(440, 90, 360, 96)
+		canvas.insets = Vector4(440, 90 if morph < 0 else 250, 360, 96)
 	_bottom_box = _build_bottom()
 	if not compact:
 		root.add_child(_bottom_box)
@@ -141,6 +161,69 @@ func _build_layout() -> Control:
 	var m := UI.pad(root, UI.S4, UI.S3)
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return m
+
+
+# --- metamorfosi ------------------------------------------------------------------------
+
+## Riquadro in alto: che cosa il nuovo stadio non ammette più e che cosa pretende. Ogni voce si risolve con un tocco.
+func _build_todo() -> Control:
+	var box := UI.vbox(0)
+	UI.expand(box)
+	var p := UI.panel(UI.Glass.DEEP, UI.S3 if compact else UI.S4)
+	_todo = UI.vbox(UI.S2)
+	p.add_child(_todo)
+	box.add_child(p)
+	box.add_child(UI.spacer())
+	_todo_key = ""
+	return box
+
+
+func _update_todo() -> void:
+	if _todo == null or not is_instance_valid(_todo):
+		return
+	var wrong := {}
+	for i: Variant in Blueprint.misfits(model.bp):
+		var id: String = i if i is String else str(model.bp.parts[i].id)
+		wrong[id] = int(wrong.get(id, 0)) + 1
+	var lacks := Blueprint.lacks(model.bp)
+	var key := str([wrong, lacks])
+	if key == _todo_key:
+		return
+	_todo_key = key
+	UI.clear(_todo)
+	var name_ := tr("STAGE_" + str(Catalog.stage(morph).id).to_upper())
+	var ready := wrong.is_empty() and lacks.is_empty()
+	var head := UI.hbox(UI.S3, [UI.icon("check" if ready else "evolution", 26, UI.ACCENT if ready else UI.WARN), UI.expand(UI.label(tr("MORPH_READY" if ready else "MORPH_TITLE") % name_, "body" if compact else "heading"))])
+	if not ready:
+		head.add_child(UI.button("MORPH_SUGGEST_SHORT" if compact else "MORPH_SUGGEST", "random", "primary", func() -> void:
+			model.suggest()
+			AudioManager.sfx("evolve", -6.0)
+			canvas.view.celebrate()))
+	_todo.add_child(head)
+	if ready:
+		if not compact:
+			_todo.add_child(UI.label("MORPH_READY_D", "small", UI.MUTED, true))
+		return
+	if not compact:
+		_todo.add_child(UI.label("MORPH_TEXT", "small", UI.MUTED, true))
+	var chips := UI.flow(6)
+	for id: String in wrong:
+		var title := tr("MATERIAL_" + str(model.bp.material.id).to_upper()) if id == "material" else tr(Catalog.part(id).title_key())
+		chips.add_child(_todo_chip("close", title + ("" if int(wrong[id]) < 2 else " ×%d" % int(wrong[id])), UI.WARN, tr("MORPH_SWAP_HINT"), model.swap_out.bind(id)))
+	for need: String in lacks:
+		chips.add_child(_todo_chip("plus", tr("NEED_" + need.to_upper()), UI.ACCENT_2, tr("MORPH_GROW_HINT"), model.grow.bind(need)))
+	_todo.add_child(chips)
+
+
+func _todo_chip(icon_name: String, text: String, color: Color, hint: String, action: Callable) -> Control:
+	var b := GlassButton.new()
+	b.setup("", "", "normal")
+	b.set_content(UI.hbox(6, [UI.icon(icon_name, 16, color), UI.label(text, "small", UI.TEXT)]), Vector4(11, 6, 13, 7), 14)
+	b.tooltip_text = hint
+	b.pressed.connect(func() -> void:
+		action.call()
+		AudioManager.ui("snap"))
+	return b
 
 
 func _ignore(node: Node) -> void:
@@ -338,6 +421,8 @@ func _fill_parts(cat: String) -> void:
 	UI.clear(_cards)
 	for def in Catalog.parts_in(cat):
 		var has: bool = model.owned.has(def.id)
+		if not def.fits(model.era()):
+			continue
 		if _query != "" and not tr(def.title_key()).to_lower().contains(_query):
 			continue
 		if _filter == "owned" and not has or _filter == "afford" and (has or def.cost > model.dna or def.level > model.level):
@@ -442,7 +527,7 @@ func _slider_row(text: String, s: GlassSlider, changed: Callable, format: Callab
 
 func _body_page() -> void:
 	var box := _page_box()
-	for id: String in EditorModel.SHAPES:
+	for id: String in model.shapes():
 		var bp := model.bp.duplicate(true)
 		bp.parts = []
 		bp.body.nodes = EditorModel.SHAPES[id].map(func(r: Array) -> Dictionary: return {"g": float(r[1]), "w": float(r[0]), "y": 0.0, "a": 0.0})
@@ -556,12 +641,14 @@ func _item_card(item: String, title: String, preview: Control, on: bool, action:
 func _pattern_page() -> void:
 	var box := _page_box()
 	for id: String in Catalog.patterns:
-		box.add_child(_item_card("pattern:" + id, "PATTERN_" + id.to_upper(), PartThumb.skin(model.bp, id, "membrane"), model.bp.pattern.id == id, func() -> void: model.set_look("pattern", "id", id)))
+		box.add_child(_item_card("pattern:" + id, "PATTERN_" + id.to_upper(), PartThumb.skin(model.bp, id, Blueprint.MATERIALS[model.era()]), model.bp.pattern.id == id, func() -> void: model.set_look("pattern", "id", id)))
 
 
 func _material_page() -> void:
 	var box := _page_box()
 	for id: String in Catalog.materials:
+		if not Blueprint.material_fits(id, model.era()):
+			continue
 		box.add_child(_item_card("material:" + id, "MATERIAL_" + id.to_upper(), PartThumb.skin(model.bp, model.bp.pattern.id, id), model.bp.material.id == id, func() -> void: model.set_look("material", "id", id)))
 
 
@@ -780,6 +867,7 @@ func _on_model() -> void:
 	_confirm.tooltip_text = tr(problem) if problem != "" else ""
 	if not _name.has_focus() and _name.text != model.bp.name:
 		_name.text = model.bp.name
+	_update_todo()
 	if _refresh_cards:
 		_refresh_cards = false
 		_show_category(_category)
@@ -853,7 +941,7 @@ func _save(evolve: bool) -> void:
 	_confirm.disabled = true
 	var saved := model.bp.duplicate(true)
 	var res := await AccountManager.save_creature(saved, true)
-	if res.get("ok", false) and evolve and AccountManager.profile.active != saved.id:
+	if res.get("ok", false) and evolve and not embedded and AccountManager.profile.active != saved.id:
 		res = await AccountManager.set_active(saved.id)
 	_saving = false
 	if not is_inside_tree():
@@ -904,12 +992,20 @@ func _finish(id: String) -> void:
 	closed.emit(id)
 	if embedded:
 		return
+	var then: Dictionary = get_meta("args", {}).get("then", {})
+	if not then.is_empty():
+		SceneManager.go("world", then)
+		return
 	SceneManager.go("menu", {"page": "home", "tutorial": onboarding})
 
 
 func _leave() -> void:
 	if onboarding:
 		SceneManager.toast(tr("ED_FINISH_FIRST"), "info")
+		return
+	if morph >= 0 and embedded:
+		if await SceneManager.confirm("MORPH_LEAVE_TITLE", "MORPH_LEAVE_TEXT", "MORPH_LEAVE", true):
+			quit.emit()
 		return
 	if model.is_dirty() and not await SceneManager.confirm("ED_LEAVE_TITLE", "ED_LEAVE_TEXT", "ED_LEAVE", true):
 		return

@@ -90,13 +90,18 @@ static func num(path: String, fallback: float = 0.0) -> float:
 	return float(node)
 
 
-## Stadio del mondo (0 = goccia, 1 = mare). Un indice fuori elenco vale il più vicino valido.
+## Stadio del mondo (0 = goccia, 1 = acque basse, 2 = mare). Un indice fuori elenco vale il più vicino valido.
 static func stage(index: int) -> Dictionary:
 	return stages[clampi(index, 0, stages.size() - 1)]
 
 
-static func biome_stage(id: String) -> int:
-	return int(biomes[id].get("stage", 0))
+## Un ambiente può comparire in più stadi (la foresta di kelp sta sia nelle acque basse sia in mare).
+static func biome_in(id: String, index: int) -> bool:
+	return (biomes[id].stages as Array).has(float(index))
+
+
+static func biomes_of(index: int) -> PackedStringArray:
+	return PackedStringArray(Array(biome_ids).filter(func(b: String) -> bool: return biome_in(b, index)))
 
 
 static func part(id: String) -> PartDef:

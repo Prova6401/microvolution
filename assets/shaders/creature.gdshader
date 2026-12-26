@@ -9,7 +9,7 @@ uniform int pattern_id = 0;
 uniform vec4 pat_a = vec4(1.0, 0.5, 0.0, 0.6);   // scala, densità, rotazione, contrasto
 uniform vec4 pat_b = vec4(1.0, 0.7, 7.0, 0.2);   // distribuzione, intensità, seed, deformazione
 uniform vec4 mat_a = vec4(1.0, 0.7, 0.8, 0.1);   // gradiente, quantità, alpha, iridescenza
-uniform vec4 mat_b = vec4(0.5, 0.25, 0.7, 0.0);  // lucidità, bioluminescenza, traslucenza, libero
+uniform vec4 mat_b = vec4(0.5, 0.25, 0.7, 0.0);  // lucidità, bioluminescenza, traslucenza, stadio evolutivo
 uniform float body_len = 130.0;
 uniform float body_w = 28.0;
 
@@ -196,11 +196,48 @@ void fragment() {
 		float nuc = length(nc / vec2(1.25, 1.0)) / (body_w * 0.42);
 		col = mix(col, mix(col_s.rgb, col_glow.rgb, 0.25) * 0.75, (1.0 - smoothstep(0.75, 1.0, nuc)) * 0.6 * mat_b.z);
 		col += col_glow.rgb * exp(-nuc * nuc * 5.0) * 0.22 * mat_b.z;
+		if (mat_b.w > 0.5) {
+			// 1 larve: fasci muscolari a V sotto la pelle. 2 protopesci: cuoio a placche. 3 pesci: dorso scuro, squame, linea laterale. 4 grandi pesci: controluce liscio e fasce tenui.
+			float along = t * body_len / max(body_w, 1.0);
+			float back = 1.0 - smoothstep(0.0, 0.62, abs(s));
+			float trunk = smoothstep(0.24, 0.36, t);
+			if (mat_b.w < 1.5) {
+				float seg = abs(fract(along * 2.1 - abs(s) * 0.55) - 0.5) * 2.0;
+				col *= 1.0 - 0.26 * (1.0 - smoothstep(0.0, 0.32, seg)) * trunk * (1.0 - smoothstep(0.82, 0.96, r));
+				col = mix(col, col_s.rgb, back * 0.3);
+				col = mix(col, mix(col_p.rgb, vec3(1.0), 0.35), (1.0 - smoothstep(0.03, 0.09, abs(s))) * trunk * 0.35);
+			} else if (mat_b.w < 2.5) {
+				vec3 pl = cells(vec2(along * 1.9, s * 2.1) + pat_b.z);
+				float seam = 1.0 - smoothstep(0.03, 0.13, pl.y);
+				float head = 1.0 - trunk;
+				col = mix(col, col_s.rgb, back * 0.4);
+				col *= (0.88 + 0.24 * pl.z) * (1.0 - seam * mix(0.24, 0.42, head));
+				col += (1.0 - seam) * smoothstep(0.35, 0.0, pl.x) * 0.07;
+			} else if (mat_b.w > 3.5) {
+				float belly = smoothstep(0.42, 0.74, abs(s) + 0.05 * sin(along * 3.0 + pat_b.z));
+				col = mix(col, col_s.rgb, (1.0 - belly) * 0.6);
+				col = mix(col, mix(col_t.rgb, vec3(1.0), 0.4), belly * 0.62);
+				col *= 1.0 - 0.16 * smoothstep(0.55, 0.9, sin(along * 5.6 + abs(s) * 1.4)) * trunk * (1.0 - belly);
+				col *= 1.0 - 0.22 * (1.0 - smoothstep(0.01, 0.04, abs(abs(s) - 0.52))) * trunk;
+			} else {
+				col = mix(col, col_s.rgb, back * 0.62);
+				col = mix(col, mix(col_p.rgb, vec3(1.0), 0.45), smoothstep(0.55, 0.95, abs(s)) * 0.4);
+				col *= 1.0 - 0.3 * (1.0 - smoothstep(0.015, 0.05, abs(abs(s) - 0.6))) * trunk;
+				if (quality > 0.2) {
+					vec2 sc = vec2(along * 5.2, s * 5.0);
+					sc.x += step(1.0, mod(sc.y, 2.0)) * 0.5;
+					vec2 sf = fract(sc) - vec2(0.15, 0.5);
+					col *= 1.0 + (smoothstep(0.5, 0.75, length(sf)) * -0.22 + 0.06) * trunk;
+				}
+			}
+			// Testa più liscia e compatta del tronco.
+			if (abs(mat_b.w - 2.0) > 0.5) col = mix(col, mix(col, col_p.rgb, 0.4), 1.0 - trunk);
+		}
 		float diff = clamp(dot(n, normalize(vec3(light, 0.75))), 0.0, 1.0);
 		col *= 0.62 + 0.55 * diff;
 		// Membrana: bordo luminoso con sottile linea scura interna.
 		float rim = smoothstep(0.74, 0.93, r);
-		col = mix(col, mix(col_p.rgb, vec3(1.0), 0.42) * (0.75 + 0.4 * diff), rim * 0.62);
+		col = mix(col, mix(col_p.rgb, vec3(1.0), 0.42) * (0.75 + 0.4 * diff), rim * (mat_b.w > 0.5 ? 0.3 : 0.62));
 		col *= 1.0 - 0.18 * smoothstep(0.62, 0.74, r) * (1.0 - rim);
 		float iri = mat_a.w;
 		col = mix(col, col * 0.55 + rainbow(r * 0.9 + diff * 0.6 + t * 0.8 + clock * 0.03) * 0.6, iri * (0.25 + 0.6 * r) * 0.75);

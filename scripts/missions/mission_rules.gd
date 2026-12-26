@@ -2,7 +2,7 @@ class_name MissionRules
 extends RefCounted
 ## Periodi e rotazione delle missioni. Gemello di missionPeriod/dailyMissions in backend/src/rules.js.
 
-const MAX_STATS := ["max_mass", "best_life_s"]
+const MAX_STATS := ["max_mass", "best_life_s", "world"]      # world: il mondo più avanzato raggiunto
 
 
 static func day(unix: float) -> int:

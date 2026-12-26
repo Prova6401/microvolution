@@ -72,7 +72,7 @@ func update(sim: SimWorld, c: SimCreature, dt: float) -> void:
 func _think(sim: SimWorld, c: SimCreature) -> void:
 	var p := c.pos()
 	var biome: Dictionary = Catalog.biomes[sim.world.biome_at(p)]
-	var sight := c.stats.perception(float(biome.light_level)) * float(biome.visibility) * sim.events.visibility_at(p) * sim.world.view
+	var sight := c.stats.perception(float(biome.light_level)) * float(biome.visibility) * sim.events.visibility_at(p) * sim.world.sight_scale(c.mass)
 	var forward := Vector2.from_angle(c.motion.angle)
 	var half_fov := cos(deg_to_rad(105.0 + 70.0 * c.stats.fov))
 	var hp := c.health / c.stats.max_health(c.mass)
@@ -145,12 +145,12 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 	if hp < 0.45 and threat < 0.25 and mode == Mode.BOT:
 		var u := (1.0 - hp) * (0.5 + 0.5 * prudence)
 		var shelter := sim.world.nearest_thicket(p, 900.0)
-		if u > best and shelter != Vector2.INF and c.radius() < 60.0:
+		if u > best and shelter != Vector2.INF and c.mass < c.stride_from * 14.0:
 			best = u
 			next = Goal.REST
 			tpos = shelter
 	if next != Goal.FLEE:
-		var food := _best_food(sim, c, minf(sight, 520.0 * sim.world.view))
+		var food := _best_food(sim, c, minf(sight, 520.0 * sim.world.sight_scale(c.mass)))
 		if food != Vector2.INF:
 			var u := 0.36 + 0.5 * hunger + (0.12 if mode == Mode.FAUNA else 0.0)
 			if u > best:
@@ -173,7 +173,7 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 		tpos = home
 	if next == Goal.EXPLORE and (goal != Goal.EXPLORE or p.distance_to(target_pos) < 120.0 or sim.time > _goal_until):
 		tpos = sim.random_open_pos(60.0) if mode != Mode.FAUNA else home + Vector2.from_angle(sim.rng.randf() * TAU) * sim.rng.randf_range(60, 480)
-		tpos = p + (tpos - p).limit_length(1100.0)
+		tpos = p + (tpos - p).limit_length(1100.0 * sim.world.view)
 		_goal_until = sim.time + sim.rng.randf_range(6, 12)
 	goal = next
 	target_id = tid
@@ -226,9 +226,9 @@ func _steer(sim: SimWorld, c: SimCreature, dt: float) -> void:
 				want = p - foe.pos()
 				var d := want.length()
 				throttle = 1.0
-				sprint = d < 260.0 + foe.radius() and c.energy > 20.0
+				sprint = d < 260.0 * sim.world.view + foe.radius() and c.energy > 20.0
 				# Gli organismi piccoli cercano riparo nella vegetazione.
-				if c.radius() < 46.0:
+				if c.mass < c.stride_from * 11.0:
 					var shelter := sim.world.nearest_thicket(p, 420.0)
 					if shelter != Vector2.INF and (shelter - p).dot(want) > 0.0:
 						want = want.normalized() + (shelter - p).normalized() * 1.2
@@ -241,7 +241,7 @@ func _steer(sim: SimWorld, c: SimCreature, dt: float) -> void:
 				# Anticipa la posizione futura in proporzione all'abilità del bot.
 				want = prey.pos() + prey.motion.vel * clampf(d / 320.0, 0.0, 0.7) * skill - p
 				throttle = 1.0
-				sprint = d < 330.0 + c.radius() and c.energy > 30.0
+				sprint = d < 330.0 * sim.world.view + c.radius() and c.energy > 30.0
 				var reach := c.radius() * 1.7 + prey.radius()
 				if d < reach and absf(angle_difference(want.angle(), c.motion.angle)) < 0.6:
 					sim.try_attack(c)

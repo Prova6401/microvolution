@@ -12,7 +12,9 @@ var level := 1
 var party := ""
 var blueprint: Dictionary = {}
 var creature: SimCreature
-var stage := 0               ## mondo in cui si trova: 0 goccia, 1 mare
+var stage := 0               ## mondo in cui si trova: 0 goccia, 1 acque basse, 2 mare
+var morph := -1              ## stadio verso cui sta cambiando: attende il nuovo corpo (-1 = nessuno)
+var near := []               ## creature che aveva attorno all'inizio della metamorfosi
 var token := ""              ## per la riconnessione
 var last_recv := 0.0
 var grace_until := 0.0
@@ -40,6 +42,10 @@ var discoveries: Array[String] = []
 var discovered := {}
 var peak_mass := 10.0             ## massa di simulazione nello stadio corrente
 var rtt := 0.0
+var sturdy := false               ## può ospitare bene: computer con rete raggiungibile (dichiarato da chi entra)
+var joined := 0.0
+var mapped := -1                  ## mondo di cui ha già ricevuto la geometria
+var heir := -1                    ## posto nella successione già comunicato, se chi ospita se ne va
 
 
 ## Il client riparte da zero: nessuna entità, cella o istantanea è più valida.

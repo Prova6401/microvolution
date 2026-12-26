@@ -36,8 +36,12 @@ class Entity:
 
 var phase := Phase.IDLE
 var world: WorldDef
-var stage := 0                       ## stadio del mondo: 0 goccia, 1 mare
+var stage := 0                       ## stadio del mondo: 0 goccia, 1 acque basse, 2 mare
+var morph := -1                      ## metamorfosi in attesa del nuovo corpo: stadio di arrivo, -1 = nessuna
 var my_id := 0
+var borrowed := 0                    ## quante volte si è dovuta usare la geometria di chi ospita
+var _greeting := {}                  ## benvenuto in attesa della geometria esatta
+var _exact: WorldDef
 var _next_world: WorldDef.Job        ## mondo della metamorfosi, generato mentre la creatura si gonfia
 var entities := {}                   ## id -> Entity
 var food_pos := {}                   ## id -> Vector2
@@ -49,6 +53,7 @@ var events := {}                     ## id -> info evento attivo
 var persistent := false
 var decorate := Callable()               ## completa le richieste prima dell'invio
 var max_retries := 4
+var patience := 5.0                    ## secondi di silenzio prima di considerare caduto il collegamento
 var mode := ""
 var ping_ms := 0.0
 var snapshots := 0
@@ -203,10 +208,10 @@ func _connection(delta: float) -> void:
 				msg["resume"] = _token
 			_hello["_sent"] = true
 			_transport.send(1, Protocol.pack_json(Protocol.HELLO, msg), true)
-		elif st == 2 or _connect_timer > 6.0:
+		elif st == 2 or _connect_timer > (6.0 if phase == Phase.CONNECTING else patience):
 			_retry()
 		return
-	if st == 2 or (_since_recv > 5.0 and _url != ""):
+	if st == 2 or (_since_recv > patience and _url != ""):
 		_begin_reconnect()
 		return
 	_heartbeat += delta
@@ -270,6 +275,7 @@ func _receive(data: PackedByteArray) -> void:
 	match data[0]:
 		Protocol.WELCOME: _on_welcome(Protocol.unpack_json(data))
 		Protocol.SNAP: _on_snapshot(data)
+		Protocol.GEOMETRY: _on_geometry(data)
 		Protocol.INFO: _on_info(Protocol.unpack_json(data))
 		Protocol.FOOD: _on_food(data)
 		Protocol.EVENT:
@@ -305,7 +311,7 @@ func people() -> Array:
 ## Nelle partite tra giocatori chi ospita è uno sconosciuto: un mondo impossibile non deve bloccare il gioco.
 static func _world_ok(w: Dictionary) -> bool:
 	var numbers := ["seed", "radius", "stage"].all(func(k: String) -> bool: return (w.get(k) is float or w.get(k) is int) and is_finite(w[k]))
-	return numbers and Catalog.biomes.has(w.get("biome")) and w.radius >= 500.0 and w.radius <= 24000.0 and w.stage >= 0 and w.stage < Catalog.stages.size()
+	return numbers and Catalog.biomes.has(w.get("biome")) and w.radius >= 500.0 and w.radius <= 130000.0 and w.stage >= 0 and w.stage < Catalog.stages.size()
 
 
 func _on_welcome(raw: Variant) -> void:
@@ -329,6 +335,17 @@ func _on_welcome(raw: Variant) -> void:
 		else:
 			world = WorldDef.generate(int(w.seed), w.biome, float(w.radius), stage)
 		_next_world = null
+	if int(w.get("sig", world.signature)) != world.signature and _exact == null:
+		# Calcolato diverso (altro processore, altra piattaforma): chi ospita manda il suo, e si riparte da qui.
+		_greeting = w
+		phase = Phase.HANDSHAKE
+		request({"r": "geometry"})
+		return
+	if _exact:
+		world = _exact
+		_exact = null
+		borrowed += 1
+	morph = clampi(int(w.get("morph", -1)), -1, Catalog.stages.size() - 1)
 	if w.resumed:
 		_seq = int(w.seq)
 	for id: int in entities.keys():
@@ -354,8 +371,20 @@ func _on_welcome(raw: Variant) -> void:
 	welcomed.emit(w)
 
 
+func _on_geometry(data: PackedByteArray) -> void:
+	if _greeting.is_empty() or world == null:
+		return
+	var w := _greeting
+	_greeting = {}
+	_exact = world.with_geometry(data.slice(2))
+	if _exact == null:
+		push_warning("Geometria di chi ospita non valida: si tiene quella calcolata qui")
+		_exact = world
+	_on_welcome(w)
+
+
 func _on_snapshot(data: PackedByteArray) -> void:
-	if world == null or phase == Phase.CONNECTING or phase == Phase.RECONNECTING:
+	if world == null or phase == Phase.CONNECTING or phase == Phase.HANDSHAKE or phase == Phase.RECONNECTING:
 		return     # gli snapshot non affidabili possono precedere il messaggio di benvenuto
 	var snap := SnapshotCodec.decode(data, _history)
 	if snap.is_empty():
@@ -389,7 +418,7 @@ func _on_snapshot(data: PackedByteArray) -> void:
 			if _infos.has(id):
 				_apply_info(e, _infos[id])
 				_infos.erase(id)
-		var p := Protocol.dequantize_pos(q, world.radius)
+		var p := Protocol.dequantize_pos(q)
 		e.samples.append([snap.time, p, q[2] / 256.0 * TAU, q[3] / 0.35])
 		if e.samples.size() > 12:
 			e.samples.pop_front()
@@ -431,6 +460,8 @@ func _on_event(e: Dictionary) -> void:
 		"ascend_begin":
 			if e.get("w") is Dictionary and _world_ok(e.w):
 				_next_world = WorldDef.Job.new(int(e.w.seed), str(e.w.biome), float(e.w.radius), int(e.w.stage))
+		"morph":
+			morph = clampi(int(e.get("to", 1)), 1, Catalog.stages.size() - 1)
 		"event":
 			if e.on:
 				events[int(e.e.id)] = e.e
@@ -461,29 +492,27 @@ func _on_food(data: PackedByteArray) -> void:
 		var cell := Vector2i(b.get_16(), b.get_16())
 		_food_cells[cell] = {}
 		for k in b.get_u16():
-			_read_food(b)
+			_read_food(b, cell)
 	for i in b.get_u16():
 		var cell := Vector2i(b.get_16(), b.get_16())
 		for id: int in _food_cells.get(cell, {}).keys():
 			_erase_food(id, 0)
 		_food_cells.erase(cell)
 	for i in b.get_u16():
-		_read_food(b)
+		_read_food(b, Vector2i(b.get_16(), b.get_16()))
 	for i in b.get_u16():
 		var id := b.get_u16()
 		_erase_food(id, b.get_u16())
 
 
-func _read_food(b: StreamPeerBuffer) -> void:
+func _read_food(b: StreamPeerBuffer, cell: Vector2i) -> void:
 	var id := b.get_u16()
-	var k := 0.25 if world.radius < 8000.0 else 1.0
-	var p := Vector2(b.get_16() * k, b.get_16() * k)
+	var p := (Vector2(cell) + Vector2(b.get_u8(), b.get_u8()) / 256.0) * FoodField.CELL
 	if food_pos.has(id):
 		_erase_food(id, 0)
 	food_pos[id] = p
 	food_type[id] = b.get_u8()
 	food_value[id] = b.get_u8() / 16.0
-	var cell := FoodField.cell_of(p)
 	if not _food_cells.has(cell):
 		_food_cells[cell] = {}
 	_food_cells[cell][id] = true
@@ -548,7 +577,7 @@ func _reconcile(s: Array, ack: int) -> void:
 	my_energy = s[8]
 	my_dna = s[9]
 	my_xp = s[10]
-	my_speed_mult = s[11] / 200.0
+	my_speed_mult = s[11] / 10000.0
 	my_cooldowns = s[12]
 	var old_pos := me.pos
 	var old_angle := me.angle

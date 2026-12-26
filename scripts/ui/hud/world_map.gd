@@ -4,7 +4,7 @@ extends Control
 
 signal picked(p: Vector2)
 
-const RES := 144
+const RES := 160
 
 var client: GameClient
 var layer: CreatureLayer
@@ -17,15 +17,55 @@ var _pan := Vector2.ZERO
 var _drag := false
 var _moved := 0.0
 
+var _flora: MultiMesh                  ## rifugi e rocce della mappa estesa: due sole chiamate di disegno
+var _stones: MultiMesh
+var _docks := PackedInt32Array()       ## camere più vicine, ricalcolate ogni tanto
+var _docks_in := 0.0
+
 static var _tex: ImageTexture
-static var _tex_seed := -1
+static var _tex_key := 0
+static var _job := -1
+static var _job_key := 0
+static var _box := []
 
 
-## Mappa dei biomi calcolata una volta per mondo.
+static func _key(world: WorldDef) -> int:
+	return hash([world.seed_value, world.radius, world.main_biome, world.stage])
+
+
+## Dipinge la mappa dei biomi su un altro thread: un solo calcolo per mondo, senza fermare il gioco.
+static func prepare(world: WorldDef) -> void:
+	var key := _key(world)
+	if _tex_key == key or _job_key == key:
+		return
+	if _job >= 0:
+		WorkerThreadPool.wait_for_task_completion(_job)
+	_job_key = key
+	_box = []
+	var box := _box
+	_job = WorkerThreadPool.add_task(func() -> void: box.append(_image(world)))
+
+
+## Alla chiusura del gioco: aspetta il disegno in corso, altrimenti il motore si smonta mentre lo si sta usando.
+static func finish() -> void:
+	if _job >= 0:
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
+
+
+## Mappa dei biomi, o null finché non è pronta.
 static func paint(world: WorldDef) -> ImageTexture:
-	var key := hash([world.seed_value, world.radius, world.main_biome, world.stage])
-	if _tex and _tex_seed == key:
-		return _tex
+	prepare(world)
+	if _job >= 0 and WorkerThreadPool.is_task_completed(_job):
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
+		_tex = ImageTexture.create_from_image(_box[0])
+		_tex_key = _job_key
+		_job_key = 0
+	return _tex if _tex_key == _key(world) else null
+
+
+static func _image(world: WorldDef) -> Image:
 	var img := Image.create(RES, RES, false, Image.FORMAT_RGBA8)
 	var k := world.radius * 2.0 / RES
 	for y in RES:
@@ -39,9 +79,27 @@ static func paint(world: WorldDef) -> ImageTexture:
 				var bio: Dictionary = Catalog.biomes[b[0]]
 				c += Color(bio.mid).lerp(Color(bio.light), 0.22) * float(b[1])
 			img.set_pixel(x, y, Color(c, smoothstep(1.0, 0.97, d)))
-	_tex = ImageTexture.create_from_image(img)
-	_tex_seed = key
-	return _tex
+	return img
+
+
+## Un disco per elemento, tutti in una mesh sola.
+static func _discs(items: Array[Dictionary], color: Callable) -> MultiMesh:
+	var v := PackedVector2Array()
+	for i in 12:
+		v.append(Vector2.from_angle(TAU * i / 12.0))
+	var idx := PackedInt32Array()
+	for i in range(1, 11):
+		idx.append_array(PackedInt32Array([0, i, i + 1]))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_2D
+	mm.use_colors = true
+	mm.mesh = WorldDecor._mesh(v, v, idx)
+	mm.instance_count = items.size()
+	for i in items.size():
+		var r := float(items[i].r)
+		mm.set_instance_transform_2d(i, Transform2D(0.0, Vector2(r, r), 0.0, items[i].pos))
+		mm.set_instance_color(i, color.call(items[i]))
+	return mm
 
 
 func _init(p_full: bool = false) -> void:
@@ -61,7 +119,7 @@ func _process(_d: float) -> void:
 
 
 func _scale() -> float:
-	return (minf(size.x, size.y) * 0.5 / client.world.radius) * 0.96 * _zoom if full else minf(size.x, size.y) * 0.5 / (span * client.world.view)
+	return (minf(size.x, size.y) * 0.5 / client.world.radius) * 0.96 * _zoom if full else minf(size.x, size.y) * 0.5 / (span * client.world.view * maxf(client.world.view_half(client.my_mass) / client.world.lens, 1.0))
 
 
 func _at(p: Vector2) -> Vector2:
@@ -96,7 +154,7 @@ func _gui_input(e: InputEvent) -> void:
 
 func zoom_by(f: float, at: Vector2 = size * 0.5) -> void:
 	var before := (at - size * 0.5 - _pan) / _zoom
-	_zoom = clampf(_zoom * f, 1.0, 6.0)
+	_zoom = clampf(_zoom * f, 1.0, clampf(client.world.radius / (1500.0 * client.world.view), 6.0, 32.0))
 	_pan = at - size * 0.5 - before * _zoom
 	if _zoom == 1.0:
 		_pan = Vector2.ZERO
@@ -111,18 +169,35 @@ func _draw() -> void:
 	var half := minf(size.x, size.y) * 0.5
 	var c := _at(Vector2.ZERO)
 	if full:
-		draw_texture_rect(paint(w), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, 0.9))
+		var tex := paint(w)
+		if tex:
+			draw_texture_rect(tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, 0.9))
+		else:
+			draw_circle(c, r, Color(Color(Catalog.biomes[w.main_biome].mid), 0.6))
 		draw_arc(c, r, 0, TAU, 96, Color(UI.ACCENT, 0.5), 2.0, true)
-		for t in w.thickets:
-			draw_circle(_at(t.pos), float(t.r) * k, Color(Color(Catalog.biomes[t.biome].flora[0]), 0.55))
-		for rock in w.rocks:
-			draw_circle(_at(rock.pos), maxf(float(rock.r) * k, 1.0), Color(Color(Catalog.biomes[w.biome_at(rock.pos)].rock).darkened(0.35), 0.9))
+		if _stones == null:
+			_flora = _discs(w.thickets, func(t: Dictionary) -> Color: return Color(Color(Catalog.biomes[t.biome].flora[0]), 0.55))
+			_stones = _discs(w.rocks, func(x: Dictionary) -> Color: return Color(Color(Catalog.biomes[w.biome_at(x.pos)].rock).darkened(0.35), 0.9))
+		draw_set_transform(c, 0.0, Vector2(k, k))
+		draw_multimesh(_flora, null)
+		draw_multimesh(_stones, null)
+		draw_set_transform(Vector2.ZERO)
 		var font := UI.font("bold")
+		# Ogni ambiente ha almeno un nome, poi gli altri dove c'è posto: ingrandendo se ne leggono di più.
+		var first := []
+		var rest := []
 		for s in w.sites:
+			(rest if first.any(func(o: Dictionary) -> bool: return o.biome == s.biome) else first).append(s)
+		var taken: Array[Rect2] = []
+		for s in first + rest:
 			var text := tr("BIOME_" + str(s.biome).to_upper())
 			var fs := UI.text_size("small")
 			var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			var p := _at(s.pos * 0.93) - Vector2(tw * 0.5, 0)
+			var box := Rect2(p.x - 6.0, p.y - fs - 3.0, tw + 12.0, fs + 12.0)
+			if taken.any(func(o: Rect2) -> bool: return o.intersects(box)):
+				continue
+			taken.append(box)
 			draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0, 0.05, 0.08, 0.65))
 			draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(UI.TEXT, 0.9))
 	else:
@@ -134,14 +209,27 @@ func _draw() -> void:
 			pts.append(size * 0.5 + v)
 			uvs.append(((client.render_pos + v / k) / w.radius) * 0.5 + Vector2(0.5, 0.5))
 		draw_colored_polygon(pts, Color(0.01, 0.07, 0.1, 0.72))
-		draw_colored_polygon(pts, Color(1, 1, 1, 0.8), uvs, paint(w))
+		var tex := paint(w)
+		if tex:
+			draw_colored_polygon(pts, Color(1, 1, 1, 0.8), uvs, tex)
 	# Nella minimappa bastano le camere più vicine: in mare sono molte e affollerebbero il bordo.
-	var near := range(w.chambers.size())
-	if not full:
-		near.sort_custom(func(i: int, j: int) -> bool: return w.chambers[i].distance_squared_to(client.render_pos) < w.chambers[j].distance_squared_to(client.render_pos))
-		near = near.slice(0, 5)
-	for i: int in near:
-		_dot(w.chambers[i], half, "chamber", UI.ACCENT, 20.0 if full else 17.0)
+	if full:
+		var many := w.chambers.size() > 40 and _zoom < 3.0
+		for p in w.chambers:
+			if many:
+				draw_circle(_at(p), 2.6, Color(UI.ACCENT, 0.9))
+			else:
+				_dot(p, half, "chamber", UI.ACCENT, 20.0)
+	else:
+		_docks_in -= get_process_delta_time()
+		if _docks_in <= 0.0:
+			_docks_in = 0.5
+			var near := range(w.chambers.size())
+			near.sort_custom(func(i: int, j: int) -> bool: return w.chambers[i].distance_squared_to(client.render_pos) < w.chambers[j].distance_squared_to(client.render_pos))
+			_docks = PackedInt32Array(near.slice(0, 5))
+		for i in _docks:
+			if i < w.chambers.size():
+				_dot(w.chambers[i], half, "chamber", UI.ACCENT, 17.0)
 	for id: int in client.events:
 		var e: Dictionary = client.events[id]
 		var p := Vector2(e.x, e.y)

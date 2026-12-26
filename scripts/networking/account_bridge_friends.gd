@@ -9,6 +9,7 @@ const TEAM := "amici"
 
 var coop := true
 var trust_mass_until := -1          ## partite aperte: fino a quando si accetta la massa dichiarata da chi entra (-1 = sempre)
+var roster := []                    ## dopo un cambio di host: [nome, massa mostrata] di chi giocava, per non credere a chiunque
 var _own := ""                      ## profilo di chi ospita: salvato direttamente
 
 
@@ -28,13 +29,19 @@ func authenticate(hello: Dictionary) -> Dictionary:
 	if hello.get("discovered") is Array:
 		for b: Variant in (hello.discovered as Array).slice(0, 24):
 			found.append(str(b))
+	# Vita già cominciata altrove: si riprende solo tra amici, da chi ospita, o subito dopo un cambio di host.
 	var mass: Variant = hello.get("mass", -1.0)
-	if trust_mass_until >= 0 and account != _own and Time.get_ticks_msec() > trust_mass_until:
-		mass = -1.0
-	var stage: Variant = hello.get("stage", 0)
+	var st := Catalog.stage(int(res.blueprint.era))
+	var trusted := trust_mass_until < 0 or account == _own or Time.get_ticks_msec() <= trust_mass_until
+	if trusted and account != _own and not roster.is_empty():
+		var name_ := Blueprint.clean_name(str(hello.get("name", "Cell")))
+		var claim := float(mass) * float(st.scale) if mass is float or mass is int else 0.0
+		trusted = roster.any(func(r: Array) -> bool: return r[0] == name_ and claim <= float(r[1]) * 1.4 + 60.0)
+	var most := maxf(float(st.ascend) / float(st.scale), float(st.cap))
 	res.merge({"account": account, "name": Blueprint.clean_name(str(hello.get("name", "Cell"))), "party": TEAM if coop else "", "discovered": found,
-		"mass": clampf(mass, 10.0, 600.0) if (mass is float or mass is int) and mass > 0 else -1.0,
-		"stage": clampi(int(stage), 0, Catalog.stages.size() - 1) if stage is float or stage is int else 0})
+		"mass": clampf(mass, float(st.start) * 0.5, most) if trusted and (mass is float or mass is int) and mass > 0 else -1.0})
+	if trusted and hello.get("carry") is Dictionary and not (hello.carry as Dictionary).is_empty():
+		res["carry"] = hello.carry
 	return res
 
 
@@ -87,6 +94,10 @@ static func clean_reward(raw: Variant, so_far: Dictionary) -> Dictionary:
 			if Catalog.biomes.has(b) and not out.discoveries.has(b):
 				out.discoveries.append(b)
 	return out
+
+
+func owner() -> String:
+	return _own
 
 
 func relays(account: String) -> bool:

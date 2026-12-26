@@ -140,7 +140,7 @@ func _show(id: String) -> void:
 	holder.add_child(panel)
 	_box.add_child(holder)
 	UI.appear(panel)
-	SceneManager._focus_first.call_deferred(v)
+	SceneManager._focus_first.call_deferred(v.get_instance_id())
 
 
 func _choice_button(icon_name: String, title: String, text: String, action: Callable, kind: String = "normal") -> GlassButton:

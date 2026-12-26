@@ -48,6 +48,9 @@ func read(raw: Variant) -> bool:
 	d.merge({"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0, "active": "", "history": {}})
 	for c: Dictionary in d.creatures:
 		c.blueprint = Blueprint.sanitize(c.blueprint)
+	for item in Catalog.starter_items():      # parti gratuite arrivate con un aggiornamento
+		if not d.owned.has(item):
+			d.owned.append(item)
 	if d.ledger.size() >= 1500:
 		_square()
 	return true
@@ -248,7 +251,7 @@ func save_creature(raw: Dictionary, buy_missing: bool) -> Dictionary:
 	if error != "":
 		return _done(error)
 	var old := find_creature(bp.id)
-	if old.is_empty() and d.creatures.size() >= Progression.creature_slots(level()):
+	if old.is_empty() and not Progression.has_room(d.creatures, bp, level()):
 		return _done("ERR_SLOTS")
 	var missing := Blueprint.missing_items(bp, owned())
 	if not missing.is_empty():
@@ -282,9 +285,10 @@ func set_active(id: String) -> Dictionary:
 func delete_creature(id: String) -> Dictionary:
 	if find_creature(id).is_empty():
 		return _done("ERR_CREATURE")
-	if d.creatures.size() <= 1:
-		return _done("ERR_LAST_CREATURE")
-	d.creatures = d.creatures.filter(func(c: Dictionary) -> bool: return c.id != id)
+	var left: Array = d.creatures.filter(func(c: Dictionary) -> bool: return c.id != id)
+	if not left.any(func(c: Dictionary) -> bool: return int(c.blueprint.get("era", 0)) == 0):
+		return _done("ERR_LAST_CREATURE")      # senza un microrganismo non si potrebbe ricominciare
+	d.creatures = left
 	d.history.erase(id)
 	if d.active == id:
 		d.active = d.creatures[0].id

@@ -16,10 +16,10 @@ bad=0
 def ck(n,ok,d=''):
     global bad; bad+=not ok; print('PASS' if ok else 'FAIL',n,'|',str(d)[:170])
 rest=url.replace('rpc/','')
-for t in ('accounts','tokens','rooms'):
+for t in ('accounts','tokens','rooms','friends'):
     a=call(t+'?select=*',base=rest); b=call(t+'?select=*',h={'Accept-Profile':'mv'},base=rest)
     ck('tabella %s irraggiungibile'%t,a[0]>=400 and b[0]>=400,(a,b[0]))
-for f in ('new_token','hit','verify','new_recovery'):
+for f in ('new_token','hit','verify','new_recovery','session','random_code'):
     a=call(f,{},{'Content-Profile':'mv'}); ck('funzione interna %s chiusa'%f,a[0]>=400,a[0])
 P='0'*64; doc={'name':'x','xp':0,'dna':2000,'ledger':[{'amount':2000,'type':'grant'}],'creatures':[],'owned':[],'stats':{}}
 R=lambda n,p=P,d=doc:call('mv_acc_register',{'p_name':n,'p_pass':p,'p_doc':d})[1]
@@ -29,6 +29,8 @@ ck('DNA inventato alla creazione',R('ProvaAbuso',P,{**doc,'dna':999999})['error'
 ck('esperienza impossibile',R('ProvaAbuso',P,{**doc,'xp':10**9})['error']=='ERR_CLOUD_DATA')
 ck('dati di tipo sbagliato',R('ProvaAbuso',P,[1])['error']=='ERR_CLOUD_DATA')
 ck('sessione inventata',call('mv_acc_load',{'p_token':'x','p_rev':0})[1]['error']=='ERR_SESSION')
+for f,b in (('mv_friends',{'p_place':{}}),('mv_friend_add',{'p_code':'ABCDEFGH'}),('mv_friend_set',{'p_name':'x','p_yes':True})):
+    a=call(f,{'p_token':'x',**b}); ck('%s: sessione inventata'%f,a[0]==200 and a[1]['error']=='ERR_SESSION',a)
 ck('classifica: voce non prevista',call('mv_board',{'p_stat':'pass'})[1]['error']=='ERR_STAT')
 u='nessuno%d'%(time.time()%1e6)
 e=[call('mv_acc_login',{'p_name':u,'p_pass':'1'*64})[1]['error'] for _ in range(12)]

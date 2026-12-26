@@ -51,6 +51,10 @@ func _ready() -> void:
 		toast(tr("TOAST_INVITE") % inv.from.name, "party"))
 	PartyManager.request_received.connect(func(r: Dictionary) -> void:
 		toast(tr("TOAST_REQUEST") % r.name, "user_plus"))
+	AccountManager.friends.request_received.connect(func(player: String) -> void:
+		toast(tr("TOAST_REQUEST") % player, "user_plus"))
+	AccountManager.friends.came_online.connect(func(player: String) -> void:
+		toast(tr("TOAST_FRIEND_ON") % player, "friends"))
 
 
 func _layer(order: int) -> CanvasLayer:
@@ -60,11 +64,12 @@ func _layer(order: int) -> CanvasLayer:
 	return l
 
 
-func go(id: String, args: Dictionary = {}) -> void:
+## cut: senza sipario, per i passaggi che devono sembrare continui.
+func go(id: String, args: Dictionary = {}, cut: bool = false) -> void:
 	if _busy:
 		return
 	_busy = true
-	var animate := current != null
+	var animate := current != null and not cut
 	if animate:
 		await _wash_to(1.0)
 	if current:
@@ -132,12 +137,13 @@ func modal(content: Control, width: float = 560.0, dismissable: bool = true) -> 
 	_stack.append(root)
 	UI.appear(panel)
 	AudioManager.ui("open")
-	_focus_first.call_deferred(content)
+	_focus_first.call_deferred(content.get_instance_id())      # la finestra può chiudersi prima: un identificativo resta valido
 	return root
 
 
-func _focus_first(node: Node) -> void:
-	if not is_instance_valid(node):
+func _focus_first(id: int) -> void:
+	var node := instance_from_id(id) as Node
+	if node == null:
 		return
 	var c := _find_focus(node)
 	if c:
@@ -239,6 +245,11 @@ func quit_game() -> void:
 	await NetworkManager.stop()
 	await AccountManager.cloud.flush()
 	get_tree().quit()
+
+
+func _exit_tree() -> void:
+	WorldMap.finish()
+	PortOpener.finish()
 
 
 func _notification(what: int) -> void:

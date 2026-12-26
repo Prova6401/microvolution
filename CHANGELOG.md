@@ -1,5 +1,18 @@
 # Registro delle modifiche
 
+## 0.5.0 — 26/12/2026
+- Cinque mondi al posto di due: Goccia, Acque basse, Costa, Barriera, Oceano. La crescita è continua e il traguardo passa da 10.000 a 100.000.
+- Quando un mondo non basta più si apre da solo l'editor e bisogna cambiare corpo: le parti da piccolo organismo non reggono, servono coda, pinne, branchie, spina dorsale, fino a un pesce vero.
+- Le creature di prima restano, piccole e facili da mangiare; ci sono sempre pesci più grandi di te.
+- Mappe molto più grandi: il raggio va da 16.000 (prima 5.200) a 110.000 (prima 14.000). Da 6 a 430 Camere Evolutive.
+- Sette ambienti nuovi, 31 cibi, 29 parti nuove, 15 livelli di crescita, branchi e giganti di molte taglie.
+- Crescita più lenta e difficile.
+- Corretto: il cibo si accumulava lungo il bordo della mappa e bastava seguirlo per diventare enormi.
+- Passaggio dell'host: quando chi ospita esce, la partita continua da un altro giocatore, nello stesso punto e con la stessa massa.
+- Lista amici con codice amico: richieste, chi è in partita, "Raggiungi". Il codice si rivede in Profilo → Account.
+- Telefono, Windows e Mac insieme: se un dispositivo calcola il mondo in modo diverso riceve la mappa esatta da chi ospita; collegamento anche via IPv6.
+- Protocollo di rete 4: per giocare insieme serve la stessa versione.
+
 ## 0.4.0 — 26/12/2026
 - Gioca ha due soli tasti: "Gioca" e "Amici".
 - "Gioca" entra nella partita aperta di chi sta già giocando; se non c'è nessuno la apre, e i prossimi entrano lì. Se chi ospita esce, la partita passa a un altro. Senza rete si gioca da soli. Si può tenere chiusa in Impostazioni → Partita aperta.

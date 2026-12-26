@@ -9,12 +9,16 @@ const SECTOR := 1900.0
 const PARALLAX := 0.72
 ## Specie vegetali per bioma (vedi flora.gdshader). Dal 5 in poi sono piante di mare.
 const SPECIES := {"surface": [0, 0, 1], "forest": [1, 1, 0], "reef": [2, 2, 0], "sediment": [3, 3, 0], "volcanic": [3, 4], "abyss": [4, 4, 3],
-	"meadow": [5, 5, 5, 9], "kelpwood": [6, 6, 6, 9], "lagoon": [5, 8, 9], "gorgonia": [7, 7, 8, 9], "openblue": [6, 9], "dropoff": [8, 7, 4]}
+	"meadow": [5, 5, 5, 9], "kelpwood": [6, 6, 6, 9], "lagoon": [5, 8, 9], "gorgonia": [7, 7, 8, 9], "openblue": [6, 9], "dropoff": [8, 7, 4], "mangrove": [4, 5, 9, 4],
+	"estuary": [5, 3, 9], "cliffs": [5, 6, 8, 9], "coralgarden": [7, 8, 7, 9, 2], "sargasso": [6, 6, 9], "seamount": [8, 7, 9], "coldsea": [9, 8]}
 const BED_COLORS := [Color("e8734a"), Color("f0d9b0"), Color("b06a8c"), Color("d9a441"), Color("7f9a8c"), Color("e9b7a0")]
 
 var front := Node2D.new()              ## strato davanti alle creature
 var far := Node2D.new()                ## sagome lontane, con parallasse
-var chambers: Array[MeshInstance2D] = []
+var chambers := {}                     ## indice -> MeshInstance2D, solo quelle vicine
+var _vents := {}
+var _scan_at := Vector2.INF             ## centro e ampiezza dell'ultima ricerca di camere e sorgenti
+var _scan_half := 0.0
 
 var _flora_back := ShaderMaterial.new()
 var _flora_front := ShaderMaterial.new()
@@ -87,17 +91,6 @@ func build(p_world: WorldDef) -> void:
 		m.shader = preload("res://assets/shaders/flora.gdshader")
 		m.set_shader_parameter("sway", 0.25 if UI.reduced_motion() else 1.0)
 	_flora_far.set_shader_parameter("opacity", 0.2 if not _sea else 0.11)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = world.seed_value + 77
-	for v in world.vents:
-		var vent := patch(preload("res://assets/shaders/zone.gdshader"), v, 260.0)
-		vent.material.set_shader_parameter("mode", 1)
-		vent.material.set_shader_parameter("col", Color(rng.randf(), 0.4, 0.2))
-		add_child(vent)
-	for c in world.chambers:
-		var ch := patch(preload("res://assets/shaders/chamber.gdshader"), c, Catalog.num("chamber/radius") * 1.25)
-		chambers.append(ch)
-		add_child(ch)
 	_density = float(SettingsManager.read("q_flora"))
 	for i in world.rocks.size():
 		_index(_rocks, world.rocks[i].pos, i)
@@ -118,9 +111,39 @@ static func _key(p: Vector2) -> Vector2i:
 
 ## Tiene costruiti solo i settori attorno alla visuale. all: subito tutti, altrimenti uno per fotogramma.
 func stream(cam: Vector2, half: Vector2, all: bool = false) -> void:
+	_landmarks(cam, half.x)
 	if _stream(_near, cam, half + Vector2(420, 420), _make_near, all) and not all:
 		return
 	_stream(_distant, cam * PARALLAX, half + Vector2(520, 520), _make_far, all)
+
+
+## Camere Evolutive e sorgenti: esistono solo quelle a portata di sguardo, in mare sono centinaia.
+func _landmarks(cam: Vector2, half: float) -> void:
+	if cam.distance_to(_scan_at) < 240.0 and absf(half - _scan_half) < 200.0:
+		return
+	_scan_at = cam
+	_scan_half = half
+	var reach := half * 1.2 + world.chamber_r * 1.3 + 500.0
+	for set: Array in [[chambers, world.chambers], [_vents, world.vents]]:
+		var live: Dictionary = set[0]
+		var points: PackedVector2Array = set[1]
+		for i: int in live.keys():
+			if points[i].distance_to(cam) > reach * 1.2:
+				live[i].queue_free()
+				live.erase(i)
+		for i in points.size():
+			if live.has(i) or points[i].distance_to(cam) > reach:
+				continue
+			var m: MeshInstance2D
+			if set[0] == chambers:
+				m = patch(preload("res://assets/shaders/chamber.gdshader"), points[i], world.chamber_r * 1.25)
+			else:
+				m = patch(preload("res://assets/shaders/zone.gdshader"), points[i], 260.0)
+				m.material.set_shader_parameter("mode", 1)
+				m.material.set_shader_parameter("col", Color(fmod(i * 0.377, 1.0), 0.4, 0.2))
+			live[i] = m
+			add_child(m)
+			move_child(m, 0)
 
 
 func _stream(done: Dictionary, center: Vector2, half: Vector2, make: Callable, all: bool) -> bool:
@@ -256,6 +279,6 @@ func update(view: Vector2, me_screen: Vector2, reach: float) -> void:
 
 
 func set_chamber(index: int, near: float, progress: float) -> void:
-	for i in chambers.size():
+	for i: int in chambers:
 		chambers[i].material.set_shader_parameter("near", near if i == index else 0.0)
 		chambers[i].material.set_shader_parameter("progress", progress if i == index else 0.0)

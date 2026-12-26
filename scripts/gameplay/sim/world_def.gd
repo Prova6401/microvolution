@@ -1,16 +1,23 @@
 class_name WorldDef
 extends RefCounted
-## Mondo statico generato da (seed, bioma, raggio). Deterministico: server e client
-## costruiscono la stessa geometria senza doverla trasmettere.
+## Mondo statico generato da (seme, bioma, raggio, stadio). Deterministico: server e client costruiscono
+## la stessa geometria senza trasmetterla, anche su dispositivi diversi (telefono, Windows, Mac, browser).
+## Per questo ogni posizione è arrotondata a una griglia esatta e ogni confronto usa numeri doppi: seno e
+## coseno possono differire nell'ultima cifra da un sistema all'altro, un quarto di unità no.
 
 const CELL := 420.0
-
-static var CALM := Catalog.num("chamber/radius")
+const GRID := 0.25                       ## passo delle posizioni generate
+const PURE := 600.0                      ## lato delle celle in cui il bioma si ricorda
+const CHAMBER_CLEAR := 420.0
+const KINDS := ["rich", "contested", "hidden"]
 
 var seed_value := 1
 var stage := 0
 var scale := 1.0                         ## massa mostrata = massa di simulazione × scale
 var view := 1.0                          ## ampiezza della visuale rispetto al primo stadio
+var lens := 574.0                        ## semi-larghezza visibile alla massa iniziale dello stadio
+var widen := 0.2                         ## quanto si allarga la visuale crescendo
+var start_mass := 10.0
 var main_biome := "surface"
 var radius := 5200.0
 var sites: Array[Dictionary] = []        ## {biome, pos, bias}
@@ -18,15 +25,22 @@ var rocks: Array[Dictionary] = []        ## {pos, r, seed}
 var thickets: Array[Dictionary] = []     ## rifugi vegetali {pos, r, seed, biome}
 var hotspots: Array[Dictionary] = []     ## {pos, r, w, kind}: rich | contested | hidden
 var chambers: PackedVector2Array = []
+var chamber_r := 190.0
 var vents: PackedVector2Array = []
 var blend := 700.0                       ## larghezza del passaggio tra biomi
+var signature := 0                       ## impronta della geometria: client e server la confrontano
 var event_flow := Vector2.ZERO           ## corrente temporanea (evento)
 var event_flow_pos := Vector2.ZERO
 var event_flow_radius := 0.0
 
 var _rock_grid := {}
 var _thicket_grid := {}
+var _chamber_grid := {}
+var _vent_grid := {}
 var _k := Vector4.ZERO
+var _site_pos := PackedVector2Array()
+var _site_bias := PackedFloat32Array()
+var _pure := {}                          ## cella -> indice del sito, o -1 dove passa un confine
 
 
 ## Generazione su un altro thread: il gioco continua mentre il mondo successivo prende forma.
@@ -60,103 +74,277 @@ static func generate(p_seed: int, biome: String, p_radius: float, p_stage: int =
 	w.seed_value = p_seed
 	w.stage = clampi(p_stage, 0, Catalog.stages.size() - 1)
 	w.scale = st.scale
-	w.view = st.view
+	w.lens = st.lens
+	w.widen = st.widen
+	w.start_mass = st.start
+	w.view = w.lens / float(Catalog.stage(0).lens)
 	w.blend = st.blend
-	w.main_biome = biome if Catalog.biomes.has(biome) and Catalog.biome_stage(biome) == w.stage else str(st.main)
+	w.chamber_r = Catalog.num("chamber/radius") * float(st.rock_size)
+	w.main_biome = biome if Catalog.biomes.has(biome) and Catalog.biome_in(biome, w.stage) else str(st.main)
 	w.radius = p_radius
 	w._generate()
 	return w
 
 
+## Semi-larghezza visibile (unità mondo) per una creatura di questa massa.
+func view_half(mass: float) -> float:
+	return Protocol.view_half(mass, stage)
+
+
+## Quanto lontano arrivano i sensi rispetto al primo stadio: chi è più grande vede più lontano.
+func sight_scale(mass: float) -> float:
+	return pow(view_half(mass) / 574.0, 0.75)
+
+
+static func _polar(a: float, r: float) -> Vector2:
+	return Vector2(snappedf(cos(a) * r, GRID), snappedf(sin(a) * r, GRID))
+
+
+static func _dist(a: Vector2, b: Vector2) -> float:
+	var dx := a.x - b.x
+	var dy := a.y - b.y
+	return sqrt(dx * dx + dy * dy)
+
+
+## Ogni gruppo di elementi ha la propria sequenza di numeri casuali: aggiungerne o toglierne uno non sposta gli altri.
+func _rng(kind: int, i: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 1000003 + kind * 15485863 + i * 7919 + stage * 104729
+	return rng
+
+
 func _generate() -> void:
 	var st := Catalog.stage(stage)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
+	var k := radius / float(st.radius)       # mondi ridotti (allenamento, prove): gli elementi calano con l'area
+	var area := k * k
+	var rng := _rng(0, 0)
 	_k = Vector4(rng.randf_range(0, TAU), rng.randf_range(0, TAU), rng.randf_range(0, TAU), rng.randf_range(0, TAU))
-	sites.append({"biome": main_biome, "pos": Vector2.ZERO, "bias": radius * 0.5})
-	var others := Array(Catalog.biome_ids).filter(func(b: String) -> bool: return b != main_biome and Catalog.biome_stage(b) == stage)
-	# Biomi periferici ordinati per difficoltà a partire da un angolo casuale.
-	others.sort_custom(func(a: String, b: String) -> bool: return Catalog.biomes[a].difficulty < Catalog.biomes[b].difficulty)
-	var start := rng.randf() * TAU
-	for i in others.size():
-		sites.append({"biome": others[i], "pos": Vector2.from_angle(start + TAU * i / others.size()) * radius * 0.82, "bias": 0.0})
+	var turn := rng.randf_range(0, TAU)
+	_place_sites(int(st.patches), turn)
 
-	var docks := int(st.chambers)
+	# Camere Evolutive sparse con l'angolo aureo: ovunque si sia, ce n'è una raggiungibile.
+	var docks := maxi(roundi(float(st.chambers) * area), 5)
 	for i in docks:
-		var reach := 0.34 if i % 2 == 0 else 0.62
-		if docks > 5:
-			reach = lerpf(0.14, 0.78, sqrt(float(i) / (docks - 1)))      # mappa grande: sparse ovunque, così ce n'è sempre una raggiungibile
-		# Con molte camere l'angolo aureo le sparge senza ammassarle.
-		var turn := TAU * (i + 0.5) / docks if docks <= 5 else i * 2.39996
-		chambers.append(Vector2.from_angle(start + turn) * radius * reach)
+		var p := _polar(turn + 1.1 + i * 2.39996323, radius * 0.92 * sqrt((i + 0.35) / docks))
+		chambers.append(p)
+		_index(_chamber_grid, p, CHAMBER_CLEAR + chamber_r, i)
 
-	for i in int(st.rich):
-		hotspots.append({"pos": _free_pos(rng, 0.9), "r": rng.randf_range(320, 520), "w": 1.0, "kind": "rich"})
-	hotspots.append({"pos": Vector2.from_angle(start) * radius * 0.12, "r": 480.0, "w": 2.2, "kind": "contested"})
-	hotspots.append({"pos": Vector2.from_angle(start + 2.4) * radius * 0.45, "r": 420.0, "w": 1.8, "kind": "contested"})
+	for i in maxi(roundi(float(st.rich) * area), 4):
+		var r := _rng(1, i)
+		hotspots.append({"pos": _free_pos(r, 0.93), "r": snappedf(r.randf_range(320, 520) * view, 1.0), "w": 1.0, "kind": "rich"})
+	for i in maxi(roundi(float(st.rich) * area * 0.12), 2):
+		hotspots.append({"pos": _free_pos(_rng(2, i), 0.7), "r": snappedf(450.0 * view, 1.0), "w": 2.0, "kind": "contested"})
 
 	# Nicchie nascoste: anelli di roccia con varchi accessibili solo agli organismi piccoli.
-	for i in int(st.niches):
-		var c := _free_pos(rng, 0.85)
-		var ring := rng.randf_range(170, 220)
-		var n := 9
-		var rock_r := ring * sin(PI / n) - 21.0
-		for k in n:
-			_add_rock(c + Vector2.from_angle(TAU * k / n + i) * ring, rock_r * rng.randf_range(0.97, 1.0), rng.randi() % 1000)
+	for i in maxi(roundi(float(st.niches) * area), 2):
+		var r := _rng(3, i)
+		var c := _free_pos(r, 0.9)
+		var ring := snappedf(r.randf_range(170, 220) * view, 1.0)
+		var rock_r := ring * 0.34202 - 21.0 * view      # nove rocce: il varco resta di 42 unità × visuale
+		for n in 9:
+			_add_rock(c + _polar(TAU * n / 9.0 + i, ring), snappedf(rock_r * r.randf_range(0.97, 1.0), 0.01), r.randi() % 1000)
 		hotspots.append({"pos": c, "r": ring * 0.5, "w": 0.5, "kind": "hidden"})
 
-	var area := (radius / 5200.0) * (radius / 5200.0)
+	var plots := (radius / 5200.0) * (radius / 5200.0)
 	var big := float(st.rock_size)
-	for i in int(150 * area * float(st.rocks)):
-		var p := _free_pos(rng, 0.97)
-		var b: Dictionary = Catalog.biomes[biome_at(p)]
-		if rng.randf() > float(b.rocks) / 1.7:
+	for i in int(150 * plots * float(st.rocks)):
+		var r := _rng(4, i)
+		var p := _free_pos(r, 0.97)
+		if r.randf() > float(Catalog.biomes[biome_at(p)].rocks) / 1.7:
 			continue
-		var arc := rng.randi_range(1, 4)
-		var a := rng.randf() * TAU
-		var r := rng.randf_range(38, 105) * big
-		for k in arc:
-			_add_rock(p, r, rng.randi() % 1000)
-			a += rng.randf_range(-0.6, 0.6)
-			var nr := clampf(r * rng.randf_range(0.65, 1.1), 32 * big, 120 * big)
-			p += Vector2.from_angle(a) * (r + nr) * 0.86
-			r = nr
+		var a := r.randf_range(0, TAU)
+		var size := snappedf(r.randf_range(38, 105) * big, 0.01)
+		for n in r.randi_range(1, 4):
+			_add_rock(p, size, r.randi() % 1000)
+			a += r.randf_range(-0.6, 0.6)
+			var next := snappedf(clampf(size * r.randf_range(0.65, 1.1), 32 * big, 120 * big), 0.01)
+			p += _polar(a, (size + next) * 0.86)
+			size = next
 
-	for i in int(190 * area * float(st.thickets)):
-		var p := _free_pos(rng, 0.97)
+	for i in int(190 * plots * float(st.thickets)):
+		var r := _rng(5, i)
+		var p := _free_pos(r, 0.97)
 		var id := biome_at(p)
-		if rng.randf() > float(Catalog.biomes[id].plants) / 2.2:
-			continue
-		_add_thicket(p, rng.randf_range(105, 215) * float(st.thicket_size), rng.randi() % 1000, id)
+		if r.randf() <= float(Catalog.biomes[id].plants) / 2.2:
+			_add_thicket(p, snappedf(r.randf_range(105, 215) * float(st.thicket_size), 0.1), r.randi() % 1000, id)
 
+	var spread := radius / sqrt(float(sites.size()))
 	for i in sites.size():
 		if sites[i].biome == "volcanic":
-			for k in 7:
-				var p: Vector2 = sites[i].pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(100, radius * (0.2 if i > 0 else 0.45))
-				if p.length() < radius * 0.94:
+			var r := _rng(6, i)
+			for n in 7:
+				var p: Vector2 = sites[i].pos + _polar(r.randf_range(0, TAU), r.randf_range(100, spread * 0.6))
+				if _dist(p, Vector2.ZERO) < radius * 0.94:
 					vents.append(p)
+					_index(_vent_grid, p, 260.0, vents.size() - 1)
+
+	_sign()
+
+
+func _sign() -> void:
+	var print := PackedVector2Array(chambers)
+	for rock in rocks:
+		print.append(rock.pos)
+		print.append(Vector2(rock.r, 0))
+	for t in thickets:
+		print.append(t.pos)
+	signature = hash(print)
+
+
+## La geometria esatta di questo mondo, da mandare a chi l'ha calcolata diversa (vedi signature).
+func pack() -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	for list: Array in [sites, hotspots, rocks, thickets]:
+		b.put_u16(list.size())
+	b.put_u16(chambers.size())
+	b.put_u16(vents.size())
+	var spot := func(p: Vector2, r: float) -> void:
+		b.put_float(p.x)
+		b.put_float(p.y)
+		b.put_float(r)
+	for s in sites:
+		spot.call(s.pos, s.bias)
+		b.put_u8(Catalog.biome_ids.find(s.biome))
+	for h in hotspots:
+		spot.call(h.pos, h.r)
+		b.put_float(h.w)
+		b.put_u8(KINDS.find(h.kind))
+	for o in rocks:
+		spot.call(o.pos, o.r)
+		b.put_u16(o.seed)
+	for t in thickets:
+		spot.call(t.pos, t.r)
+		b.put_u16(t.seed)
+		b.put_u8(Catalog.biome_ids.find(t.biome))
+	for p in chambers:
+		spot.call(p, 0.0)
+	for p in vents:
+		spot.call(p, 0.0)
+	return b.data_array.compress(FileAccess.COMPRESSION_DEFLATE)
+
+
+## Lo stesso mondo con la geometria ricevuta. null se i dati non sono plausibili: chi ospita può essere chiunque.
+func with_geometry(packed: PackedByteArray) -> WorldDef:
+	var raw := packed.decompress_dynamic(1 << 20, FileAccess.COMPRESSION_DEFLATE)
+	if raw.size() < 12:
+		return null
+	var b := StreamPeerBuffer.new()
+	b.data_array = raw
+	var n := []
+	for i in 6:
+		n.append(b.get_u16())
+	if n[0] < 1 or raw.size() != 12 + n[0] * 13 + n[1] * 17 + n[2] * 14 + n[3] * 15 + (n[4] + n[5]) * 12:
+		return null
+	var w := WorldDef.new()
+	for key: String in ["seed_value", "stage", "scale", "view", "lens", "widen", "start_mass", "main_biome", "radius", "blend", "chamber_r", "_k"]:
+		w.set(key, get(key))
+	var sane := [true]
+	var spot := func() -> Array:
+		var p := Vector2(b.get_float(), b.get_float())
+		var r := b.get_float()
+		if not p.is_finite() or not is_finite(r) or p.length() > radius * 1.1 or absf(r) > radius:
+			sane[0] = false
+			return [Vector2.ZERO, 0.0]
+		return [p, r]
+	var biome := func() -> String: return Catalog.biome_ids[mini(b.get_u8(), Catalog.biome_ids.size() - 1)]
+	for i: int in n[0]:
+		var s: Array = spot.call()
+		w.sites.append({"biome": biome.call(), "pos": s[0], "bias": s[1]})
+		w._site_pos.append(s[0])
+		w._site_bias.append(s[1])
+	for i: int in n[1]:
+		var h: Array = spot.call()
+		var weight := b.get_float()
+		w.hotspots.append({"pos": h[0], "r": h[1], "w": clampf(weight, 0.0, 4.0) if is_finite(weight) else 1.0, "kind": KINDS[mini(b.get_u8(), KINDS.size() - 1)]})
+	for i: int in n[2]:
+		var o: Array = spot.call()
+		w.rocks.append({"pos": o[0], "r": o[1], "seed": b.get_u16()})
+	for i: int in n[3]:
+		var t: Array = spot.call()
+		var shape := b.get_u16()
+		w.thickets.append({"pos": t[0], "r": t[1], "seed": shape, "biome": biome.call()})
+	for i: int in n[4]:
+		w.chambers.append(spot.call()[0])
+	for i: int in n[5]:
+		w.vents.append(spot.call()[0])
+	# Oggetti smisurati riempirebbero la griglia: nessuno di quelli veri è così grande.
+	if not sane[0] or (w.rocks + w.thickets).any(func(o: Dictionary) -> bool: return o.r <= 0.0 or o.r > 4000.0):
+		return null
+	for i in w.chambers.size():
+		w._index(w._chamber_grid, w.chambers[i], CHAMBER_CLEAR + chamber_r, i)
+	for i in w.rocks.size():
+		w._index(w._rock_grid, w.rocks[i].pos, w.rocks[i].r + (150.0 if stage == 0 else 240.0), i)
+	for i in w.thickets.size():
+		w._index(w._thicket_grid, w.thickets[i].pos, w.thickets[i].r, i)
+	for i in w.vents.size():
+		w._index(w._vent_grid, w.vents[i], 260.0, i)
+	w._sign()
+	return w
+
+
+## Macchie di bioma: quello principale al centro, i più difficili verso il largo. Tutti quelli dello stadio sono presenti.
+func _place_sites(count: int, turn: float) -> void:
+	var others := Array(Catalog.biome_ids).filter(func(b: String) -> bool: return b != main_biome and Catalog.biome_in(b, stage))
+	var rank := {}      # a parità di difficoltà vale l'ordine dei dati: deciso prima di riordinare, uguale ovunque
+	for i in others.size():
+		rank[others[i]] = int(Catalog.biomes[others[i]].difficulty) * 100 + i
+	others.sort_custom(func(a: String, b: String) -> bool: return rank[a] < rank[b])
+	count = maxi(count, others.size() + 1)
+	var rng := _rng(7, 0)
+	var spacing := radius / sqrt(float(count))
+	sites.append({"biome": main_biome, "pos": Vector2.ZERO, "bias": snappedf(spacing * 0.55, 1.0)})
+	var list := [main_biome] + others
+	var used := {}
+	for i in range(1, count):
+		var far := sqrt(float(i) / (count - 1))
+		var pick := clampi(int(floorf(far * list.size() + rng.randf_range(-1.6, 1.0))), 0, list.size() - 1)
+		if pick == 0 and far < 0.6:
+			pick = 1 + rng.randi() % others.size()       # il bioma di partenza ricompare solo più al largo
+		used[pick] = int(used.get(pick, 0)) + 1
+		sites.append({"biome": list[pick], "pos": _polar(turn + i * 2.39996323, radius * 0.9 * far), "bias": snappedf(rng.randf_range(-0.18, 0.18) * spacing, 1.0)})
+	for want in range(1, list.size()):
+		if used.has(want):
+			continue
+		# Un bioma rimasto fuori prende il posto di un doppione, alla distanza che gli spetta.
+		var best := -1
+		var score := INF
+		for i in range(1, sites.size()):
+			var have := list.find(sites[i].biome)
+			var off := absf(sqrt(float(i) / (count - 1)) - (want + 0.5) / list.size())
+			if int(used.get(have, 0)) > 1 and off < score:
+				score = off
+				best = i
+		if best > 0:
+			used[list.find(sites[best].biome)] -= 1
+			used[want] = 1
+			sites[best].biome = list[want]
+	for s in sites:
+		_site_pos.append(s.pos)
+		_site_bias.append(s.bias)
 
 
 func _free_pos(rng: RandomNumberGenerator, reach: float) -> Vector2:
+	var p := Vector2.ZERO
 	for attempt in 12:
-		var p := Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * radius * reach
-		var ok := true
-		for c in chambers:
-			if c.distance_to(p) < 420.0:
-				ok = false
-		if ok:
-			return p
-	return Vector2.from_angle(rng.randf() * TAU) * radius * 0.7
+		p = _polar(rng.randf_range(0, TAU), sqrt(rng.randf()) * radius * reach)
+		if _chamber_within(p, CHAMBER_CLEAR + chamber_r - 190.0) < 0:
+			break
+	return p
+
+
+## Camera più vicina entro la distanza data, o -1.
+func _chamber_within(p: Vector2, reach: float) -> int:
+	for i: int in _chamber_grid.get(cell_of(p), PackedInt32Array()):
+		if _dist(chambers[i], p) < reach:
+			return i
+	return -1
 
 
 func _add_rock(p: Vector2, r: float, s: int) -> void:
-	if p.length() + r > radius:
+	if _dist(p, Vector2.ZERO) + r > radius or _chamber_within(p, chamber_r + 70.0 + r) >= 0:
 		return
-	for c in chambers:
-		if c.distance_to(p) < 260.0 + r:
-			return
 	rocks.append({"pos": p, "r": r, "seed": s})
-	_index(_rock_grid, p, r + 150.0 * minf(view, 1.3), rocks.size() - 1)
+	_index(_rock_grid, p, r + (150.0 if stage == 0 else 240.0), rocks.size() - 1)
 
 
 func _add_thicket(p: Vector2, r: float, s: int, biome: String) -> void:
@@ -179,35 +367,51 @@ static func cell_of(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x / CELL), floori(p.y / CELL))
 
 
+## Sito più vicino. x = indice, y = distacco dal primo sito di un altro bioma.
+func _nearest_site(p: Vector2) -> Vector2:
+	var d1 := INF
+	var d2 := INF
+	var best := 0
+	for i in _site_pos.size():
+		var d := _dist(p, _site_pos[i]) - _site_bias[i]
+		if d < d1:
+			if sites[i].biome != sites[best].biome:
+				d2 = d1
+			d1 = d
+			best = i
+		elif d < d2 and sites[i].biome != sites[best].biome:
+			d2 = d
+	return Vector2(best, d2 - d1)
+
+
 func biome_at(p: Vector2) -> String:
-	var best := INF
-	var out := main_biome
-	for s in sites:
-		var d: float = p.distance_to(s.pos) - float(s.bias)
-		if d < best:
-			best = d
-			out = s.biome
-	return out
+	var key := Vector2i(floori(p.x / PURE), floori(p.y / PURE))
+	var known: int = _pure.get(key, -2)
+	if known == -2:
+		var n := _nearest_site((Vector2(key) + Vector2(0.5, 0.5)) * PURE)
+		known = int(n.x) if n.y > PURE * 1.5 else -1
+		_pure[key] = known
+	return sites[known].biome if known >= 0 else sites[int(_nearest_site(p).x)].biome
 
 
 ## Pesi normalizzati dei due biomi più vicini, per fondere palette e audio al confine.
 func biome_blend(p: Vector2) -> Array:
 	var d1 := INF
 	var d2 := INF
-	var a := main_biome
-	var b := main_biome
-	for s in sites:
-		var d: float = p.distance_to(s.pos) - float(s.bias)
+	var a := 0
+	var b := 0
+	for i in _site_pos.size():
+		var d := _dist(p, _site_pos[i]) - _site_bias[i]
 		if d < d1:
 			d2 = d1
 			b = a
 			d1 = d
-			a = s.biome
+			a = i
 		elif d < d2:
 			d2 = d
-			b = s.biome
+			b = i
 	var k := clampf(0.5 - (d2 - d1) / blend, 0.0, 0.5)
-	return [[a, 1.0 - k], [b, k]]
+	return [[sites[a].biome, 1.0 - k], [sites[b].biome, k]]
 
 
 ## Corrente ambientale: rotore di una funzione di flusso, quindi senza accumuli artificiali.
@@ -220,17 +424,30 @@ func current_at(p: Vector2, time: float) -> Vector2:
 		sin(y * 1.1 + _k.w) * sin(x * 0.8 + _k.y - s) + 0.6 * sin(x * 1.9 + _k.x))
 	var strength := float(Catalog.biomes[biome_at(p)].current)
 	# Acqua calma nelle Camere Evolutive: bisogna poterci restare fermi.
-	for c in chambers:
-		var near := p.distance_squared_to(c)
-		if near < CALM * CALM * 2.25:
-			strength *= smoothstep(CALM, CALM * 1.5, sqrt(near))
-			break
+	var dock := _chamber_within(p, chamber_r * 1.5)
+	if dock >= 0:
+		strength *= smoothstep(chamber_r, chamber_r * 1.5, p.distance_to(chambers[dock]))
 	var out := v * strength
 	if event_flow_radius > 0.0:
 		var d := p.distance_to(event_flow_pos)
 		if d < event_flow_radius:
 			out += event_flow * (1.0 - d / event_flow_radius)
 	return out
+
+
+## Dentro i confini, lasciando libero un margine.
+func within(p: Vector2, margin: float) -> bool:
+	return p.length_squared() < (radius - margin) * (radius - margin)
+
+
+## Acqua libera: dentro i confini e fuori dalle rocce, senza spostare nulla.
+func is_open(p: Vector2, r: float) -> bool:
+	if not within(p, r + 40.0):
+		return false
+	for i in rocks_near(p):
+		if p.distance_to(rocks[i].pos) < float(rocks[i].r) + r:
+			return false
+	return true
 
 
 ## Spinge un cerchio fuori dalle rocce e dentro i confini del mondo.
@@ -286,16 +503,23 @@ func nearest_thicket(p: Vector2, reach: float) -> Vector2:
 
 func vent_heat(p: Vector2) -> float:
 	var heat := 0.0
-	for v in vents:
-		var d2 := p.distance_squared_to(v)
+	for i: int in _vent_grid.get(cell_of(p), PackedInt32Array()):
+		var d2 := p.distance_squared_to(vents[i])
 		if d2 < 67600.0:
 			heat = maxf(heat, 1.0 - sqrt(d2) / 260.0)
 	return heat
 
 
 func chamber_at(p: Vector2) -> int:
-	var r := Catalog.num("chamber/radius")
+	return _chamber_within(p, chamber_r)
+
+
+func nearest_chamber(p: Vector2) -> int:
+	var best := INF
+	var out := -1
 	for i in chambers.size():
-		if chambers[i].distance_squared_to(p) < r * r:
-			return i
-	return -1
+		var d := chambers[i].distance_squared_to(p)
+		if d < best:
+			best = d
+			out = i
+	return out

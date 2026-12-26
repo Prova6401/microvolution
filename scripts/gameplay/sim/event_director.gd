@@ -47,7 +47,8 @@ func _start_random() -> void:
 		if c.kind == SimCreature.Kind.PLAYER:
 			anchors.append(c)
 	var anchor: SimCreature = anchors[_sim.rng.randi() % anchors.size()]
-	var p := _sim.world.resolve(anchor.pos() + Vector2.from_angle(_sim.rng.randf() * TAU) * _sim.rng.randf_range(1000, 1900) * _sim.world.view, 60.0)
+	var reach := _sim.world.view_half(anchor.mass)
+	var p := _sim._around(anchor.pos(), 1.75 * reach, 3.2 * reach, 60.0)
 	var pool: Array = Catalog.biomes[_sim.world.biome_at(p)].events
 	start(pool[_sim.rng.randi() % pool.size()], p)
 
@@ -59,25 +60,25 @@ func start(type: String, p: Vector2) -> Dictionary:
 	var rng := _sim.rng
 	if def.has("food"):
 		for i in int(def.amount):
-			_sim.add_food(_sim.world.resolve(p + Vector2(rng.randfn(), rng.randfn()) * float(e.r) * 0.45, 12.0), def.food)
+			_sim.add_food(_sim.scatter(p, Vector2(rng.randfn(), rng.randfn()) * float(e.r) * 0.45, 12.0), def.food)
 	match type:
 		"migration":
-			var bp := CreatureGenerator.random(rng.randi(), 5, "grazer", {}, _sim.world.stage)
+			var bp := CreatureGenerator.random(rng.randi(), 5 + _sim.world.stage * 5, "grazer", {}, _sim.world.stage)
 			var heading := Vector2.from_angle(rng.randf() * TAU)
 			for i in int(def.herd):
-				var c := _sim.spawn_custom(bp, rng.randf_range(9, 26), p + Vector2(rng.randfn(), rng.randfn()) * 130.0, SimCreature.Kind.FAUNA, AiBrain.Mode.FAUNA, "migration_%d" % e.id)
-				c.brain.home = _sim.world.resolve(p + heading * 1700.0, 80.0)
+				var c := _sim.spawn_custom(bp, rng.randf_range(_sim.rules.herd[0], _sim.rules.herd[1]), p + Vector2(rng.randfn(), rng.randfn()) * 130.0 * _sim.world.view, SimCreature.Kind.FAUNA, AiBrain.Mode.FAUNA, "migration_%d" % e.id)
+				c.brain.home = _sim.world.resolve(p + heading * 1700.0 * _sim.world.view, 80.0)
 		"shoal":
-			var bp := CreatureGenerator.fish(rng.randi())
+			var bp := CreatureGenerator.random(rng.randi(), 12, "shoal", {}, 2)
 			var heading := Vector2.from_angle(rng.randf() * TAU)
 			for i in int(def.herd):
-				var c := _sim.spawn_custom(bp, rng.randf_range(2.4, 6.0), p + Vector2(rng.randfn(), rng.randfn()) * 150.0, SimCreature.Kind.FAUNA, AiBrain.Mode.FAUNA, "migration_%d" % e.id)
-				c.fish = true
-				c.brain.home = _sim.world.resolve(p + heading * 2400.0, 80.0)
+				var c := _sim.spawn_custom(bp, rng.randf_range(_sim.rules.shoal[0], _sim.rules.shoal[1]), p + Vector2(rng.randfn(), rng.randfn()) * 150.0 * _sim.world.view, SimCreature.Kind.FAUNA, AiBrain.Mode.FAUNA, "migration_%d" % e.id)
+				c.brain.home = _sim.world.resolve(p + heading * 2400.0 * _sim.world.view, 80.0)
 		"predator":
 			var bp := CreatureGenerator.random(rng.randi(), 28, "hunter", {}, _sim.world.stage)
-			var mass := float(def.mass) + float(def.mass_per_player) * maxi(_sim.players - 1, 0)
+			var mass := float(_sim.rules.boss) * (1.0 + 0.18 * maxi(_sim.players - 1, 0))
 			var boss := _sim.spawn_custom(bp, mass, p, SimCreature.Kind.BOSS, AiBrain.Mode.BOSS)
+			boss.pace *= 0.8
 			e.boss = boss.id
 		"current":
 			_sim.world.event_flow = Vector2.from_angle(rng.randf() * TAU) * float(def.force)

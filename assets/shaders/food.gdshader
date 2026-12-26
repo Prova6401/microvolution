@@ -9,6 +9,168 @@ varying vec2 p;
 float seg(vec2 q, vec2 a, vec2 b) { vec2 pa = q - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
 mat2 rot(float a) { float s = sin(a), c = cos(a); return mat2(vec2(c, s), vec2(-s, c)); }
 
+float ell(vec2 q, vec2 s) { float k = length(q / s); return (k - 1.0) * min(s.x, s.y); }
+
+// Cibi dal numero 14 in poi: batteri, diatomee, piccoli animali.
+void creaturelle(int k, vec2 q, float t, float ph, inout vec3 c, inout float d, inout float inner, inout float halo, inout bool solid) {
+	float r = length(q), a = atan(q.y, q.x);
+	vec2 m = vec2(abs(q.x), q.y);       // metà speculare
+	vec3 dark = vec3(0.07, 0.05, 0.09);
+	if (k == 14) {                      // batteri: catenella di bastoncelli
+		for (int i = 0; i < 4; i++) {
+			float f = float(i);
+			vec2 o = vec2(-0.45 + 0.32 * f, 0.26 * sin(f * 2.1 + ph));
+			vec2 v = 0.17 * vec2(cos(f * 1.3 + ph), sin(f * 1.3 + ph));
+			float e = seg(q, o - v, o + v) - 0.15;
+			if (e < d) { d = e; inner = 0.35 + 0.7 * smoothstep(0.1, 0.0, length(q - o)); }
+		}
+		halo = 0.12;
+	} else if (k == 15) {               // diatomea: navicella di vetro con le coste
+		d = max(abs(q.y) - 0.32 * sqrt(max(1.0 - q.x * q.x / 0.79, 0.0)), abs(q.x) - 0.88);
+		inner = 0.25 + 0.5 * smoothstep(0.2, 0.42, abs(fract(q.x * 6.0) - 0.5)) + 0.6 * smoothstep(0.05, 0.02, abs(q.y)) + 0.5 * smoothstep(0.14, 0.05, r);
+		halo = 0.18;
+	} else if (k == 16) {               // rotifero: calice con la corona di ciglia
+		d = min(ell(q - vec2(0.0, 0.08), vec2(0.36, 0.5)), seg(q, vec2(0.0, 0.5), vec2(0.07 * sin(t * 2.0 + ph), 0.88)) - 0.055);
+		float crown = length(m - vec2(0.22, -0.46));
+		float cil = atan(m.y + 0.46, m.x - 0.22);
+		d = min(d, crown - 0.2 - 0.07 * step(0.0, sin(cil * 9.0 - t * 9.0)));
+		inner = 0.2 + 0.8 * smoothstep(0.18, 0.05, length(q - vec2(0.05, 0.12))) + 0.5 * smoothstep(0.05, 0.0, abs(crown - 0.13));
+		c = mix(c, vec3(0.9, 0.25, 0.3), smoothstep(0.07, 0.04, length(q - vec2(0.0, -0.2))));
+	} else if (k == 17) {               // nauplio: gocciolina con tre paia di zampe e un occhio solo
+		float beat = 0.16 * sin(t * 8.0 + ph);
+		d = ell(q - vec2(0.0, 0.05), vec2(0.34 - 0.16 * smoothstep(0.0, 0.6, q.y), 0.52));
+		d = min(d, seg(m, vec2(0.2, -0.2), vec2(0.82, -0.52 + beat)) - 0.05);
+		d = min(d, seg(m, vec2(0.25, 0.0), vec2(0.8, 0.12 - beat)) - 0.045);
+		d = min(d, seg(m, vec2(0.18, 0.2), vec2(0.56, 0.56 + beat)) - 0.04);
+		d = min(d, seg(m, vec2(0.05, 0.45), vec2(0.13, 0.86)) - 0.03);
+		inner = 0.3 + 0.5 * smoothstep(0.3, 0.05, length(q - vec2(0.0, 0.12)));
+		c = mix(c, vec3(0.85, 0.12, 0.18), smoothstep(0.1, 0.07, length(q - vec2(0.0, -0.27))));
+	} else if (k == 18) {               // verme: anelli che ondeggiano
+		solid = true;
+		float cy = 0.24 * sin(q.x * 4.6 + t * 3.0 + ph);
+		float w = 0.17 * sqrt(max(1.0 - pow(abs(q.x) / 0.9, 4.0), 0.0));
+		d = max((abs(q.y - cy) - w) * 0.8, abs(q.x) - 0.88);
+		inner = 0.3 + 0.35 * smoothstep(0.1, 0.4, abs(fract(q.x * 6.5) - 0.5)) + 0.35 * smoothstep(0.12, 0.0, abs(q.y - cy + 0.06));
+		c = mix(c, c * vec3(1.0, 0.72, 0.7), smoothstep(0.06, 0.03, abs(q.x - 0.36)));
+	} else if (k == 19) {               // chiocciola: guscio a spirale e piede
+		solid = true;
+		vec2 h = q - vec2(-0.08, -0.12);
+		float hr = length(h);
+		float foot = seg(q, vec2(-0.6, 0.52), vec2(0.56, 0.5)) - 0.15;
+		foot = min(foot, seg(q, vec2(0.56, 0.44), vec2(0.7, 0.16)) - 0.11);
+		foot = min(foot, min(seg(q, vec2(0.66, 0.14), vec2(0.62, -0.14)), seg(q, vec2(0.74, 0.14), vec2(0.86, -0.08))) - 0.03);
+		float shell = hr - 0.54;
+		float turns = fract(log(max(hr, 0.02)) * 1.25 - atan(h.y, h.x) / 6.2831);
+		d = min(shell, foot);
+		inner = 0.35 + 0.45 * smoothstep(0.0, 0.6, turns);
+		vec3 skin = vec3(0.94, 0.86, 0.72);
+		c = shell < 0.0 ? mix(c, c * 0.4, smoothstep(0.12, 0.0, min(turns, 1.0 - turns))) : skin;
+	} else if (k == 20) {               // cozza: due valve blu socchiuse
+		solid = true;
+		float y = clamp((q.y + 0.82) / 1.64, 0.0, 1.0);
+		float hw = 0.52 * pow(sin(pow(y, 0.72) * 3.14159), 0.62);
+		d = max(abs(q.x) - hw, abs(q.y) - 0.82) * 0.85;
+		float g = length(q - vec2(0.0, -0.86));
+		inner = 0.3 + 0.4 * smoothstep(0.15, 0.45, abs(fract(g * 5.5) - 0.5)) + 0.5 * smoothstep(0.4, 0.0, length(q - vec2(-0.2, -0.05)));
+		c = mix(c, vec3(1.0, 0.62, 0.3), smoothstep(0.055, 0.03, abs(q.x)) * smoothstep(-0.55, -0.1, q.y) * smoothstep(0.72, 0.6, q.y));
+	} else if (k == 21) {               // granchio: corazza, chele, zampe
+		solid = true;
+		float sway = 0.05 * sin(t * 5.0 + ph);
+		d = ell(q - vec2(0.0, 0.08), vec2(0.46, 0.33));
+		inner = 0.35 + 0.4 * smoothstep(0.3, 0.0, length(q - vec2(-0.1, -0.06))) - 0.2 * smoothstep(0.05, 0.0, abs(length(m - vec2(0.14, 0.12)) - 0.1));
+		float legs = min(min(seg(m, vec2(0.36, 0.12), vec2(0.8, 0.12 + sway)), seg(m, vec2(0.34, 0.2), vec2(0.76, 0.42 - sway))), seg(m, vec2(0.26, 0.28), vec2(0.6, 0.68 + sway))) - 0.045;
+		float arm = seg(m, vec2(0.36, -0.06), vec2(0.6, -0.34)) - 0.065;
+		vec2 h = m - vec2(0.55, -0.6);
+		float claw = max(length(h) - 0.24, 0.13 - length(h - vec2(-0.06, -0.17)));
+		float e = min(min(legs, arm), claw);
+		if (e < d) { d = e; inner = 0.5; }
+		float eye = length(m - vec2(0.15, -0.3)) - 0.075;
+		if (eye < d) { d = eye; }
+		c = mix(c, dark, smoothstep(0.01, -0.015, eye));
+	} else if (k == 22) {               // stella marina: cinque braccia puntinate
+		solid = true;
+		float arm = pow(0.5 + 0.5 * cos(a * 5.0), 1.6);
+		d = (r - 0.3 - 0.54 * arm) * 0.6;
+		float mid = smoothstep(0.1, 0.03, abs(sin(a * 2.5)) * r);
+		inner = 0.3 + 0.3 * mid + 0.55 * smoothstep(0.24, 0.38, abs(fract(r * 5.6) - 0.5)) * mid;
+	} else if (k == 23) {               // polipo di corallo: corolla di tentacoli
+		float s = cos(a * 9.0 + 0.6 * sin(t * 1.3 + ph));
+		d = (r - 0.5 - 0.26 * smoothstep(-0.4, 0.9, s)) * 0.8;
+		inner = 0.3 + 0.55 * smoothstep(0.55, 0.8, r) + 0.4 * smoothstep(0.1, 0.0, abs(r - 0.28)) - 0.5 * smoothstep(0.14, 0.06, r);
+		halo = 0.16;
+	} else if (k == 24) {               // riccio: aculei tutto intorno
+		solid = true;
+		float s = abs(fract(a * 15.0 / 6.2831 + 0.03 * sin(t + ph)) - 0.5) * 2.0;
+		float len = 0.9 - 0.12 * step(0.5, fract(floor(a * 15.0 / 6.2831 + 0.03 * sin(t + ph)) * 0.5));
+		d = min(r - 0.44, max((s - 0.12 - 0.85 * (1.0 - r / len)) * r * 0.2, r - len));
+		inner = 0.3 + 0.6 * smoothstep(0.4, 0.0, r) + 0.9 * smoothstep(0.42, 0.7, r) + 0.35 * smoothstep(0.3, 0.45, abs(fract(a * 10.0 / 6.2831) - 0.5)) * step(r, 0.4);
+	} else if (k == 25) {               // sargasso: rametto con foglie e vesciche d'aria
+		solid = true;
+		d = abs(q.y - 0.09 * sin(q.x * 4.0 + ph)) - 0.045;
+		d = max(d, abs(q.x) - 0.86);
+		inner = 0.15;
+		for (int i = 0; i < 6; i++) {
+			float f = float(i);
+			float side = mod(f, 2.0) * 2.0 - 1.0;
+			vec2 o = vec2(-0.68 + 0.27 * f, 0.09 * sin((-0.68 + 0.27 * f) * 4.0 + ph));
+			vec2 l = rot(-side * (0.95 + 0.12 * sin(t * 1.2 + f + ph))) * (q - o) - vec2(0.27, 0.0);
+			float e = max(abs(l.y) - 0.13 * (1.0 - l.x * l.x / 0.09) * (1.0 + 0.18 * sin(l.x * 40.0)), abs(l.x) - 0.3);
+			if (e < d) { d = e; inner = 0.25 + 0.5 * smoothstep(0.035, 0.01, abs(l.y)); }
+			float b = length(q - o - vec2(0.1, -side * 0.17)) - 0.1;
+			if (b < d) { d = b; inner = 0.75 + 0.4 * smoothstep(0.07, 0.0, length(q - o - vec2(0.07, -side * 0.17 - 0.03))); }
+		}
+	} else if (k == 26) {               // medusina: campana che pulsa e tentacoli
+		float pulse = 1.0 + 0.09 * sin(t * 2.6 + ph);
+		vec2 b = (q - vec2(0.0, -0.12)) / vec2(pulse, 1.0);
+		d = max(ell(b, vec2(0.56, 0.6)), b.y - 0.1 - 0.05 * cos(b.x * 17.0));
+		inner = 0.1 + 0.7 * smoothstep(0.1, 0.0, abs(ell(b, vec2(0.56, 0.6)) + 0.06)) + 0.6 * smoothstep(0.12, 0.04, length(vec2(abs(b.x) - 0.17, b.y + 0.22)));
+		float wave = 0.05 * sin(q.y * 11.0 - t * 3.0 + ph) * smoothstep(0.0, 0.5, q.y);
+		float th = abs(fract((q.x + wave) * 4.2 + 0.5) - 0.5) / 4.2 - 0.022 * (1.2 - q.y);
+		d = min(d, max(th, max(max(-0.05 - q.y, q.y - 0.86 + abs(q.x) * 0.5), abs(q.x) - 0.42)));
+		halo = 0.4;
+	} else if (k == 27) {               // krill: gamberetto sottile, occhio grande, zampette fitte
+		float cy = 0.22 * q.x * q.x - 0.06;
+		float w = mix(0.17, 0.05, smoothstep(0.35, -0.75, q.x));
+		d = max(abs(q.y - cy) - w, abs(q.x) - 0.74);
+		d = min(d, max(max(abs(fract(q.x * 7.0 + 0.2 * sin(t * 6.0 + ph)) - 0.5) / 7.0 - 0.02, abs(q.y - cy - 0.24) - 0.14), abs(q.x - 0.08) - 0.44));
+		d = min(d, seg(q, vec2(-0.7, 0.05), vec2(-0.92, -0.12)) - 0.05);
+		d = min(d, seg(q, vec2(-0.7, 0.05), vec2(-0.92, 0.2)) - 0.05);
+		d = min(d, seg(q, vec2(0.68, 0.02), vec2(0.94, -0.26)) - 0.022);
+		inner = 0.3 + 0.6 * smoothstep(0.15, 0.4, abs(fract(q.x * 5.0) - 0.5));
+		c = mix(c, dark, smoothstep(0.11, 0.08, length(q - vec2(0.6, 0.0))));
+		halo = 0.2;
+	} else if (k == 28) {               // acciuga: pesciolino d'argento
+		solid = true;
+		float bend = 0.09 * sin(t * 7.0 + ph) * (0.6 - q.x);
+		float y = q.y - bend * 0.7;
+		d = ell(vec2(q.x - 0.12, y), vec2(0.72, 0.24));
+		vec2 l = vec2(q.x + 0.56, y);
+		d = min(d, max(max(abs(l.y) - 0.34 * smoothstep(0.08, -0.32, l.x) - 0.03, l.x - 0.06), max(-0.34 - l.x, -l.x - 0.2 - abs(l.y) * 0.5)));
+		inner = 0.55 + 0.3 * smoothstep(0.0, 0.16, y);
+		c = mix(c, vec3(0.16, 0.36, 0.52), smoothstep(-0.02, -0.12, y));
+		c = mix(c, vec3(1.0, 0.86, 0.45), 0.8 * smoothstep(0.04, 0.015, abs(y + 0.03)) * step(q.x, 0.55));
+		c = mix(c, dark, smoothstep(0.075, 0.05, length(vec2(q.x - 0.62, y + 0.05))));
+	} else if (k == 29) {               // calamaro: mantello a punta, pinne, tentacoli
+		solid = true;
+		d = max(abs(q.y) - 0.24 * sqrt(clamp((0.92 - q.x) / 0.9, 0.0, 1.0)), max(q.x - 0.9, -0.12 - q.x));
+		d = min(d, max(abs(q.y) - 0.44 * smoothstep(0.9, 0.56, q.x) * smoothstep(0.34, 0.5, q.x), 0.36 - q.x));
+		d = min(d, ell(q - vec2(-0.2, 0.0), vec2(0.2, 0.19)));
+		inner = 0.35 + 0.45 * smoothstep(0.2, 0.0, abs(q.y + 0.05));
+		for (int i = 0; i < 5; i++) {
+			float f = float(i) - 2.0;
+			float y = f * (0.07 + 0.09 * smoothstep(-0.3, -0.9, q.x)) + 0.05 * sin(q.x * 9.0 + t * 4.0 + f + ph) * smoothstep(-0.3, -0.7, q.x);
+			d = min(d, max(abs(q.y - y) - 0.035, max(q.x + 0.3, -0.9 + 0.12 * abs(f) - q.x)));
+		}
+		c = mix(c, c * 0.55, smoothstep(0.25, 0.4, sin(q.x * 23.0) * sin(q.y * 21.0 + ph)) * step(-0.1, q.x));
+		c = mix(c, dark, smoothstep(0.08, 0.055, length(vec2(q.x + 0.22, abs(q.y) - 0.12))));
+	} else {                            // perla: madreperla che cambia colore
+		d = r - 0.5;
+		inner = 0.55 + 0.7 * smoothstep(0.5, 0.0, length(q - vec2(-0.14, -0.16)));
+		c = mix(c, 0.75 + 0.25 * cos(vec3(0.0, 2.1, 4.2) + a + r * 7.0 + t * 0.7 + ph), 0.45 * smoothstep(0.05, 0.5, r));
+		halo = 0.7;
+	}
+}
+
 void vertex() {
 	data = INSTANCE_CUSTOM;
 	tint = COLOR;
@@ -19,6 +181,9 @@ void vertex() {
 	if (k >= 8 && k <= 10) turn = (data.y - 0.5) * 1.1 + 0.1 * sin(TIME * 0.9 + ph);       // piante: radicate, ondeggiano
 	else if (k == 11) turn = ph + 0.22 * sin(TIME * 0.7 + ph);                              // carne: galleggia pesante
 	else if (k == 12) turn = ph + 0.3 * sin(TIME * 1.3 + ph) + 0.09 * sin(TIME * 11.0 + ph); // gamberetto: guizza
+	else if (k == 17 || k == 27 || k == 28 || k == 29) turn = ph + 0.35 * sin(TIME * 0.8 + ph); // chi nuota guarda avanti
+	else if (k == 26) turn = 0.35 * sin(TIME * 0.6 + ph);                                   // medusa: campana in alto
+	else if (k >= 18 && k <= 25) turn = ph + 0.12 * sin(TIME * 0.5 + ph);                   // chi sta sul fondo quasi non si muove
 	VERTEX = rot(turn) * VERTEX * (1.0 + (k >= 8 ? 0.02 : 0.06) * sin(TIME * 2.0 + ph));
 	VERTEX *= data.z;
 }
@@ -131,12 +296,14 @@ void fragment() {
 			if (e < d) { d = e; inner = 0.25 + smoothstep(0.17, 0.02, length(p - o + 0.06)) * 1.1 + 0.4 * smoothstep(-0.07, 0.0, e); }
 		}
 		halo = 0.6;
+	} else if (k >= 14) {
+		creaturelle(k, p, TIME, ph, c, d, inner, halo, solid);
 	} else {                            // elica di DNA
 		float w = sin(p.x * 5.6 + TIME * 2.2 + ph);
 		float x = smoothstep(0.86, 0.74, abs(p.x));
 		float s1 = abs(p.y - w * 0.36), s2 = abs(p.y + w * 0.36);
 		float rung = smoothstep(0.03, 0.01, abs(fract(p.x * 3.4) - 0.5) / 3.4) * step(abs(p.y), abs(w) * 0.36);
-		d = min(min(s1, s2) - 0.085, 0.07 - rung * 0.14) + (1.0 - x);
+		d = min(min(s1, s2) - 0.085, mix(0.6, -0.07, rung)) + (1.0 - x);
 		inner = smoothstep(0.08, 0.0, min(s1, s2)) * 0.9;
 		halo = 0.75;
 	}

@@ -54,10 +54,9 @@ func _world_config(stage: int) -> Dictionary:
 		var def := Catalog.stage(stage)
 		var k := float(config.get("radius", base.radius)) / float(base.radius)
 		c["radius"] = float(def.radius) * k
-		c["food"] = int(float(def.food) * k * k)
 		c["bots"] = roundi(float(def.bots) * float(config.get("bots", base.bots)) / float(base.bots))
 		c["fauna"] = roundi(float(def.fauna) * float(config.get("fauna", base.fauna)) / float(base.fauna))
-		c["biome"] = str(config.get("sea", def.main))
+		c["biome"] = def.main
 	return c
 
 
@@ -242,8 +241,12 @@ func _hello(s: Session, msg: Dictionary) -> void:
 	for b: String in auth.get("discovered", []):
 		s.discovered[b] = true
 	s.token = Crypto.new().generate_random_bytes(18).hex_encode()
-	s.stage = clampi(int(auth.get("stage", config.get("start_stage", 0))), 0, Catalog.stages.size() - 1)
+	s.stage = _era(s.blueprint)       # un corpo vive solo nel mondo per cui è fatto
 	_spawn(s, true, float(auth.get("mass", -1.0)))
+	if auth.get("carry") is Dictionary:
+		_restore(s, auth.carry)
+	s.sturdy = msg.get("sturdy", false) is bool and msg.get("sturdy", false)
+	s.joined = _clock
 	_welcome(s, false)
 	_tell_others(s, "joined")
 	log_line.emit("ingresso account=%s nome=%s party=%s" % [s.account, s.display, s.party])
@@ -278,7 +281,7 @@ func _welcome(s: Session, resumed: bool, ascended: bool = false) -> void:
 		active.append(here.events.public_info(e))
 	transport.send(s.peer, Protocol.pack_json(Protocol.WELCOME, {
 		"seed": here.world.seed_value, "biome": here.world.main_biome, "radius": here.world.radius, "stage": s.stage, "ascended": ascended, "tick": roundi(1.0 / _dt),
-		"id": s.creature.id if s.creature else 0, "token": s.token, "time": here.time, "resumed": resumed, "alive": s.phase == Session.Phase.PLAYING,
+		"id": s.creature.id if s.creature else 0, "token": s.token, "time": here.time, "resumed": resumed, "morph": s.morph, "sig": here.world.signature, "alive": s.phase == Session.Phase.PLAYING,
 		"seq": s.last_seq, "persistent": bridge.persistent(), "mode": config.get("mode", "ecosystem"), "events": active, "party": s.party}), true)
 
 
@@ -291,17 +294,42 @@ func _spawn(s: Session, near_party: bool = true, mass: float = -1.0) -> void:
 	s.debt = 0
 
 
-## Metamorfosi: il giocatore lascia il suo mondo e ricomincia, enorme, in quello successivo.
+static func _era(bp: Dictionary) -> int:
+	return clampi(int(bp.get("era", 0)), 0, Catalog.stages.size() - 1)
+
+
+## Metamorfosi: la creatura si chiude in sé stessa finché il giocatore non le ha dato un corpo adatto al mondo successivo.
 func _ascend(s: Session) -> void:
 	var c := s.creature
 	if c == null or not c.alive or s.stage + 1 >= Catalog.stages.size():
 		return
-	_change_stage(s, s.stage + 1)
-	log_line.emit("metamorfosi account=%s stadio=%d" % [s.account, s.stage])
+	s.morph = s.stage + 1
+	s.near = _sim(s).neighbours(c)
+	_queue_commit(s)
+	_event(s, {"t": "morph", "to": s.morph})
+	log_line.emit("metamorfosi account=%s stadio=%d" % [s.account, s.morph])
 
 
-func _start_mass(s: Session) -> float:
-	return float(Catalog.stage(s.stage).start)
+## Riprende una vita iniziata con un altro host: posizione, salute, energia e statistiche dichiarate da chi rientra.
+func _restore(s: Session, d: Dictionary) -> void:
+	var c := s.creature
+	var here := _sim(s)
+	if d.has("x") and d.has("y"):
+		c.motion.pos = here.world.resolve(Vector2(_num(d, "x", 0), _num(d, "y", 0)).limit_length(here.world.radius), c.radius())
+		c.motion.angle = _num(d, "a", 0)
+	c.health = c.stats.max_health(c.mass) * clampf(_num(d, "h", 1.0), 0.05, 1.0)
+	c.energy = c.stats.max_energy() * clampf(_num(d, "e", 1.0), 0.0, 1.0)
+	c.born = here.time - clampf(_num(d, "t", 0), 0.0, 86400.0)
+	if config.has("near") and s.account == bridge.owner():
+		# Chi prende il posto di chi ospitava ricorda le creature che aveva attorno: per lui il mondo non cambia.
+		for n: Dictionary in (config.near as Array).slice(0, 40):
+			var o := here.spawn_custom(n.bp, maxf(float(n.m) / here.world.scale, 1.2), n.at, SimCreature.Kind.BOT if n.bot else SimCreature.Kind.FAUNA, AiBrain.Mode.BOT if n.bot else AiBrain.Mode.FAUNA)
+			o.motion.angle = n.a
+			o.level = n.l
+		config.erase("near")
+	for k: String in ["kills", "food", "events"]:
+		c.life[k] = int(clampf(_num(d, k, 0), 0, 1e6))
+	c.life.max_mass = maxf(c.life.max_mass, clampf(_num(d, "top", 0), 0.0, here.shown(c) * 1.5))
 
 
 func _change_stage(s: Session, stage: int) -> void:
@@ -309,7 +337,9 @@ func _change_stage(s: Session, stage: int) -> void:
 	var from := _sim(s)
 	from.remove_creature(old.id)
 	s.stage = stage
-	s.creature = _sim(s).adopt(old, from.time)
+	s.morph = -1
+	s.creature = _sim(s).adopt(old, from, s.near)
+	s.near = []
 	s.peak_mass = s.creature.mass
 	s.forget_view()
 	_welcome(s, true, true)
@@ -319,6 +349,12 @@ func _request(s: Session, msg: Dictionary) -> void:
 	var c := s.creature
 	var here := _sim(s)
 	match str(msg.get("r", "")):
+		"geometry":
+			if s.mapped != here.world.stage:
+				s.mapped = here.world.stage
+				var out := PackedByteArray([Protocol.GEOMETRY, here.world.stage])
+				out.append_array(here.world.pack())
+				transport.send(s.peer, out, true)
 		"respawn":
 			if s.phase == Session.Phase.DEAD:
 				if str(msg.get("creature", "")) != "":
@@ -328,25 +364,34 @@ func _request(s: Session, msg: Dictionary) -> void:
 						s.level = int(got.get("level", s.level))
 				if s.phase != Session.Phase.DEAD:
 					return
-				var bonus := minf(s.peak_mass * 0.05, Catalog.num("mass/respawn_bonus_max"))
-				_spawn(s, bool(msg.get("party", false)), _start_mass(s) + bonus)
+				s.stage = _era(s.blueprint)
+				var start := float(Catalog.stage(s.stage).start)
+				_spawn(s, bool(msg.get("party", false)), start + minf(s.peak_mass * 0.05, start * 1.4))
+				if s.stage != here.world.stage:
+					s.forget_view()
+					_welcome(s, true)
 				_event(s, {"t": "respawned", "id": s.creature.id})
 		"dock":
 			if s.phase == Session.Phase.PLAYING:
 				var err := here.begin_dock(c)
 				_event(s, {"t": "dock_begin" if err == "" else "error", "error": err})
 		"undock":
-			if s.phase == Session.Phase.PLAYING and c.docked:
+			if s.phase == Session.Phase.PLAYING and c.docked and s.morph < 0:
 				here.undock(c)
 				_event(s, {"t": "undocked"})
 		"evolve":
 			if s.phase == Session.Phase.PLAYING and c.docked:
 				var got: Dictionary = await bridge.fetch_creature(s.account, str(msg.get("creature", "")), msg)
+				var want := s.morph if s.morph >= 0 else s.stage
+				if got.get("ok", false) and _era(got.blueprint) != want:
+					got = {"error": "ERR_BP_ERA"}
 				if got.get("ok", false) and s.creature == c and c.alive:
 					s.blueprint = got.blueprint
 					s.level = int(got.get("level", s.level))
 					c.level = s.level
 					here.evolve(c, got.blueprint)
+					if s.morph >= 0:
+						_change_stage(s, s.morph)
 				else:
 					_event(s, {"t": "error", "error": str(got.get("error", "ERR_CREATURE"))})
 		"ping":
@@ -390,10 +435,13 @@ func _dev(s: Session, msg: Dictionary) -> void:
 	var sim := _sim(s)
 	var ahead := c.pos() + Vector2.from_angle(c.motion.angle) * (c.radius() + 260.0)
 	match str(msg.get("cmd", "")):
-		"mass": c.mass = clampf(_num(msg, "v", 10) / sim.world.scale, 6.0, 2500.0)
+		"mass": c.mass = clampf(_num(msg, "v", 10) / sim.world.scale, 1.0, 5000.0)
 		"stage":
 			var next := clampi(roundi(_num(msg, "v", 1)), 0, Catalog.stages.size() - 1)
 			if next != s.stage and c.alive and not c.docked:
+				s.blueprint = Blueprint.sanitize(Blueprint.recast(s.blueprint, next))
+				c.set_blueprint(s.blueprint)
+				c.mass = float(Catalog.stage(next).start) * float(Catalog.stage(next).scale) / sim.world.scale
 				_change_stage(s, next)
 		"heal":
 			c.health = c.stats.max_health(c.mass)
@@ -402,7 +450,7 @@ func _dev(s: Session, msg: Dictionary) -> void:
 			for i in 40:
 				sim.add_food(sim.world.resolve(ahead + Vector2(sim.rng.randfn(), sim.rng.randfn()) * 130.0, 10.0), str(msg.get("v", "algae")))
 		"bot": sim.spawn_custom(CreatureGenerator.random(sim.rng.randi(), 10, str(msg.get("v", "")), {}, sim.world.stage), c.mass * _num(msg, "m", 1.0), ahead, SimCreature.Kind.BOT, AiBrain.Mode.BOT)
-		"dummy": sim.spawn_custom(CreatureGenerator.random(sim.rng.randi(), 5, "tank"), c.mass * 1.5, ahead, SimCreature.Kind.BOT, AiBrain.Mode.DUMMY)
+		"dummy": sim.spawn_custom(CreatureGenerator.random(sim.rng.randi(), 5, "tank", {}, sim.world.stage), c.mass * 1.5, ahead, SimCreature.Kind.BOT, AiBrain.Mode.DUMMY)
 		"event":
 			if Catalog.events.types.has(str(msg.get("v", ""))):
 				sim.events.start(msg.v, ahead)
@@ -497,6 +545,16 @@ func _flush_commits(s: Session) -> void:
 
 
 ## Arresto controllato: consolida tutto e attende la persistenza.
+## Saluto immediato a tutti, senza aspettare: serve quando il telefono di chi ospita va in pausa.
+func farewell() -> void:
+	draining = true
+	for s: Session in sessions.values():
+		if bridge.relays(s.account):
+			_queue_commit(s)
+			_event(s, {"t": "shutdown"})
+	transport.poll()
+
+
 func shutdown() -> void:
 	draining = true
 	for s: Session in sessions.values() + _grace:
@@ -616,7 +674,7 @@ func _dispatch_events(sim: SimWorld) -> void:
 						if g.stage == sim.world.stage and g.creature and g.creature.id == e.id:
 							_queue_commit(g)
 				for o: Session in here:
-					if o.creature and (o.creature.pos().distance_to(e.p) < Protocol.view_half(o.creature.mass, sim.world.view) * 1.4 or o == s):
+					if o.creature and (o.creature.pos().distance_to(e.p) < sim.world.view_half(o.creature.mass) * 1.4 or o == s):
 						_batch(batches, o, {"t": "death", "id": e.id, "x": roundi(e.p.x), "y": roundi(e.p.y), "by": e.by, "s": 1 if e.cause == "swallow" else 0})
 			"fx", "evolve", "tier":
 				var data: Dictionary = e.duplicate()
@@ -624,7 +682,7 @@ func _dispatch_events(sim: SimWorld) -> void:
 				data["y"] = roundi(e.p.y)
 				data.erase("p")
 				for o: Session in here:
-					if o.creature and o.creature.pos().distance_to(e.p) < Protocol.view_half(o.creature.mass, sim.world.view) * 1.4:
+					if o.creature and o.creature.pos().distance_to(e.p) < sim.world.view_half(o.creature.mass) * 1.4:
 						_batch(batches, o, data)
 			"event":
 				for o: Session in here:
@@ -685,7 +743,7 @@ func _self_state(s: Session) -> Array:
 	for i in c.stats.abilities.size():
 		cds[i + 1] = maxf(float(c.cooldowns.get(c.stats.abilities[i], 0.0)) - sim.time, 0.0)
 	return [c.id, c.motion.pos.x, c.motion.pos.y, c.motion.vel.x, c.motion.vel.y, c.motion.angle, c.mass, c.health / c.stats.max_health(c.mass), c.energy,
-		c.life.dna, c.life.xp, clampi(roundi(c.speed_mult(sim.time) * 200.0), 0, 255), cds]
+		c.life.dna, c.life.xp, clampi(roundi(c.speed_mult(sim.time) * 10000.0), 0, 65535), cds]
 
 
 func _broadcast(sim: SimWorld) -> void:
@@ -693,12 +751,12 @@ func _broadcast(sim: SimWorld) -> void:
 	var q := {}
 	for c: SimCreature in sim.creatures.values():
 		if not c.far:
-			q[c.id] = Protocol.quantize(c, sim.world.radius, sim.time)
+			q[c.id] = Protocol.quantize(c, sim.time)
 	for s: Session in sessions.values():
 		if s.stage != sim.world.stage or s.creature == null or (s.phase != Session.Phase.PLAYING and s.phase != Session.Phase.DEAD):
 			continue
 		var center := s.creature.motion.pos
-		var view := Protocol.view_half(s.creature.mass, sim.world.view) + Catalog.num("net/view_margin")
+		var view := sim.world.view_half(s.creature.mass) + Catalog.num("net/view_margin")
 		var visible := {}
 		var infos := 0
 		for c: SimCreature in sim.grid.query(center, view):
@@ -763,6 +821,9 @@ func _send_food(sim: SimWorld, s: Session, center: Vector2, view: float) -> void
 			adds.append(id)
 	b.put_u16(adds.size())
 	for id in adds:
+		var cell := FoodField.cell_of(sim.foods.pos[id])
+		b.put_16(cell.x)
+		b.put_16(cell.y)
 		_put_food(sim, b, id)
 	var count_at := b.get_position()
 	var removed := 0
@@ -780,13 +841,24 @@ func _send_food(sim: SimWorld, s: Session, center: Vector2, view: float) -> void
 	transport.send(s.peer, b.data_array, true)
 
 
+## Un alimento dentro la sua cella: la posizione sta in un byte per asse, a qualunque distanza dal centro del mondo.
 func _put_food(sim: SimWorld, b: StreamPeerBuffer, id: int) -> void:
-	var p := sim.foods.pos[id]
+	var p := (sim.foods.pos[id] - Vector2(FoodField.cell_of(sim.foods.pos[id])) * FoodField.CELL) * 256.0 / FoodField.CELL
 	b.put_u16(id)
-	b.put_16(roundi(p.x * 4.0) if sim.world.radius < 8000.0 else roundi(p.x))
-	b.put_16(roundi(p.y * 4.0) if sim.world.radius < 8000.0 else roundi(p.y))
+	b.put_u8(clampi(roundi(p.x), 0, 255))
+	b.put_u8(clampi(roundi(p.y), 0, 255))
 	b.put_u8(sim.foods.type[id])
 	b.put_u8(clampi(roundi(sim.foods.value[id] * 16.0), 1, 255))
+
+
+## Partite tra giocatori: ognuno sa in anticipo se tocca a lui ospitare quando chi ospita sparisce, e dove ritrovarsi.
+func _line_up() -> void:
+	var list: Array = sessions.values().filter(func(s: Session) -> bool: return s.creature != null and bridge.relays(s.account))
+	list.sort_custom(func(a: Session, b: Session) -> bool: return a.joined < b.joined if a.sturdy == b.sturdy else a.sturdy)
+	for i in list.size():
+		if list[i].heir != i:
+			list[i].heir = i
+			_event(list[i], {"t": "heir", "i": i, "code": config.get("succession", "")})
 
 
 func _housekeeping() -> void:
@@ -797,6 +869,7 @@ func _housekeeping() -> void:
 			for s: Session in sessions.values():
 				if s.creature:
 					who.append({"i": s.creature.id, "n": s.display, "m": roundi(_sim(s).shown(s.creature)), "st": s.stage})
+			_line_up()
 		for stage: int in sims:
 			var w: SimWorld = sims[stage]
 			boards[stage] = Protocol.pack_json(Protocol.BOARD, {"top": w.leaderboard(), "n": w.players, "bots": w.creatures.size() - w.players, "who": who})
@@ -808,9 +881,10 @@ func _housekeeping() -> void:
 				_drop(s)
 	if stats.ticks % 10 == 0:
 		_send_parties()
-	if stats.ticks % 400 == 0:
+	if stats.ticks % 100 == 0:
 		for s: Session in sessions.values():
-			if s.phase == Session.Phase.PLAYING:
+			# Chi gioca da ospite salva da sé: consegne frequenti, così se chi ospita sparisce si perde pochissimo.
+			if s.phase == Session.Phase.PLAYING and (stats.ticks % 400 == 0 or bridge.relays(s.account)):
 				_queue_commit(s)
 			elif not s.pending_commits.is_empty():
 				_flush_commits(s)

@@ -109,7 +109,7 @@ static func social(client: GameClient, close: Callable) -> Control:
 	if not players.is_empty() and not open:
 		v.add_child(UI.label("MATCH_PLAYERS", "heading"))
 	for r: Dictionary in players:
-		v.add_child(MenuPage.row("creature", Blueprint.clean_name(str(r.n)), TranslationServer.translate("MASS_N") % int(r.m) + ("" if int(r.get("st", client.stage)) == client.stage else "  ·  " + TranslationServer.translate("STAGE_SEA" if int(r.st) > 0 else "STAGE_DROP")), _report(client, int(r.i), str(r.n))))
+		v.add_child(MenuPage.row("creature", Blueprint.clean_name(str(r.n)), TranslationServer.translate("MASS_N") % int(r.m) + ("" if int(r.get("st", client.stage)) == client.stage else "  ·  " + TranslationServer.translate("STAGE_" + str(Catalog.stage(int(r.st)).id).to_upper())), _report(client, int(r.i), str(r.n))))
 	if open and players.is_empty():
 		v.add_child(UI.label("PLAY_ALONE", "body", UI.MUTED, true))
 	return v
@@ -196,8 +196,8 @@ static func sandbox(client: GameClient) -> Control:
 		b.set_padding(Vector4(12, 6, 14, 6))
 		return b
 	var diet := {"i": 0}
-	var foods := ["algae", "remains", "detritus", "mineral", "helix", "kelp", "seafruit", "shrimp", "roe"]
-	v.add_child(small.call("SBX_STAGE", "evolution", func() -> void: dev.call("stage", {"v": 1 - client.stage})))
+	var foods := ["algae", "remains", "detritus", "mineral", "helix", "kelp", "seafruit", "shrimp", "crab", "krill", "anchovy", "squid", "roe", "pearl"]
+	v.add_child(small.call("SBX_STAGE", "evolution", func() -> void: dev.call("stage", {"v": (client.stage + 1) % Catalog.stages.size()})))
 	v.add_child(small.call("SBX_HEAL", "heart", func() -> void: dev.call("heal")))
 	v.add_child(small.call("SBX_FOOD", "diet", func() -> void:
 		dev.call("food", {"v": foods[diet.i % foods.size()]})

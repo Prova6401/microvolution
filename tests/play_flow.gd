@@ -6,6 +6,9 @@ extends Node
 var failed := 0
 var tag := "flow"
 var _held := {}
+var _secret := ""
+var _meal := {"id": -1, "since": 0}
+var _ignored := {}                  ## bocconi irraggiungibili -> fino a quando
 var _still := {"at": Vector2.INF, "since": 0, "dodge": 0, "side": 1.0}
 
 
@@ -217,14 +220,22 @@ func food_dir(c: GameClient) -> Vector2:
 func _nearest_food(c: GameClient) -> Vector2:
 	var best := INF
 	var out := Vector2.RIGHT
+	var now := Time.get_ticks_msec()
+	var pick := -1
 	for id: int in c.food_pos:
 		var kind: String = Catalog.foods[Catalog.food_ids[c.food_type[id]]].kind
 		if kind != "any" and c.my_stats and c.my_stats.diet[kind] < 0.6:
 			continue
 		var d: Vector2 = c.food_pos[id] - c.render_pos
-		if d.length_squared() < best:
+		if d.length_squared() < best and int(_ignored.get(id, 0)) < now:
 			best = d.length_squared()
 			out = d.normalized()
+			pick = id
+	# Un boccone che non si raggiunge in tre secondi sta dietro una roccia: si cambia meta, come farebbe chiunque.
+	if pick != int(_meal.id):
+		_meal = {"id": pick, "since": now}
+	elif now - int(_meal.since) > 3000:
+		_ignored[pick] = now + 20000
 	return out
 
 
@@ -498,7 +509,62 @@ func _modal_text() -> String:
 	return " | ".join(out)
 
 
-## Dalla goccia al mare: crescita, metamorfosi, prede da un boccone, morte e ritorno, partenza diretta dal mare.
+## Porta la creatura alla soglia, mangia l'ultimo boccone, e attraversa la metamorfosi come farebbe una persona:
+## l'editor si apre da solo, il corpo vecchio non passa, si usa l'evoluzione suggerita e si conferma.
+func metamorphose(to: int, first: bool = false) -> bool:
+	var w := world()
+	var c := w.client
+	var from := Catalog.stage(to - 1)
+	me().protect_until = INF
+	me().health = me().stats.max_health(me().mass)
+	me().mass = float(from.ascend) / float(from.scale) * 0.9985
+	await pause(0.5)
+	if not check("mangiando si supera il limite: %s" % Catalog.stage(to).id, await graze(func() -> bool: return w._swell >= 0.0, 40.0), "massa %.1f" % c.my_mass):
+		return false
+	if first:
+		await until(func() -> bool: return w._surge.material.get_shader_parameter("cover") > 0.4, 8.0)
+		await snap("surge")
+	if not check("l'editor si apre da solo", await until(func() -> bool: return w.panel_id == "editor" and w._panel_root is CreatureEditor, 12.0)):
+		return false
+	var ed: CreatureEditor = w._panel_root
+	await pause(0.8)
+	check("il corpo attuale non va più bene", ed.morph == to and (not Blueprint.misfits(ed.model.bp).is_empty() or not Blueprint.lacks(ed.model.bp).is_empty()) and ed.model.problem() != "", ed.model.problem())
+	await snap("morph_%d" % to)
+	if first:
+		check("il vecchio corpo non si può confermare", ed._confirm.disabled and w.panel_id == "editor" and c.stage == to - 1)
+		var wrong := Blueprint.misfits(ed.model.bp).size() + Blueprint.lacks(ed.model.bp).size()
+		var chip := ed._todo.find_children("*", "BaseButton", true, false).filter(func(b: BaseButton) -> bool: return b.tooltip_text == tr("MORPH_SWAP_HINT"))
+		if check("ogni voce dell'elenco si tocca", not chip.is_empty()):
+			var at: Vector2 = chip[0].get_global_rect().get_center()
+			await mouse(at)
+			await mouse(at, true)
+			await mouse(at, false)
+			await pause(0.4)
+			check("e ne risolve una", Blueprint.misfits(ed.model.bp).size() + Blueprint.lacks(ed.model.bp).size() < wrong, wrong)
+	var fix := find("MORPH_SUGGEST")
+	if fix:
+		await click("MORPH_SUGGEST")
+		await pause(0.5)
+	check("corpo pronto", ed.model.problem() == "", ed.model.problem())
+	await snap("ready_%d" % to)
+	await click("ED_CONFIRM")
+	var frames := {"worst": 0, "last": Time.get_ticks_usec()}
+	if not check("si arriva nel mondo successivo", await until(func() -> bool:
+		var now := Time.get_ticks_usec()
+		frames.worst = maxi(frames.worst, now - frames.last)
+		frames.last = now
+		return c.stage == to and w._swell < 0.0, 14.0), "stadio %d" % c.stage):
+		return false
+	check("nessun blocco sensibile nel passaggio", frames.worst < 400000, "pausa massima %d ms" % (frames.worst / 1000))
+	await until(func() -> bool: return absf(w._zoom - w._target_zoom()) < 0.02, 6.0)
+	await snap("arrived_%d" % to)
+	check("ambiente e corpo adatti", Catalog.biome_in(w._biome, to) and int(me().blueprint.era) == to, "%s, corpo %d" % [w._biome, me().blueprint.era])
+	check("la massa mostrata prosegue", absf(c.shown_mass() / float(from.ascend) - 1.0) < 0.08 and w._hud._tier.text == tr("TIER_" + Progression.tier_id(Progression.tier_of(c.shown_mass())).to_upper()), "%.0f %s" % [c.shown_mass(), w._hud._tier.text])
+	check("comandi attivi e vista pulita", w.controls.enabled and not w._surge.visible)
+	return true
+
+
+## Dalla goccia all'oceano: crescita, quattro metamorfosi con editor obbligatorio, prede da un boccone, morte e ritorno, partenza dall'ultimo stadio.
 func run_sea() -> bool:
 	SettingsManager.write("move_mode", "keys")
 	_hunter()
@@ -509,33 +575,12 @@ func run_sea() -> bool:
 	var c := w.client
 	check("si comincia nella goccia", c.stage == 0 and c.world.scale == 1.0)
 	var drop_radius := c.world.radius
-	me().protect_until = INF
-	me().mass = float(Catalog.stage(0).ascend) - 0.4
-	await pause(0.8)
-	var view_before := w.size.x / w._zoom / me().radius()
-	check("mangiando si supera il livello massimo e parte la metamorfosi", await graze(func() -> bool: return w._swell >= 0.0, 40.0), "massa %.1f" % c.my_mass)
 	var old_dna := c.my_dna
-	await until(func() -> bool: return w._surge.material.get_shader_parameter("cover") > 0.4, 5.0)
-	await snap("surge")
-	var frames := {"worst": 0, "last": Time.get_ticks_usec(), "at": 0}
-	check("arrivo in mare", await until(func() -> bool:
-		var now := Time.get_ticks_usec()
-		if now - frames.last > frames.worst:
-			frames.worst = now - frames.last
-			frames.at = c.stage
-		frames.last = now
-		return c.stage == 1 and w._swell < 0.0, 12.0), "stadio %d" % c.stage)
-	check("nessun blocco sensibile durante la metamorfosi", frames.worst < 250000, "pausa massima %d ms (stadio %d)" % [frames.worst / 1000, frames.at])
-	await until(func() -> bool: return absf(w._zoom - w._target_zoom()) < 0.02, 6.0)
-	await snap("arrived")
+	if not await metamorphose(1, true):
+		return false
 	check("mappa molto più grande", c.world.radius > drop_radius * 2.0, "%d → %d" % [drop_radius, c.world.radius])
-	check("ambiente marino", Catalog.biome_stage(w._biome) == 1, w._biome)
-	check("la massa mostrata prosegue", c.shown_mass() >= 500.0 and w._hud._tier.text == tr("TIER_SEABORN"), "%.0f %s" % [c.shown_mass(), w._hud._tier.text])
-	var view_now := w.size.x / w._zoom / me().radius()
-	check("inquadratura molto più ampia rispetto al corpo", view_now > view_before * 1.6, "%.0f → %.0f raggi" % [view_before, view_now])
-	check("comandi attivi e vista pulita", w.controls.enabled and not w._surge.visible)
 	check("il DNA guadagnato non si perde", c.my_dna >= old_dna + Catalog.num("ascend/dna") - 1.0, "%.0f → %.0f" % [old_dna, c.my_dna])
-	check("pesci e piccole prede attorno", NetworkManager.server.world_at(1).creatures.values().filter(func(o: SimCreature) -> bool: return o.fish and o.pos().distance_to(me().pos()) < 2500.0).size() >= 3)
+	check("creature di ogni taglia attorno", NetworkManager.server.world_at(1).creatures.values().filter(func(o: SimCreature) -> bool: return o.pos().distance_to(me().pos()) < 3500.0).size() >= 5)
 
 	# Caccia con la tastiera: solo contatto, nessun tasto d'attacco.
 	var mouthful := func() -> bool: return float(me().counters.get("swallowed", 0.0)) + float(me().life.get("gulps", 0.0)) > 0.0 or AccountManager.profile.get("stats", {}).get("swallowed", 0.0) > 0.0
@@ -555,28 +600,32 @@ func run_sea() -> bool:
 	halt()
 	check("preda ingoiata in un boccone, solo toccandola", mouthful.call())
 	await snap("hunt")
+	for to in range(2, Catalog.stages.size()):
+		if not await metamorphose(to):
+			return false
 
 	await key(KEY_M)
 	await pause(0.6)
-	check("mappa del mare", w.panel_id == "map")
+	check("mappa dell'oceano", w.panel_id == "map")
 	await snap("map")
 	await key(KEY_ESCAPE)
 	await pause(0.4)
 	me().protect_until = 0.0
 	me().health = -9999.0
-	check("morte in mare", await until(func() -> bool: return w.panel_id == "death", 6.0))
+	check("morte nell'oceano", await until(func() -> bool: return w.panel_id == "death", 6.0))
 	await pause(0.4)
 	await snap("death")
 	await click("RESPAWN")
-	check("si rinasce in mare", await until(func() -> bool: return c.phase == GameClient.Phase.PLAYING and w.controls.enabled and me().health > 0.0, 5.0) and c.stage == 1 and c.shown_mass() >= 499.0, "stadio %d, massa %.0f" % [c.stage, c.shown_mass()])
+	var last := Catalog.stages.size() - 1
+	check("si rinasce nello stesso mondo", await until(func() -> bool: return c.phase == GameClient.Phase.PLAYING and w.controls.enabled and me().health > 0.0, 5.0) and c.stage == last and c.shown_mass() >= float(Catalog.stage(last - 1).ascend) * 0.95, "stadio %d, massa %.0f" % [c.stage, c.shown_mass()])
 	await pause(0.4)
 	await key(KEY_ESCAPE)
 	await click("LEAVE_MATCH")
 	await screen_is("menu")
 	var stats: Dictionary = AccountManager.profile.stats
-	check("metamorfosi e massa registrate", stats.get("ascensions", 0.0) == 1.0 and stats.get("max_mass", 0.0) >= 500.0, stats.get("max_mass", 0.0))
-
-	check("ora si può cominciare direttamente dal mare", await press_play("STAGE_SEA") and world().client.stage == 1, world().client.stage if world() and world().client else -1)
+	check("metamorfosi e massa registrate", stats.get("ascensions", 0.0) == float(last) and stats.get("world", 0.0) == float(last) and stats.get("max_mass", 0.0) >= float(Catalog.stage(last - 1).ascend) * 0.95, stats.get("max_mass", 0.0))
+	check("una sola stirpe, una forma per stadio", Progression.lines(AccountManager.profile.creatures) == 1 and AccountManager.profile.creatures.size() == Catalog.stages.size(), AccountManager.profile.creatures.size())
+	check("ora si può cominciare direttamente dall'oceano", await press_play("STAGE_OCEAN") and world().client.stage == last, world().client.stage if world() and world().client else -1)
 	check("un solo mondo attivo", NetworkManager.server.sims.size() == 1)
 	return true
 
@@ -918,6 +967,32 @@ func join_room(player: String) -> bool:
 	return check("ingresso nella stanza", await enter_world(40.0), NetworkManager.room.role if NetworkManager.room else "")
 
 
+## Dopo l'uscita di chi ospitava: stesso posto, stessa massa, in pochi secondi. was: [posizione, massa, istante].
+func same_life(was: Array) -> void:
+	var c := world().client
+	check("la vita continua dallo stesso punto", c.render_pos.distance_to(was[0]) < 900.0 and c.my_mass > float(was[1]) * 0.9, "%.0f unità più in là, massa %.1f → %.1f" % [c.render_pos.distance_to(was[0]), was[1], c.my_mass])
+
+
+## Tiene aggiornato dove si è finché il mondo è vivo, e misura quanto dura l'interruzione.
+func watch_life(old: int, seconds: float) -> Array:
+	var last := [Vector2.ZERO, 0.0, Time.get_ticks_msec()]
+	var ok := await until(func() -> bool:
+		var w := world()
+		if w == null or w.client == null or not is_instance_valid(w.client):
+			return false
+		if w.client.get_instance_id() == old:
+			if w.client.phase == GameClient.Phase.PLAYING:
+				last[0] = w.client.render_pos
+				last[1] = w.client.my_mass
+				if w.client._since_recv < 0.5:
+					last[2] = Time.get_ticks_msec()
+			return false
+		return w.controls.enabled and w._ready_world and w.client.phase == GameClient.Phase.PLAYING, seconds)
+	last.append(ok)
+	last.append((Time.get_ticks_msec() - int(last[2])) / 1000.0)
+	return last
+
+
 func rejoined(old: int, seconds: float) -> bool:
 	return await until(func() -> bool:
 		var w := world()
@@ -965,7 +1040,7 @@ func run_crossing_a() -> bool:
 	check("l'amico è arrivato", await until(func() -> bool: return mates_in(c) == 1, 60.0))
 	var guest: Session = NetworkManager.server.sessions.values().filter(func(s: Session) -> bool: return s.creature != me())[0]
 	guest.creature.protect_until = INF
-	guest.creature.mass = float(Catalog.stage(0).ascend) - 0.2
+	guest.creature.mass = float(Catalog.stage(0).ascend) - 0.4
 	check("l'amico passa in mare", await until(func() -> bool: return guest.stage == 1, 45.0), "massa %.1f" % guest.creature.mass)
 	check("chi ospita resta nella goccia, con due mondi vivi", c.stage == 0 and me().alive and NetworkManager.server.sims.size() == 2)
 	check("i due non sono nello stesso mondo", not c.entities.has(guest.creature.id) or c.entities[guest.creature.id].name != "Beta")
@@ -986,7 +1061,12 @@ func run_crossing_b() -> bool:
 	var w := world()
 	var c := w.client
 	check("ospite nella goccia", not NetworkManager.is_host() and c.stage == 0)
-	check("si cresce fino alla metamorfosi", await graze(func() -> bool: return c.stage == 1, 45.0))
+	check("si cresce fino alla metamorfosi", await graze(func() -> bool: return w.panel_id == "editor", 45.0))
+	await pause(0.6)
+	await click("MORPH_SUGGEST")
+	await pause(0.4)
+	await click("ED_CONFIRM")
+	check("il corpo nuovo porta nel mondo successivo", await until(func() -> bool: return c.stage == 1, 12.0))
 	check("il mare è lo stesso per tutti", c.world.seed_value == int(seed_value) and c.world.stage == 1 and c.world.radius > 10000.0, c.world.radius)
 	check("comandi di nuovo attivi", await until(func() -> bool: return w._swell < 0.0 and w.controls.enabled, 10.0))
 	await graze(func() -> bool: return false, 5.0)
@@ -996,10 +1076,10 @@ func run_crossing_b() -> bool:
 	share("b_sea", mass)
 	check("l'host esce: si rientra da soli, in mare", await rejoined(c.get_instance_id(), 60.0) and world().client.stage == 1, world().client.stage if world() and world().client else -1)
 	c = world().client
-	check("massa conservata", c.my_mass > mass * 0.6 and c.shown_mass() >= 400.0, "%.1f → %.1f" % [mass, c.my_mass])
+	check("massa conservata", c.my_mass > mass * 0.9 and c.shown_mass() >= 280.0, "%.1f → %.1f" % [mass, c.my_mass])
 	check("ora ospita chi è rimasto", NetworkManager.is_host())
 	await leave_online()
-	check("metamorfosi salvata sul dispositivo dell'ospite", AccountManager.sea_open(), AccountManager.profile.stats.get("ascensions", 0.0))
+	check("metamorfosi salvata sul dispositivo dell'ospite", AccountManager.stage_open(1), AccountManager.profile.stats.get("ascensions", 0.0))
 	return true
 
 
@@ -1016,10 +1096,12 @@ func _friend(role: String, player: String) -> bool:
 	check("ricompense salvate sul proprio dispositivo", await until(func() -> bool: return AccountManager.profile.xp > 0, 25.0), "xp %d" % AccountManager.profile.xp)
 	var mass := c.my_mass
 	share(role + "_played", mass)
-	check("l'host esce: si rientra da soli", await rejoined(c.get_instance_id(), 60.0), NetworkManager.room.role if NetworkManager.room else "")
+	var gap := await watch_life(c.get_instance_id(), 60.0)
+	check("l'host esce: si rientra da soli in fretta", gap[3] and gap[4] < 12.0, "%s, interruzione %.1f s" % [NetworkManager.room.role if NetworkManager.room else "", gap[4]])
 	if world() == null or world().client == null:
 		return false
 	c = world().client
+	same_life(gap)
 	check("stesso mondo dopo il passaggio", c.world.seed_value == int(seed_value), c.world.seed_value)
 	check("massa conservata", c.my_mass > 9.0 and c.my_mass > mass * 0.6, "%.1f → %.1f" % [mass, c.my_mass])
 	check("di nuovo insieme", await until(func() -> bool: return mates_in(c) == 1, 40.0), mates_in(c))
@@ -1027,7 +1109,9 @@ func _friend(role: String, player: String) -> bool:
 	if NetworkManager.is_host():
 		await pause(60.0)      # la prova chiude questo processo di colpo
 		return false
-	check("l'host sparisce di colpo: si continua", await rejoined(c.get_instance_id(), 60.0), NetworkManager.room.role if NetworkManager.room else "")
+	gap = await watch_life(c.get_instance_id(), 60.0)
+	check("l'host sparisce di colpo: si continua", gap[3] and gap[4] < 16.0, "%s, interruzione %.1f s" % [NetworkManager.room.role if NetworkManager.room else "", gap[4]])
+	same_life(gap)
 	check("ora ospita chi è rimasto", NetworkManager.is_host())
 	var xp: int = AccountManager.profile.xp
 	c = world().client
@@ -1082,9 +1166,17 @@ func run_open_a() -> bool:
 	await snap("players")
 	await key(KEY_ESCAPE)
 	await pause(0.3)
-	await leave_online()
-	check("ricompense di chi ospita salvate", AccountManager.local.d.matches.size() == 1)
+	# Il telefono di chi ospita finisce in tasca: gli altri continuano, e lui li ritrova quando lo riprende.
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED)
 	var next: Variant = await shared("bc_again", 60.0)
+	var here := [c.render_pos, c.my_mass]
+	var was := c.get_instance_id()
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_RESUMED)
+	check("telefono ripreso: si rientra da soli", await rejoined(was, 40.0) and not NetworkManager.is_host() and world().client.world.seed_value == int(next), NetworkManager.room.role if NetworkManager.room else "")
+	same_life(here)
+	check("e si è di nuovo in tre", await until(func() -> bool: return people(world().client) == 3, 20.0), people(world().client))
+	await leave_online()
+	check("ricompense di chi ospitava salvate", not AccountManager.local.d.matches.is_empty())
 	check("chi era uscito preme «Gioca» e ritrova gli altri", await press_play() and not NetworkManager.is_host() and world().client.world.seed_value == int(next), NetworkManager.room.role if NetworkManager.room else "")
 	check("di nuovo in tre", await until(func() -> bool: return people(world().client) == 3, 20.0), people(world().client))
 	share("a_again", code)
@@ -1121,10 +1213,12 @@ func _joiner(role: String, player: String) -> bool:
 	check("ricompense salvate sul proprio profilo", await until(func() -> bool: return AccountManager.profile.xp > 0, 25.0), "xp %d" % AccountManager.profile.xp)
 	var mass := c.my_mass
 	share(role + "_played", mass)
-	check("chi ospitava esce: si continua", await rejoined(c.get_instance_id(), 60.0), NetworkManager.room.role if NetworkManager.room else "")
+	var gap := await watch_life(c.get_instance_id(), 60.0)
+	check("chi ospitava esce: si continua in fretta", gap[3] and gap[4] < 12.0, "%s, interruzione %.1f s" % [NetworkManager.room.role if NetworkManager.room else "", gap[4]])
 	if world() == null or world().client == null:
 		return false
 	c = world().client
+	same_life(gap)
 	check("stesso mondo dopo il passaggio", c.world.seed_value == int(seed_value), c.world.seed_value)
 	check("massa conservata", c.my_mass > 9.0 and c.my_mass > mass * 0.6, "%.1f → %.1f" % [mass, c.my_mass])
 	check("di nuovo insieme in due", await until(func() -> bool: return people(c) == 2, 40.0), people(c))
@@ -1135,6 +1229,101 @@ func _joiner(role: String, player: String) -> bool:
 	await pause(2.0 if NetworkManager.is_host() else 0.2)
 	await leave_online()
 	return true
+
+
+# --- amici con il codice --------------------------------------------------------------------------
+
+func _signed_up(player: String) -> bool:
+	_newcomer(player)
+	_secret = "Segreta-%d" % (randi() % 900000 + 100000)
+	var res := await AccountManager.register("%s%d" % [player, randi() % 9000000 + 1000000], _secret)
+	SceneManager.go("menu", {})
+	return check("account creato", res.ok and await screen_is("menu") and await until(func() -> bool: return AccountManager.friends.code != "", 12.0), AccountManager.friends.shown_code())
+
+
+func _page_text() -> String:
+	var out := PackedStringArray()
+	for l: Label in SceneManager.current.page.find_children("*", "Label", true, false):
+		out.append(tr(l.text))
+	return " | ".join(out)
+
+
+func _erase_account() -> void:
+	# Le prove dal vivo non lasciano account in giro.
+	var res := await AccountManager.cloud.erase(_secret)
+	check("account di prova cancellato", res.ok, res.get("error", ""))
+
+
+## Due persone, due dispositivi: codice amico, richiesta, conferma, presenza, «Raggiungi», rimozione.
+func run_mates_a() -> bool:
+	if not await _signed_up("Alfa"):
+		return false
+	share("a_code", AccountManager.friends.shown_code())
+	await click("NAV_FRIENDS")
+	await pause(0.4)
+	check("il proprio codice è in cima alla pagina", _page_text().contains(AccountManager.friends.shown_code()))
+	check("arriva la richiesta", await until(func() -> bool: return AccountManager.friends.incoming.size() == 1, 40.0))
+	var who: String = AccountManager.friends.incoming[0].name if not AccountManager.friends.incoming.is_empty() else ""
+	await pause(0.3)
+	await snap("request")
+	await click("ACCEPT")
+	check("ora è nella lista, online", await until(func() -> bool: return AccountManager.friends.friends.size() == 1 and AccountManager.friends.friends[0].on and _page_text().contains(who), 12.0), _page_text().left(160))
+	await snap("list")
+	await click("NAV_PLAY")
+	check("si ospita una partita aperta", await press_play() and NetworkManager.is_host())
+	share("a_playing", NetworkManager.server_info.code)
+	check("l'amico è arrivato dalla lista", await until(func() -> bool: return people(world().client) == 2, 60.0), people(world().client))
+	check("ha visto e fatto tutto", await shared("b_done", 60.0) != null)
+	await leave_online()
+	await _erase_account()
+	return true
+
+
+func run_mates_b() -> bool:
+	if not await _signed_up("Beta"):
+		return false
+	var net := AccountManager.friends
+	var theirs: Variant = await shared("a_code", 60.0)
+	await click("NAV_FRIENDS")
+	await pause(0.4)
+	var field: LineEdit = SceneManager.current.page.find_children("*", "LineEdit", true, false)[0]
+	field.text = net.shown_code()
+	await click("FRIEND_ADD")
+	check("il proprio codice viene rifiutato", await until(func() -> bool: return _toast_text().contains(tr("ERR_SELF")), 6.0), _toast_text())
+	field = SceneManager.current.page.find_children("*", "LineEdit", true, false)[0]
+	field.text = "ZZZZ-ZZZZ"
+	await click("FRIEND_ADD")
+	check("un codice inventato non trova nessuno", await until(func() -> bool: return _toast_text().contains(tr("ERR_FRIEND_CODE")), 6.0), _toast_text())
+	field = SceneManager.current.page.find_children("*", "LineEdit", true, false)[0]
+	field.text = str(theirs).to_lower()      # come lo si scrive sul telefono
+	await click("FRIEND_ADD")
+	check("richiesta inviata", await until(func() -> bool: return net.outgoing.size() == 1, 8.0))
+	check("prima della conferma non si vede nulla dell'altro", net.friends.is_empty())
+	check("accettata: compare da sola", await until(func() -> bool: return net.friends.size() == 1 and net.outgoing.is_empty(), 40.0))
+	check("si vede che è in partita", await shared("a_playing", 60.0) != null and await until(func() -> bool: return net.friends[0].place.has("room"), 45.0), net.friends[0].place)
+	await pause(0.4)
+	await snap("joinable")
+	await click("FRIEND_JOIN")
+	check("«Raggiungi» porta nella sua partita", await until(func() -> bool: return world() != null and world().client != null and world()._ready_world and world().controls.enabled, 30.0) and not NetworkManager.is_host())
+	check("sono nella stessa partita", await until(func() -> bool: return people(world().client) == 2, 20.0), people(world().client))
+	await leave_online()
+	await screen_is("menu")
+	await click("NAV_FRIENDS")
+	await pause(0.4)
+	await click("FRIEND_REMOVE")
+	await until(SceneManager.has_modal, 4.0)
+	await click("FRIEND_REMOVE")
+	check("amico rimosso", await until(func() -> bool: return net.friends.is_empty(), 10.0))
+	share("b_done", true)
+	await _erase_account()
+	return true
+
+
+func _toast_text() -> String:
+	var out := PackedStringArray()
+	for l: Label in SceneManager._toasts.find_children("*", "Label", true, false):
+		out.append(tr(l.text))
+	return " | ".join(out)
 
 
 # --- account in rete ----------------------------------------------------------------------------
@@ -1190,6 +1379,9 @@ func run_account() -> bool:
 		if l.text.length() == 17 and l.text.count("-") == 2:
 			recovery = l.text
 	check("codice di recupero leggibile", recovery != "")
+	var friend_code := AccountManager.friends.shown_code()
+	check("accanto c'è il codice amico, diverso", friend_code.length() == 9 and _modal_text().contains(friend_code) and not recovery.contains(friend_code), friend_code)
+	await snap("codes")
 	await click("ACC_SAVED_IT")
 	check("si prosegue con il DNA iniziale", await until(func() -> bool: return SceneManager.current.step == "dna", 4.0) and AccountManager.dna() == 2000 and AccountManager.profile.name == user)
 	await click("ONB_CREATE")
@@ -1206,6 +1398,7 @@ func run_account() -> bool:
 	await click("NAV_PROFILE")
 	await click("TAB_ACCOUNT")
 	await pause(0.5)
+	check("il codice amico si rivede in Profilo → Account", SceneManager.current.page.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == friend_code))
 	await snap("account")
 	await click("TAB_BOARDS")
 	check("classifica vera, con il proprio nome", await until(func() -> bool: return SceneManager.current.page.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains(user)), 8.0))

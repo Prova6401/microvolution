@@ -153,6 +153,11 @@ func _cloud_account(v: VBoxContainer) -> void:
 			if not await cloud.push() and cloud.state != CloudAccount.State.CONFLICT:
 				SceneManager.check({"error": "ERR_CLOUD_DATA" if cloud.state == CloudAccount.State.REFUSED else "ERR_NETWORK"})))
 	v.add_child(MenuPage.row(look[1], tr("ACC_CLOUD_TITLE") % cloud.username, tr(look[0]) + "\n" + tr("ACC_FULL_TEXT"), acts, look[2]))
+	var net := AccountManager.friends
+	if not net.changed.is_connected(rebuild):
+		net.changed.connect(rebuild)
+	if net.code != "":
+		v.add_child(MenuPage.row("friends", "FRIEND_CODE", tr("FRIEND_CODE_TEXT"), [UI.label(net.shown_code(), "heading", UI.ACCENT), UI.icon_button("copy", tr("COPY"), FriendsPage.copy_code), UI.button("NAV_FRIENDS", "", "normal", func() -> void: menu.open("friends"))]))
 	v.add_child(UI.label("ACC_LINKS", "heading"))
 	v.add_child(UI.label("ACC_LINKS_TEXT", "small", UI.MUTED, true))
 	v.add_child(UI.hbox(UI.S3, [UI.button("ACC_LOGOUT", "exit", "normal", func() -> void:

@@ -4,7 +4,7 @@ extends Node
 ## Escono in tests/output/site/ come PNG; tools/site_media.py le converte in site/img/.
 
 const OUT := "res://tests/output/site/"
-const BIOMES := ["surface", "forest", "reef", "abyss", "meadow", "kelpwood", "gorgonia", "dropoff"]
+const BIOMES := ["surface", "forest", "reef", "abyss", "mangrove", "cliffs", "coralgarden", "sargasso", "openblue", "coldsea"]
 
 
 func _ready() -> void:
@@ -46,10 +46,9 @@ func creature() -> void:
 	var list := {"prima": Blueprint.default_creature()}
 	for i in 6:
 		list["goccia%d" % i] = CreatureGenerator.random(40 + i * 97, 5 + i * 3)
-	for i in 12:
-		list["mare%d" % i] = CreatureGenerator.random(i * 53 + 11, 24, "", {}, 1)
-	for i in 6:
-		list["pesce%d" % i] = CreatureGenerator.fish(i * 31 + 7, i % 4 == 3)
+	for era in range(1, Catalog.stages.size()):
+		for i in 8:
+			list["%s%d" % [Catalog.stage(era).id, i]] = CreatureGenerator.random(i * 53 + 11, 24, "", {}, era)
 	for id: String in list:
 		var r := _view(list[id], 2000)
 		for f in 30:
@@ -70,9 +69,10 @@ func creature() -> void:
 
 func ambienti() -> void:
 	for biome: String in BIOMES.filter(func(b: String) -> bool: return b in OS.get_cmdline_user_args() or not BIOMES.any(func(x: String) -> bool: return x in OS.get_cmdline_user_args())):
-		var sea: bool = biome in ["meadow", "kelpwood", "gorgonia", "dropoff"]
+		var stage := int(Catalog.biomes[biome].stages[-1])
+		var sea := stage > 0
 		SceneManager._busy = false
-		SceneManager.go("world", {"offline": {"biome": "surface" if sea else biome, "seed": 4242, "bots": 34, "stage": 1 if sea else 0}})
+		SceneManager.go("world", {"offline": {"biome": Catalog.stage(stage).main if sea else biome, "seed": 4242, "bots": 34, "stage": stage}})
 		await get_tree().create_timer(1.0).timeout
 		var w: WorldScreen = SceneManager.current
 		while w._loading or w.client == null:
@@ -81,7 +81,7 @@ func ambienti() -> void:
 		var server := NetworkManager.server
 		var me: SimCreature = server.sessions.values()[0].creature
 		me.protect_until = INF
-		var sim := server.world_at(1 if sea else 0)
+		var sim := server.world_at(stage)
 		var spot := me.motion.pos
 		var best := INF
 		for i in 3000:
@@ -108,7 +108,7 @@ func ambienti() -> void:
 func schermate() -> void:
 	for lang: String in ["it", "en"]:
 		LocalizationManager.choose(lang)
-		var c := CreatureGenerator.random(3 * 53 + 11, 24, "", {}, 1)
+		var c := CreatureGenerator.random(3 * 53 + 11, 24, "", {}, 2)
 		for item in Blueprint.required_items(c):
 			if not AccountManager.local.d.owned.has(item):
 				AccountManager.local.d.owned.append(item)
@@ -125,33 +125,38 @@ func schermate() -> void:
 		get_viewport().get_texture().get_image().save_png(OUT + "albero_" + lang + ".png")
 
 
-## Partita vera guidata da un pilota automatico. Con --write-movie x.avi --fixed-fps 30 diventa il filmato del sito.
+## Partita vera guidata da un pilota automatico, in un mondo (MV_STAGE). Con --write-movie x.avi --fixed-fps 30 diventa il filmato del sito.
 func partita() -> void:
-	var c := CreatureGenerator.random(40 + 97, 8)
-	for item in Blueprint.required_items(c):
-		if not AccountManager.local.d.owned.has(item):
-			AccountManager.local.d.owned.append(item)
-	AccountManager.save_creature(c, true)
-	AccountManager.set_active(AccountManager.profile.creatures[-1].id)
+	var stage := int(OS.get_environment("MV_STAGE"))
+	if stage > 0:
+		print("corpo: ", await TestKit.veteran(stage, "hunter", 60 + stage))
+	else:
+		var c := CreatureGenerator.random(40 + 97, 8)
+		for item in Blueprint.required_items(c):
+			if not AccountManager.local.d.owned.has(item):
+				AccountManager.local.d.owned.append(item)
+		AccountManager.save_creature(c, true)
+		AccountManager.set_active(AccountManager.profile.creatures[-1].id)
 	SceneManager._busy = false
-	SceneManager.go("world", {"offline": {"biome": "reef", "seed": 4242, "bots": 34}})
+	SceneManager.go("world", {"offline": {"biome": ["reef", "lagoon", "cliffs", "coralgarden", "openblue"][stage], "seed": 4242, "bots": 34, "stage": stage}})
 	await get_tree().create_timer(1.0).timeout
 	var w: WorldScreen = SceneManager.current
 	while w._loading or w.client == null:
 		await get_tree().process_frame
 	var server := NetworkManager.server
+	var sim := server.world_at(stage)
 	var me: SimCreature = server.sessions.values()[0].creature
 	me.protect_until = INF
-	me.mass = 70.0
+	me.mass = 70.0 if stage == 0 else sim.world.start_mass * 1.6
 	for i in 700:
-		server.sim._spawn_food()
+		sim._spawn_food()
 	w.controls.enabled = false
 	w.controls.set_process(false)
 	var t := 0.0
 	var target := -1
 	var since := 0.0
 	var tired := {}
-	while t < 24.0:
+	while t < 13.0:
 		since += get_process_delta_time()
 		if target >= 0 and since > 1.6:
 			tired[target] = true

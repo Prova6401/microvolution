@@ -2,6 +2,7 @@
 backend/sql/supabase_*.sql, così i test non usano Internet. start() restituisce le variabili d'ambiente per il gioco."""
 import hashlib, http.server, json, os, random, re, secrets, socket, threading, time
 rooms, accounts, tokens, tries = {}, {}, {}, {}
+ties = {}                        # (chi chiede, chi riceve) -> accettata
 lock = threading.RLock()
 LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 calls = []                       # nomi delle funzioni chiamate, in ordine
@@ -80,7 +81,7 @@ def play(b):
 def verify(d, created):
     try:
         led = d["ledger"]
-        if len(json.dumps(d)) > 900000 or len(d["creatures"]) > 40 or len(led) > 1700 or len(d["name"]) > 24 or not isinstance(d["stats"], dict) or not isinstance(d["owned"], list): return "ERR_CLOUD_DATA"
+        if len(json.dumps(d)) > 900000 or len(d["creatures"]) > 64 or len(led) > 1700 or len(d["name"]) > 24 or not isinstance(d["stats"], dict) or not isinstance(d["owned"], list): return "ERR_CLOUD_DATA"
         amounts = [e["amount"] for e in led]
         minutes = min(max((created - 1798156800) / 60, 0), 43200) + max((time.time() - created) / 60, 0)
         if sum(amounts) != d["dna"] or d["dna"] < 0 or sum(e["type"] == "grant" for e in led) != 1: return "ERR_CLOUD_DATA"
@@ -115,7 +116,7 @@ def register(b):
     e = verify(b["p_doc"], time.time())
     if e: return bad(e)
     if k in accounts: return bad("ERR_USERNAME_TAKEN")
-    a = accounts[k] = {"id": secrets.token_hex(8), "name": name, "pass": lock_up(b["p_pass"]), "created": time.time(), "rev": 1, "doc": b["p_doc"]}
+    a = accounts[k] = {"id": secrets.token_hex(8), "name": name, "pass": lock_up(b["p_pass"]), "created": time.time(), "rev": 1, "doc": b["p_doc"], "friend_code": word(8), "online": 0, "place": {}}
     return {"ok": True, "name": name, "recovery": new_recovery(a), "token": new_token(k), "rev": 1}
 
 
@@ -164,6 +165,7 @@ def delete(b):
     if not a: return bad("ERR_SESSION")
     if lock_up(b["p_pass"], a["pass"][:16]) != a["pass"]: return bad("ERR_LOGIN")
     k = a["name"].lower(); del accounts[k]
+    for t in [t for t in ties if k in t]: del ties[t]
     for t in [t for t, x in tokens.items() if x == k]: del tokens[t]
     return {"ok": True}
 
@@ -175,8 +177,60 @@ def board(b):
     return {"ok": True, "rows": sorted([r for r in rows if r["value"] > 0], key=lambda r: -r["value"])[:50]}
 
 
+def card(k):
+    a = accounts[k]
+    return {"name": a["name"], "xp": a["doc"]["xp"], "avatar": a["doc"].get("avatar", "cell")}
+
+
+def friends(b):
+    a = session(b); p = b["p_place"]
+    if not a: return bad("ERR_SESSION")
+    if not hit("friends:" + a["id"], 60, 60): return bad("ERR_RATE")
+    here = {}
+    if isinstance(p, dict) and re.fullmatch("[A-Z0-9]{4,12}", str(p.get("room", ""))):
+        here = {"room": p["room"], "open": p.get("open") is True, "coop": p.get("coop") is True, "stage": num(p.get("stage"), 0) if num(p.get("stage"), 0) < 10 else 0}
+    elif isinstance(p, dict) and p.get("solo") is True: here = {"solo": True}
+    a.update(online=0 if p is None else time.time(), place=here)
+    me = a["name"].lower(); mates = []
+    for (x, y), yes in ties.items():
+        if yes and me in (x, y):
+            o = y if x == me else x; on = accounts[o]["online"] > time.time() - 75
+            mates.append(card(o) | {"on": on, "place": accounts[o]["place"] if on else {}})
+    return {"ok": True, "code": a["friend_code"], "friends": sorted(mates, key=lambda f: f["name"].lower()),
+            "incoming": [card(x) for (x, y), yes in ties.items() if y == me and not yes], "outgoing": [card(y) for (x, y), yes in ties.items() if x == me and not yes]}
+
+
+def friend_add(b):
+    a = session(b); c = re.sub("[^A-Za-z0-9]", "", str(b["p_code"] or "")[:40]).upper()
+    if not a: return bad("ERR_SESSION")
+    if not hit("friend:" + a["id"], 20, 600): return bad("ERR_RATE")
+    me = a["name"].lower(); o = next((k for k, x in accounts.items() if x["friend_code"] == c), None)
+    if o is None: return bad("ERR_FRIEND_CODE")
+    if o == me: return bad("ERR_SELF")
+    if ties.get((me, o)) or ties.get((o, me)): return bad("ERR_ALREADY_FRIENDS")
+    if sum(me in t for t in ties) >= 200 or sum(t[1] == o and not yes for t, yes in ties.items()) >= 50 or sum(o in t for t in ties) >= 250: return bad("ERR_FRIENDS_FULL")
+    if (o, me) in ties:
+        ties[(o, me)] = True
+        return {"ok": True, "friends": True, "name": accounts[o]["name"]}
+    ties.setdefault((me, o), False)
+    return {"ok": True, "friends": False, "name": accounts[o]["name"]}
+
+
+def friend_set(b):
+    a = session(b); o = str(b["p_name"] or "").strip().lower()
+    if not a: return bad("ERR_SESSION")
+    me = a["name"].lower()
+    if b["p_yes"] is True:
+        if ties.get((o, me)) is not False: return bad("ERR_NO_REQUEST")
+        ties[(o, me)] = True
+        return {"ok": True}
+    gone = [t for t in ((me, o), (o, me)) if t in ties]
+    for t in gone: del ties[t]
+    return {"ok": True} if gone else bad("ERR_NO_REQUEST")
+
+
 FUNCS = {"mv_room_enter": room_enter, "mv_room_beat": room_beat, "mv_room_leave": room_leave, "mv_play": play, "mv_acc_register": register, "mv_acc_login": login,
-         "mv_acc_recover": recover, "mv_acc_load": load, "mv_acc_save": save, "mv_acc_logout": logout, "mv_acc_delete": delete, "mv_board": board}
+         "mv_acc_recover": recover, "mv_acc_load": load, "mv_acc_save": save, "mv_acc_logout": logout, "mv_acc_delete": delete, "mv_board": board, "mv_friends": friends, "mv_friend_add": friend_add, "mv_friend_set": friend_set}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):

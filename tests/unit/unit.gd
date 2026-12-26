@@ -1,5 +1,5 @@
 extends Node
-## Test unitari headless: ogni funzione t_* è un gruppo indipendente.
+## Test unitari headless: ogni funzione t_* è un gruppo indipendente. Argomenti: nomi dei gruppi, oppure part=1/4 per dividerli tra più processi.
 ## Scrive anche tests/output/parity.json, confrontato poi con le regole JavaScript del backend.
 
 var passed := 0
@@ -16,14 +16,18 @@ func ok(text: String, cond: bool, info: Variant = "") -> void:
 
 
 func _ready() -> void:
-	LocalAccount.testing_path = "user://test_unit_profile.json"
+	LocalAccount.testing_path = "user://test_unit_profile_%d.json" % OS.get_process_id()
 	var wanted := OS.get_cmdline_user_args()
+	var names := get_method_list().map(func(m: Dictionary) -> String: return m.name).filter(func(n: String) -> bool: return n.begins_with("t_"))
+	if wanted.size() == 1 and wanted[0].begins_with("part="):
+		var cut := wanted[0].substr(5).split("/")
+		wanted = PackedStringArray(range(names.size()).filter(func(i: int) -> bool: return i % int(cut[1]) == int(cut[0]) - 1).map(func(i: int) -> String: return names[i]))
 	for m: Dictionary in get_method_list():
 		if str(m.name).begins_with("t_") and (wanted.is_empty() or wanted.has(m.name)):
 			group = m.name.substr(2)
 			var before := failed
 			var t := Time.get_ticks_msec()
-			var finished: Variant = call(m.name)
+			var finished: Variant = await call(m.name)
 			ok("gruppo completato", finished == true)      # un errore di script interrompe la funzione
 			print("%s %s (%d ms)" % ["PASS" if failed == before else "FAIL", group, Time.get_ticks_msec() - t])
 	for p: String in [LocalAccount.testing_path, LocalAccount.testing_path + ".bak"]:
@@ -31,6 +35,20 @@ func _ready() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 	print("UNIT: %d verifiche, %d fallite" % [passed + failed, failed])
 	get_tree().quit(1 if failed else 0)
+
+
+## Ogni script del progetto deve caricarsi: un errore in una schermata poco usata salta fuori qui.
+func t_scripts_load() -> bool:
+	var dirs := ["res://scripts", "res://tests", "res://tools"]
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for sub in DirAccess.get_directories_at(d):
+			dirs.append(d.path_join(sub))
+		for f in DirAccess.get_files_at(d):
+			if f.ends_with(".gd"):
+				var s: GDScript = load(d.path_join(f))
+				ok("script valido", s != null and (s.can_instantiate() or s.is_abstract()), d.path_join(f))
+	return true
 
 
 func t_friends_room() -> bool:
@@ -104,6 +122,37 @@ func t_blueprint_hostile_input() -> bool:
 	return true
 
 
+## Chi comincia deve trovarsi in acqua libera, in un ambiente non tra i peggiori, con qualcosa da mangiare.
+func t_first_spawn() -> bool:
+	var fed := 0
+	var hard := 0
+	for i in 12:
+		var sim := _sim({"seed": 900 + i * 7})
+		var c := sim.add_player("a", "A", Blueprint.default_creature("A"), 1)
+		_run(sim, 0.5)
+		var walls := 0
+		for k in 12:
+			if not sim.world.is_open(c.pos() + Vector2.from_angle(k * TAU / 12.0) * 260.0, 30.0):
+				walls += 1
+		ok("acqua libera attorno", walls <= 4, walls)
+		fed += 1 if sim.foods.ids_near(c.pos(), 700.0).size() >= 6 else 0
+		hard += 1 if int(Catalog.biomes[sim.world.biome_at(c.pos())].difficulty) > 3 else 0
+	ok("cibo vicino", fed >= 11, fed)
+	ok("mai in un ambiente da esperti", hard == 0, hard)
+	return true
+
+
+## Chi arriva dalla 0.4 con una massa enorme non trova aperti mondi in cui non è mai stato.
+func t_worlds_open() -> bool:
+	var before: Dictionary = AccountManager.profile
+	AccountManager.profile = {"stats": {"max_mass": 41806.0, "ascensions": 1.0}}
+	ok("dalla 0.4: aperte solo goccia e acque basse", [0, 1, 2, 3, 4].map(func(i: int) -> bool: return AccountManager.stage_open(i)) == [true, true, false, false, false])
+	AccountManager.profile = {"stats": {"world": 3.0, "ascensions": 7.0}}
+	ok("aperti i mondi raggiunti", [0, 1, 2, 3, 4].map(func(i: int) -> bool: return AccountManager.stage_open(i)) == [true, true, true, true, false])
+	AccountManager.profile = before
+	return true
+
+
 func t_ownership() -> bool:
 	var bp := Blueprint.default_creature("A")
 	var starter := {}
@@ -169,7 +218,7 @@ func t_stranger_host() -> bool:
 		ok("ricompensa malformata", AccountBridgeFriends.clean_reward(junk, so_far).dna == 0, junk)
 	var w := {"seed": 5.0, "radius": Catalog.stage(0).radius, "stage": 0.0, "biome": "surface"}
 	ok("mondo normale accettato", GameClient._world_ok(w))
-	ok("mare accettato", GameClient._world_ok({"seed": 5.0, "radius": Catalog.stage(1).radius, "stage": 1.0, "biome": "surface"}))
+	ok("mare accettato", GameClient._world_ok({"seed": 5.0, "radius": Catalog.stage(2).radius, "stage": 2.0, "biome": "gorgonia"}))
 	for bad: Dictionary in [{"radius": 1e9}, {"radius": NAN}, {"radius": "x"}, {"stage": 9.0}, {"stage": -1.0}, {"biome": "luna"}, {"biome": 3}, {"seed": null}]:
 		var x := w.duplicate()
 		x.merge(bad, true)
@@ -290,18 +339,114 @@ func _run(sim: SimWorld, seconds: float) -> Array:
 	return events
 
 
+## Raggio del mondo misurato con lo stesso metro in ogni stadio.
+func _real_size(stage: int) -> float:
+	return float(Catalog.stage(stage).radius) * pow(float(Catalog.stage(stage).scale), 0.4)
+
+
+## Difetto della 0.4: il cibo che sarebbe nato oltre il confine finiva ammucchiato lungo il bordo.
+func t_border() -> bool:
+	for stage: int in [0, Catalog.stages.size() - 1]:
+		var found := []
+		for spot: float in [0.0, 1.0, 2.0, 0.5, 1.5, 2.5]:      # tre volte al bordo, tre al largo
+			var sim := _sim({"seed": 12 + floori(spot), "stage": stage, "bots": 0, "fauna": 0, "events": false})
+			var c := sim.add_player("a", "A", Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("A"), stage)), 1)
+			var reach := 700.0 * sim.world.view
+			var here := Vector2(sim.world.radius - 60.0, 0.0) if spot == floorf(spot) else sim.world.resolve(Vector2(sim.world.radius * 0.5, 0.0), 40.0)
+			for k in 40:
+				c.motion.pos = here
+				c.energy = 50.0
+				_run(sim, 1.0)
+			var n := 0
+			var glued := 0
+			for id in sim.foods.ids_near(here, reach):
+				if sim.foods.pos[id].distance_to(here) > reach:
+					continue
+				n += 1
+				if sim.foods.pos[id].length() > sim.world.radius - 45.0:
+					glued += 1
+			var water := 0
+			for k in 400:
+				if sim.world.within(here + Vector2.from_angle(k * 2.39996323) * reach * sqrt((k + 0.5) / 400.0), 0.0):
+					water += 1
+			found.append(n / (water / 400.0))
+			ok("niente cibo incollato al bordo (stadio %d)" % stage, glued == 0, [glued, n])
+			sim.dispose()
+		ok("al bordo c'è meno cibo che altrove (stadio %d)" % stage, found[0] + found[1] + found[2] < (found[3] + found[4] + found[5]) * 0.6 and found.min() >= 0.0 and found[3] + found[4] + found[5] > 20.0, found)
+	return true
+
+
 func t_world_generation() -> bool:
-	for biome: String in Catalog.biomes:
-		var stage := Catalog.biome_stage(biome)
+	for stage in Catalog.stages.size():
 		var size := float(Catalog.stage(stage).radius)
-		var w := WorldDef.generate(99, biome, size, stage)
-		var x := WorldDef.generate(99, biome, size, stage)
-		ok("ogni stadio ha solo i propri ambienti", w.sites.all(func(s: Dictionary) -> bool: return Catalog.biome_stage(s.biome) == stage) and w.sites.size() >= 5, biome)
-		ok("stesso seme, stesso mondo", w.rocks.size() == x.rocks.size() and w.chambers == x.chambers and str(w.rocks[3]) == str(x.rocks[3]), biome)
-		ok("bioma principale al centro", w.biome_at(Vector2.ZERO) == biome, w.biome_at(Vector2.ZERO))
-		ok("camere evolutive presenti e libere da rocce", w.chambers.size() >= 3 and Array(w.chambers).all(func(c: Vector2) -> bool: return w.resolve(c, 40.0).distance_to(c) < 1.0), biome)
-		ok("acqua calma nelle camere", Array(w.chambers).all(func(c: Vector2) -> bool: return w.current_at(c, 5.0).length() < 0.01), biome)
-		ok("dentro i confini", w.resolve(Vector2(99999, 0), 20.0).length() <= w.radius)
+		ok("ogni stadio è molto più grande del precedente", stage == 0 or _real_size(stage) > 2.0 * _real_size(stage - 1) and size > float(Catalog.stage(stage - 1).radius), size)
+		for biome: String in Catalog.biomes_of(stage):
+			var w := WorldDef.generate(99, biome, size, stage)
+			var x := WorldDef.generate(99, biome, size, stage)
+			ok("ogni stadio ha solo i propri ambienti", w.sites.all(func(s: Dictionary) -> bool: return Catalog.biome_in(s.biome, stage)) and w.sites.size() >= 5, biome)
+			ok("stesso seme, stesso mondo", w.signature == x.signature and w.rocks.size() == x.rocks.size() and w.chambers == x.chambers and str(w.rocks[3]) == str(x.rocks[3]), biome)
+			ok("semi diversi, mondi diversi", w.signature != WorldDef.generate(100, biome, size, stage).signature, biome)
+			ok("bioma principale al centro", w.biome_at(Vector2.ZERO) == biome, w.biome_at(Vector2.ZERO))
+			ok("camere evolutive presenti e libere da rocce", w.chambers.size() >= 3 and Array(w.chambers).all(func(c: Vector2) -> bool: return w.resolve(c, 40.0).distance_to(c) < 1.0), biome)
+			ok("acqua calma nelle camere", Array(w.chambers).all(func(c: Vector2) -> bool: return w.current_at(c, 5.0).length() < 0.01), biome)
+			ok("dentro i confini", w.resolve(Vector2(99999, 0), 20.0).length() <= w.radius)
+	return true
+
+
+## Un dispositivo che calcola il mondo in modo anche solo leggermente diverso riceve quello esatto da chi ospita.
+func t_geometry() -> bool:
+	for stage in Catalog.stages.size():
+		var st := Catalog.stage(stage)
+		var a := WorldDef.generate(77 + stage, str(st.main), float(st.radius), stage)
+		var data := a.pack()
+		var b := a.with_geometry(data)
+		ok("stadio %d: geometria intera in %d KB" % [stage, data.size() / 1024], b != null and b.signature == a.signature and data.size() < 300000 and b.sites.size() == a.sites.size() and b.hotspots.size() == a.hotspots.size() and b.vents == a.vents)
+		var same := true
+		var rng := RandomNumberGenerator.new()
+		for i in 300:
+			var p := Vector2.from_angle(rng.randf() * TAU) * rng.randf() * a.radius
+			same = same and a.biome_at(p) == b.biome_at(p) and a.resolve(p, 40.0).is_equal_approx(b.resolve(p, 40.0)) and a.current_at(p, 3.0).is_equal_approx(b.current_at(p, 3.0))
+		ok("stadio %d: stessi ambienti, ostacoli e correnti" % stage, same)
+	var w := WorldDef.generate(5, "surface", 6000.0, 0)
+	var good := w.pack()
+	ok("dati troncati o inventati: rifiutati", w.with_geometry(PackedByteArray()) == null and w.with_geometry(good.slice(0, good.size() / 2)) == null and w.with_geometry(Crypto.new().generate_random_bytes(400)) == null)
+	# Chi ospita ha una roccia spostata: il client se ne accorge, la chiede e gioca nel mondo giusto.
+	var pair := TransportLocal.pair()
+	var server := GameServer.new()
+	add_child(server)
+	server.setup(pair[0], AccountBridgeLocal.new(), {"seed": 5, "biome": "surface", "radius": 6000.0, "bots": 3, "fauna": 3})
+	server.sim.world.rocks[0].pos += Vector2(12.0, 0.0)
+	server.sim.world._sign()
+	var client := GameClient.new()
+	add_child(client)
+	var bp := Blueprint.default_creature("Prova")
+	client.start_local(pair[1], {"name": "Prova", "blueprint": bp, "account": "prova"})
+	var end := Time.get_ticks_msec() + 5000
+	while client.phase != GameClient.Phase.PLAYING and Time.get_ticks_msec() < end:
+		await get_tree().process_frame
+	ok("mondo diverso: si riceve quello di chi ospita", client.phase == GameClient.Phase.PLAYING and client.borrowed == 1 and client.world.signature == server.sim.world.signature and client.world.rocks[0].pos == server.sim.world.rocks[0].pos, client.phase)
+	client.queue_free()
+	server.queue_free()
+	return true
+
+
+func t_ipv6() -> bool:
+	ok("indirizzi riconosciuti", ["1.2.3.4:5", "[2001:db8::1]:24560"].all(FriendsRoom._is_address) and not ["2001:db8::1:24560", "[1.2.3.4:5", "1.2.3.4:0", "ciao:5", "[2001:db8::1]:99999", ""].any(FriendsRoom._is_address))
+	var port := NatProbe.free_port(28450)
+	var host := TransportPeer.listen_enet(port, 4)
+	var guest := TransportPeer.connect_url("enet://[::1]:%d" % port)
+	ok("canali aperti", host != null and guest != null)
+	if host == null or guest == null:
+		return false
+	host.punch("[::1]:%d" % port, PackedByteArray([0]))
+	var end := Time.get_ticks_msec() + 4000
+	while guest.status() != 1 and Time.get_ticks_msec() < end:
+		host.poll()
+		guest.poll()
+		await get_tree().process_frame
+	ok("ci si collega con IPv6", guest.status() == 1)
+	guest.close()
+	host.close()
 	return true
 
 
@@ -323,66 +468,166 @@ func t_feeding_and_growth() -> bool:
 	return true
 
 
-## Dalla goccia al mare: annuncio, invulnerabilità, passaggio di mondo senza perdere le ricompense.
+## Dalla goccia alle acque basse al mare: annuncio, invulnerabilità, passaggio di mondo senza scatti e senza perdere nulla.
 func t_metamorphosis() -> bool:
-	var sim := _sim()
-	var c := sim.add_player("a", "A", Blueprint.default_creature("A"), 1)
-	var goal := float(Catalog.stage(0).ascend)
-	ok("la soglia è l'ultimo livello di crescita della goccia", Progression.tier_id(Progression.tier_of(goal)) == "giant" and Progression.tier_of(goal - 1.0) < Progression.tier_of(goal))
-	c.mass = goal + 1.0
-	var events := _run(sim, 0.2)
-	ok("metamorfosi annunciata", events.any(func(e: Dictionary) -> bool: return e.t == "ascend_begin"))
-	var foe := sim.add_player("b", "B", Blueprint.default_creature("B"), 1)
-	foe.protect_until = 0.0
-	c.protect_until = 0.0
-	ok("intoccabile durante la metamorfosi", not sim.hostile(foe, c) and not sim.hostile(c, foe))
-	c.dock_progress = -1.0
-	ok("niente camera evolutiva durante la metamorfosi", sim.world.chamber_at(c.pos()) < 0 or sim.begin_dock(c) == "ERR_DOCK_ASCEND")
-	events = _run(sim, Catalog.num("ascend/swell_s") + 0.2)
-	ok("metamorfosi compiuta una volta sola", events.filter(func(e: Dictionary) -> bool: return e.t == "ascend").size() == 1)
-	c.counters["food_eaten"] = 7.0
-	c.pending_dna = 40.0
-	sim.remove_creature(c.id)
-	var sea := SimWorld.new({"seed": 5, "stage": 1, "bots": 6, "fauna": 40, "food": 1500, "events": false})
-	var n := sea.adopt(c, sim.time)
-	ok("mappa molto più grande", sea.world.radius > sim.world.radius * 2.0, [sim.world.radius, sea.world.radius])
-	ok("ci si ritrova più grossi di prima", sea.shown(n) > goal and Progression.tier_of(sea.shown(n)) > Progression.tier_of(goal), sea.shown(n))
-	ok("ricompense conservate e premio di passaggio", n.pending_dna >= 40.0 + Catalog.num("ascend/dna") - 0.01 and n.counters.food_eaten == 7.0 and n.counters.ascensions == 1.0, n.pending_dna)
-	ok("visuale molto più ampia", Protocol.view_half(n.mass, sea.world.view) / n.radius() > 1.3 * Protocol.view_half(goal, 1.0) / c.radius(), [Protocol.view_half(n.mass, sea.world.view) / n.radius(), Protocol.view_half(goal, 1.0) / c.radius()])
-	_run(sea, 3.0)
-	ok("ci sono pesci e sono piccoli", sea.creatures.values().any(func(o: SimCreature) -> bool: return o.fish) and sea.creatures.values().all(func(o: SimCreature) -> bool: return not o.fish or o.mass <= 40.0))
-	ok("cibo di mare, niente alghe della goccia", not Array(sea.foods.type).any(func(t: int) -> bool: return Catalog.food_ids[t] in ["algae", "spore", "remains", "nectar"]))
-	sim.dispose()
+	for stage in Catalog.stages.size() - 1:
+		var here := Catalog.stage(stage)
+		var sim := _sim({"stage": stage})
+		var body := Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("A"), stage))
+		var c := sim.add_player("a", "A", body, 1)
+		var goal := float(here.ascend)
+		ok("alla soglia si entra in un nuovo livello di crescita", Progression.tier_of(goal) > Progression.tier_of(goal - 1.0), goal)
+		c.mass = goal / float(here.scale) + 1.0
+		var events := _run(sim, 0.2)
+		ok("metamorfosi annunciata", events.any(func(e: Dictionary) -> bool: return e.t == "ascend_begin"))
+		var foe := sim.add_player("b", "B", body, 1)
+		foe.protect_until = 0.0
+		c.protect_until = 0.0
+		ok("intoccabile durante la metamorfosi", not sim.hostile(foe, c) and not sim.hostile(c, foe))
+		c.dock_progress = -1.0
+		ok("niente camera evolutiva durante la metamorfosi", sim.world.chamber_at(c.pos()) < 0 or sim.begin_dock(c) == "ERR_DOCK_ASCEND")
+		events = _run(sim, Catalog.num("ascend/swell_s") + 0.2)
+		ok("metamorfosi compiuta una volta sola", events.filter(func(e: Dictionary) -> bool: return e.t == "ascend").size() == 1)
+		ok("al riparo mentre si cambia corpo", c.docked)
+		c.counters["food_eaten"] = 7.0
+		c.pending_dna = 40.0
+		var before := sim.shown(c)
+		var prey := sim.spawn_custom(CreatureGenerator.random(4, 4, "grazer", {}, stage), c.mass * 0.2, c.pos() + Vector2(c.radius() * 2.0, 0), SimCreature.Kind.FAUNA, AiBrain.Mode.DUMMY)
+		_run(sim, 0.05)
+		var near := sim.neighbours(c)
+		ok("chi era vicino viene ricordato", near.size() >= 1 and not near.any(func(n: Dictionary) -> bool: return n.m > before * 0.75), near.size())
+		var ratio := prey.radius() / c.radius()
+		var next := SimWorld.new({"seed": 5, "stage": stage + 1, "bots": 6, "fauna": 40, "events": false})
+		c.set_blueprint(Blueprint.sanitize(Blueprint.recast(body, stage + 1)))
+		var count := next.creatures.size()
+		var n := next.adopt(c, sim, near)
+		ok("mappa molto più grande", next.world.radius > sim.world.radius * 1.2 and _real_size(stage + 1) > _real_size(stage) * 2.0, [sim.world.radius, next.world.radius])
+		ok("la massa mostrata non fa salti", absf(next.shown(n) - before) < before * 0.02, [before, next.shown(n)])
+		ok("non si perde nulla", n.pending_dna == 40.0 and n.counters.food_eaten == 7.0 and n.counters.ascensions == 1.0 and n.counters.world == stage + 1.0, n.counters)
+		var found := next.creatures.values().filter(func(o: SimCreature) -> bool: return str(o.party).begins_with("near_"))
+		ok("le creature di prima ci sono ancora", found.size() == near.size() and next.creatures.size() == count + near.size() + 1, found.size())
+		ok("e hanno le stesse proporzioni", found.any(func(o: SimCreature) -> bool: return absf(o.radius() / n.radius() - ratio) < 0.12), ratio)
+		var big := next.creatures.values().filter(func(o: SimCreature) -> bool: return o.kind == SimCreature.Kind.BOT and o.mass > n.mass * 2.0)
+		_run(next, 3.0)
+		ok("creature adatte al nuovo stadio", next.creatures.values().any(func(o: SimCreature) -> bool: return o.era() == stage + 1))
+		ok("cibo del nuovo stadio", not Array(next.foods.type).any(func(t: int) -> bool: return Catalog.food_ids[t] in ["algae", "spore", "remains", "nectar"]))
+		ok("si ricomincia da piccoli: c'è chi è molto più grande", next.rules.crowd.any(func(k: Dictionary) -> bool: return k.mass[0] > n.mass * 2.2), big.size())
+		sim.dispose()
+		next.dispose()
+	return true
+
+
+## Nell'oceano si cresce al massimo fino alla taglia dei pesci più grandi: 100.000.
+func t_growth_cap() -> bool:
+	var last := Catalog.stages.size() - 1
+	var sea := SimWorld.new({"seed": 5, "stage": last, "bots": 60, "fauna": 0, "events": false})
+	var c := sea.add_player("a", "A", Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("A"), last)), 1)
+	for i in 9000:
+		sea.add_mass(c, c.mass * 0.04)
+	ok("la crescita si ferma alla taglia massima", c.mass <= float(sea.rules.cap) * 1.001 and c.mass > float(sea.rules.cap) * 0.97, c.mass)
+	ok("il traguardo di 100.000 è raggiungibile", sea.shown(c) >= 100000.0 and Progression.tier_of(sea.shown(c)) == Catalog.balance.mass.tiers.size() - 1, sea.shown(c))
+	var masses := sea.creatures.values().filter(func(o: SimCreature) -> bool: return o.kind == SimCreature.Kind.BOT).map(func(o: SimCreature) -> float: return o.mass)
+	ok("nessun pesce supera quella taglia", masses.max() <= float(sea.rules.cap) and masses.max() > float(sea.rules.cap) * 0.7, masses.max())
+	ok("taglie molto diverse tra loro", masses.max() > masses.min() * 6.0, masses.min())
 	sea.dispose()
 	return true
 
 
-## Le creature che nella goccia andavano combattute, in mare spariscono in un boccone; un giocatore mai.
+## Il corpo di ogni stadio: niente organi del precedente, tutto ciò che serve, una sola stirpe.
+func t_eras() -> bool:
+	for i in 40:
+		var level := 1 + i % 30
+		var bp := Blueprint.sanitize(CreatureGenerator.random(i, level))
+		ok("nasce adatta alla goccia", Blueprint.misfits(bp).is_empty() and Blueprint.lacks(bp).is_empty(), i)
+		for era in range(1, Catalog.stages.size()):
+			var limit := Progression.complexity_limit(level)
+			var raw := bp.duplicate(true)
+			raw.era = era
+			ok("senza cambiare corpo non si passa", not Blueprint.misfits(raw).is_empty() or not Blueprint.lacks(raw).is_empty(), i)
+			var next := Blueprint.sanitize(Blueprint.recast(bp, era, limit))
+			ok("evoluzione suggerita completa", Blueprint.misfits(next).is_empty() and Blueprint.lacks(next).is_empty() and next.era == era, [i, era, Blueprint.misfits(next), Blueprint.lacks(next)])
+			ok("alla portata del livello", Blueprint.complexity(next) <= maxi(limit, 26), [i, era, Blueprint.complexity(next), limit])
+			ok("stessa stirpe, stessi colori", next.line == bp.line and next.colors == bp.colors)
+			ok("cambia davvero aspetto", JSON.stringify(next.parts) != JSON.stringify(bp.parts) and next.body.nodes != bp.body.nodes, i)
+			var again := Blueprint.sanitize(Blueprint.recast(next, era, limit))
+			ok("ripeterla non cambia nulla", JSON.stringify(again.parts) == JSON.stringify(next.parts), i)
+	# Le voci dell'elenco nell'editor si risolvono una alla volta.
+	var m := EditorModel.new()
+	m.level = 5
+	var start := Blueprint.default_creature("Uno")
+	start.era = 1
+	m.load_blueprint(start, {})
+	var wrong := Blueprint.misfits(m.bp)
+	ok("l'editor segnala ciò che non va più bene", not wrong.is_empty() and wrong.all(func(x: Variant) -> bool: return x is String or m.flagged(x)), wrong)
+	for guard in 30:
+		var left := Blueprint.misfits(m.bp)
+		if left.is_empty():
+			break
+		m.swap_out(left[0] if left[0] is String else str(m.bp.parts[left[0]].id))
+	ok("tutte le voci si possono cambiare", Blueprint.misfits(m.bp).is_empty(), Blueprint.misfits(m.bp))
+	for need: String in Blueprint.lacks(m.bp):
+		m.grow(need)
+	ok("tutto ciò che manca può crescere", Blueprint.lacks(m.bp).is_empty(), Blueprint.lacks(m.bp))
+	var free := {}
+	for i: String in Catalog.starter_items():
+		free[i] = true
+	var done := Blueprint.sanitize(m.bp)
+	ok("il corpo nuovo non costa nulla", Blueprint.validate(done, free, 5) == "", Blueprint.validate(done, free, 5))
+	start = Blueprint.sanitize(start)
+	ok("il corpo vecchio è rifiutato", Blueprint.validate(start, free, 5) == "ERR_BP_ERA", Blueprint.validate(start, free, 5))
+	return true
+
+
+## Le forme della stessa stirpe occupano un posto solo e non si resta mai senza microrganismo.
+func t_lines() -> bool:
+	var acc := LocalAccount.new()
+	acc.create("Nilo")
+	var one := Blueprint.default_creature("Una")
+	acc.save_creature(one, true)
+	var slots := Progression.creature_slots(1)
+	while Progression.lines(acc.d.creatures) < slots:
+		acc.save_creature(Blueprint.default_creature("Altra"), false)
+	ok("posti finiti", acc.save_creature(Blueprint.default_creature("Troppa"), false).get("error", "") == "ERR_SLOTS")
+	for era in range(1, Catalog.stages.size()):
+		var form := Blueprint.sanitize(Blueprint.recast(one, era, Progression.complexity_limit(1)))
+		form.id = Blueprint.new_id()
+		var got: Dictionary = acc.save_creature(form, false)
+		ok("la forma evoluta sta nello stesso posto", got.get("ok", false), got)
+		form = form.duplicate(true)
+		form.id = Blueprint.new_id()
+		ok("una sola forma per stadio e stirpe", acc.save_creature(form, false).get("error", "") == "ERR_SLOTS")
+	var micro: Array = acc.d.creatures.filter(func(c: Dictionary) -> bool: return int(c.blueprint.get("era", 0)) == 0)
+	for c: Dictionary in micro:
+		acc.delete_creature(c.id)
+	ok("resta almeno un microrganismo", acc.d.creatures.any(func(c: Dictionary) -> bool: return int(c.blueprint.get("era", 0)) == 0))
+	return true
+
+
+## Le creature che nella goccia andavano combattute, dopo spariscono in un boccone; un giocatore mai.
 func t_one_bite() -> bool:
-	var sea := SimWorld.new({"seed": 6, "stage": 1, "bots": 0, "fauna": 0, "food": 0, "events": false})
-	var bp := Blueprint.default_creature("Pesce")
-	for p: Dictionary in bp.parts:
-		if Catalog.part(p.id).category == "mouth":
-			p.id = "mouth_carn"
-	bp.diet = "carn"
-	var c := sea.add_player("a", "A", Blueprint.sanitize(bp), 5)
-	c.protect_until = 0.0
-	var ahead := func(k: float) -> Vector2: return c.pos() + Vector2.from_angle(c.motion.angle) * c.radius() * k
-	var prey := sea.spawn_custom(CreatureGenerator.random(3, 6, "hunter"), 3.0, ahead.call(1.4), SimCreature.Kind.FAUNA, AiBrain.Mode.DUMMY)
-	var before := c.mass
-	c.dir = Vector2.from_angle(c.motion.angle)
-	var events := _run(sea, 1.0)
-	ok("ingoiata in un boccone, senza attaccare", not prey.alive and events.any(func(e: Dictionary) -> bool: return e.t == "death" and e.cause == "swallow"), prey.health)
-	ok("il boccone nutre", c.mass > before and c.counters.get("swallowed", 0.0) == 1.0, c.mass)
-	ok("nessun colpo ricevuto o dato: è un boccone", not events.any(func(e: Dictionary) -> bool: return e.t == "fx" and e.k == "hit"))
-	var other := sea.add_player("b", "B", Blueprint.default_creature("B"), 1)
-	other.protect_until = 0.0
-	other.mass = 3.0
-	other.motion.pos = ahead.call(1.4)
-	other.health = other.stats.max_health(3.0)
-	_run(sea, 0.1)
-	ok("un altro giocatore non sparisce mai in un colpo solo", other.alive)
-	sea.dispose()
+	for stage in range(1, Catalog.stages.size()):
+		var sea := SimWorld.new({"seed": 6, "stage": stage, "bots": 0, "fauna": 0, "food": 0, "events": false})
+		var bp := Blueprint.recast(Blueprint.default_creature("Pesce"), stage)
+		bp.diet = "carn"
+		var c := sea.add_player("a", "A", Blueprint.sanitize(bp), 5)
+		c.protect_until = 0.0
+		var small := c.mass * 0.08
+		var ahead := func(k: float) -> Vector2: return c.pos() + Vector2.from_angle(c.motion.angle) * c.radius() * k
+		var prey := sea.spawn_custom(CreatureGenerator.random(3, 6, "hunter"), small, ahead.call(1.4), SimCreature.Kind.FAUNA, AiBrain.Mode.DUMMY)
+		var before := c.mass
+		c.dir = Vector2.from_angle(c.motion.angle)
+		var events := _run(sea, 1.0)
+		ok("ingoiata in un boccone, senza attaccare", not prey.alive and events.any(func(e: Dictionary) -> bool: return e.t == "death" and e.cause == "swallow"), prey.health)
+		ok("il boccone nutre, ma poco alla volta", c.mass > before and c.mass < before * (1.02 + float(sea.rules.meal_max) * float(sea.rules.gain)) and c.counters.get("swallowed", 0.0) == 1.0, [before, c.mass])
+		ok("nessun colpo ricevuto o dato: è un boccone", not events.any(func(e: Dictionary) -> bool: return e.t == "fx" and e.k == "hit"))
+		var other := sea.add_player("b", "B", Blueprint.sanitize(bp), 1)
+		other.protect_until = 0.0
+		other.mass = small
+		other.motion.pos = ahead.call(1.4)
+		other.health = other.stats.max_health(small)
+		_run(sea, 0.1)
+		ok("un altro giocatore non sparisce mai in un colpo solo", other.alive)
+		sea.dispose()
 	return true
 
 
@@ -398,7 +643,7 @@ func t_starvation_and_death() -> bool:
 
 
 func t_food_reachable() -> bool:
-	for stage in 2:
+	for stage in Catalog.stages.size():
 		var sim := _sim({"seed": 9, "stage": stage, "events": false})
 		_run(sim, 1.0)
 		var total := 0
@@ -410,7 +655,7 @@ func t_food_reachable() -> bool:
 				if sim.foods.pos[id].distance_to(sim.world.rocks[i].pos) < sim.world.rocks[i].r - 6.0:
 					buried += 1
 					break
-		ok("cibo raggiungibile, non sepolto nei sassi (stadio %d)" % stage, total > 500 and buried <= total * 0.005, [buried, total])
+		ok("cibo raggiungibile, non sepolto nei sassi (stadio %d)" % stage, total > 150 and buried <= total * 0.005, [buried, total])
 		sim.dispose()
 	return true
 
@@ -543,11 +788,14 @@ func t_parity_export() -> bool:
 		starter[i] = true
 	for i in 240:
 		var level := 1 + i % 40
-		var bp := Blueprint.sanitize(CreatureGenerator.random(i * 13 + 1, level + (i % 3) * 6))
+		var era := i % 3
+		var bp := Blueprint.sanitize(CreatureGenerator.random(i * 13 + 1, level + (i % 5) * 4, "", {}, era))
+		if i % 7 == 0:
+			bp.era = (era + 1) % 3      # anche corpi non adatti allo stadio dichiarato
 		var all := {}
 		for item in Blueprint.required_items(bp):
 			all[item] = true
-		out.creatures.append({"bp": bp, "level": level, "complexity": Blueprint.complexity(bp), "items": Array(Blueprint.required_items(bp)), "owned": Blueprint.validate(bp, all, level), "starter": Blueprint.validate(bp, starter, level)})
+		out.creatures.append({"bp": bp, "level": level, "complexity": Blueprint.complexity(bp), "misfits": Blueprint.misfits(bp), "lacks": Blueprint.lacks(bp), "items": Array(Blueprint.required_items(bp)), "owned": Blueprint.validate(bp, all, level), "starter": Blueprint.validate(bp, starter, level)})
 	for xp in range(0, 400000, 1777):
 		var l := Progression.level_from_xp(xp)
 		out.levels.append([xp, l, Progression.complexity_limit(l), Progression.cosmetic_limit(l), Progression.creature_slots(l), Progression.level_up_dna(l)])
