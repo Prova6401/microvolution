@@ -72,3 +72,9 @@ p99 tra 8,3 e 14,6 ms. Un passo di simulazione dura in media 3,7 – 6,3 – 6,0
 
 ## Mai provato
 `/play` su un iPhone, APK su un telefono (da noi), app su un Mac, telefono e PC nella stessa partita, giocatori in case diverse, UPnP su un router reale, IPv6 tra reti diverse, Rivali con più persone, audio dalle casse, controller, `postgres_001_init.sql`, Dockerfile.
+
+## Pipeline iOS sperimentale (26/12/2026)
+- Validazione locale del file YAML, sintassi Bash e blocchi Python: riuscita.
+- Eseguita la trasformazione temporanea del preset iOS su una copia del file della 0.5.2: verificato che i preset precedenti e successivi restano invariati.
+- File caricato su main, letto nuovamente e confrontato; GitHub indica il nuovo workflow come attivo.
+- **Non eseguiti:** compilazione macOS/Xcode, test di parità su Godot, produzione dell'IPA, firma, installazione e prove su iPhone/iPad. La precedente esecuzione Actions personalizzata era bloccata per un problema di fatturazione dell'account.
