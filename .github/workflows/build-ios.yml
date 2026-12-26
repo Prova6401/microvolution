@@ -12,9 +12,11 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 40
     env:
+      # Godot 4.7.2's prebuilt iOS template links symbols from the iOS 26 SDK.
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       GODOT_VERSION: '4.7.2'
       GODOT_EDITOR_SHA256: c58a24e31d720be9d62f60cb5627c4e695fb72f21b0cfe1bc9ccaa9a3b3ba63e
       GODOT_TEMPLATES_SHA256: f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011
@@ -29,7 +31,9 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
+          SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iPhoneOS SDK: $SDK_VERSION"
+          test "${SDK_VERSION%%.*}" -ge 26
           WORK="$RUNNER_TEMP/microvolution-ios"
           mkdir -p "$WORK" "$WORK/export" "$WORK/artifacts"
           BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
