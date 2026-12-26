@@ -78,3 +78,8 @@ p99 tra 8,3 e 14,6 ms. Un passo di simulazione dura in media 3,7 – 6,3 – 6,0
 - Eseguita la trasformazione temporanea del preset iOS su una copia del file della 0.5.2: verificato che i preset precedenti e successivi restano invariati.
 - File caricato su main, letto nuovamente e confrontato; GitHub indica il nuovo workflow come attivo.
 - **Non eseguiti:** compilazione macOS/Xcode, test di parità su Godot, produzione dell'IPA, firma, installazione e prove su iPhone/iPad. La precedente esecuzione Actions personalizzata era bloccata per un problema di fatturazione dell'account.
+
+### Primo tentativo iOS su fork, 26/12/2026
+- Run [52019298412](https://github.com/Prova6401/microvolution/actions/runs/52019298412): download di Godot e template, preset CI, importazione risorse, test di parità ed esportazione del progetto Xcode riusciti.
+- Archiviazione fallita (exit 65) durante il collegamento ARM64 con Xcode 16.4 / SDK iOS 18.5: simboli nativi di Metal/CoreAnimation non disponibili nel vecchio SDK. Nessun IPA prodotto.
+- Workflow aggiornato a runner macOS 26 e Xcode 26.6 (SDK iOS 26); nuovo tentativo ancora da eseguire.
