@@ -156,7 +156,8 @@ jobs:
           print("Bundle, piattaforma, eseguibile e dati verificati.")
           PY
           EXE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")
-          xcrun lipo -verify_arch arm64 "$APP/$EXE"
+          xcrun lipo "$APP/$EXE" -verify_arch arm64
+          xcrun lipo "$APP/$EXE" -archs
           mkdir -p "$IOS_WORK/Payload"
           ditto "$APP" "$IOS_WORK/Payload/MICROVOLUTION.app"
           OUT="$IOS_WORK/artifacts/MICROVOLUTION.ipa"
