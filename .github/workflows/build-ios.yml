@@ -1,0 +1,178 @@
+name: Microvolution iOS (IPA senza firma)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      GODOT_VERSION: '4.7.2'
+      GODOT_EDITOR_SHA256: c58a24e31d720be9d62f60cb5627c4e695fb72f21b0cfe1bc9ccaa9a3b3ba63e
+      GODOT_TEMPLATES_SHA256: f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verifica toolchain e scarica Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          WORK="$RUNNER_TEMP/microvolution-ios"
+          mkdir -p "$WORK" "$WORK/export" "$WORK/artifacts"
+          BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          PREFIX="Godot_v${GODOT_VERSION}-stable"
+          curl -fL --retry 3 "$BASE/${PREFIX}_macos.universal.zip" -o "$WORK/godot.zip"
+          curl -fL --retry 3 "$BASE/${PREFIX}_export_templates.tpz" -o "$WORK/templates.tpz"
+          printf '%s  %s\n' "$GODOT_EDITOR_SHA256" "$WORK/godot.zip" | shasum -a 256 -c -
+          printf '%s  %s\n' "$GODOT_TEMPLATES_SHA256" "$WORK/templates.tpz" | shasum -a 256 -c -
+          ditto -x -k "$WORK/godot.zip" "$WORK/editor"
+          unzip -p "$WORK/templates.tpz" templates/ios.zip > "$WORK/ios.zip"
+          unzip -tq "$WORK/ios.zip"
+          GODOT="$WORK/editor/Godot.app/Contents/MacOS/Godot"
+          "$GODOT" --version | tee "$WORK/godot-version.txt"
+          grep -F "${GODOT_VERSION}.stable" "$WORK/godot-version.txt"
+          echo "GODOT=$GODOT" >> "$GITHUB_ENV"
+          echo "IOS_WORK=$WORK" >> "$GITHUB_ENV"
+
+      - name: Configura Node per i test
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Configura il preset iOS solo nella copia CI
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          path = Path("export_presets.cfg")
+          text = path.read_text(encoding="utf-8")
+          preset_id = None
+          for candidate in re.finditer(r'(?ms)^\[preset\.(\d+)\]\s*\n(.*?)(?=^\[|\Z)', text):
+              if re.search(r'^name="iOS"$', candidate.group(2), re.M) and re.search(r'^platform="iOS"$', candidate.group(2), re.M):
+                  preset_id = candidate.group(1)
+                  break
+          if preset_id is None:
+              raise SystemExit("Preset iOS mancante")
+
+          pattern = rf'(?ms)(^\[preset\.{preset_id}\.options\]\n)(.*?)(?=^\[|\Z)'
+          match = re.search(pattern, text)
+          if match is None:
+              raise SystemExit("Opzioni del preset iOS mancanti")
+          version = re.search(r'^config/version="([^"]+)"', Path("project.godot").read_text(encoding="utf-8"), re.M)
+          if version is None:
+              raise SystemExit("Versione del gioco mancante")
+          # Godot 4.7 richiede un valore non vuoto anche per il solo progetto.
+          # Questo segnaposto non e' un Team ID reale e non viene usato per firmare.
+          options = {
+              "application/app_store_team_id": '"0000000000"',
+              "application/export_project_only": "true",
+              "application/bundle_identifier": '"com.cronogames.microvolution"',
+              "application/short_version": f'"{version.group(1)}"',
+              "application/version": f'"{os.environ["GITHUB_RUN_NUMBER"]}"',
+              "application/targeted_device_family": "2",
+              "application/code_sign_identity_release": '"-"',
+              "architectures/arm64": "true",
+              "custom_template/release": f'"{os.environ["IOS_WORK"]}/ios.zip"',
+              "custom_template/debug": f'"{os.environ["IOS_WORK"]}/ios.zip"',
+          }
+          body = match.group(2).rstrip()
+          for key, value in options.items():
+              key_pattern = rf'(?m)^{re.escape(key)}=.*$'
+              if re.search(key_pattern, body):
+                  body = re.sub(key_pattern, lambda _: f"{key}={value}", body)
+              else:
+                  body += f"\n{key}={value}"
+          text = text[:match.start(2)] + body + "\n\n" + text[match.end(2):]
+          path.write_text(text, encoding="utf-8")
+          PY
+
+      - name: Importa risorse ed esporta il progetto Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path "$GITHUB_WORKSPACE" --editor --import 2>&1 | tee "$IOS_WORK/import.log"
+          mkdir -p tests/output
+          python3 tools/gd.py --limit 120 -- res://tests/unit/unit.tscn -- t_parity_export
+          node tests/unit/parity.mjs
+          "$GODOT" --headless --path "$GITHUB_WORKSPACE" --export-release "iOS" "$IOS_WORK/export/MICROVOLUTION.ipa" 2>&1 | tee "$IOS_WORK/export.log"
+          test -f "$IOS_WORK/export/MICROVOLUTION.xcodeproj/project.pbxproj"
+
+      - name: Compila nativamente per dispositivi iOS ARM64
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project "$IOS_WORK/export/MICROVOLUTION.xcodeproj" \
+            -scheme MICROVOLUTION \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$IOS_WORK/MICROVOLUTION.xcarchive" \
+            -derivedDataPath "$IOS_WORK/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            archive 2>&1 | tee "$IOS_WORK/xcodebuild.log"
+
+      - name: Crea e controlla IPA da firmare con Sideloadly
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$IOS_WORK/MICROVOLUTION.xcarchive/Products/Applications/MICROVOLUTION.app"
+          test -d "$APP"
+          python3 - "$APP" <<'PY'
+          import plistlib
+          import sys
+          from pathlib import Path
+          app = Path(sys.argv[1])
+          with (app / "Info.plist").open("rb") as f:
+              info = plistlib.load(f)
+          assert info["CFBundleIdentifier"] == "com.cronogames.microvolution", info["CFBundleIdentifier"]
+          assert "iPhoneOS" in info.get("CFBundleSupportedPlatforms", []), info
+          assert {1, 2}.issubset(info.get("UIDeviceFamily", [])), info
+          assert (app / info["CFBundleExecutable"]).is_file(), "Eseguibile mancante"
+          assert any(app.rglob("*.pck")), "Dati Godot PCK mancanti"
+          print("Bundle, piattaforma, eseguibile e dati verificati.")
+          PY
+          EXE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")
+          xcrun lipo -verify_arch arm64 "$APP/$EXE"
+          mkdir -p "$IOS_WORK/Payload"
+          ditto "$APP" "$IOS_WORK/Payload/MICROVOLUTION.app"
+          OUT="$IOS_WORK/artifacts/MICROVOLUTION.ipa"
+          (cd "$IOS_WORK" && /usr/bin/zip -qry "$OUT" Payload)
+          unzip -tq "$OUT"
+          shasum -a 256 "$OUT" | sed 's@ .*/@  @' > "$IOS_WORK/artifacts/MICROVOLUTION.ipa.sha256"
+
+      - name: Carica IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: MICROVOLUTION-iOS-unsigned
+          path: ${{ runner.temp }}/microvolution-ios/artifacts/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Carica log se la compilazione fallisce
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MICROVOLUTION-iOS-build-logs
+          path: ${{ runner.temp }}/microvolution-ios/*.log
+          if-no-files-found: ignore
+          retention-days: 7
