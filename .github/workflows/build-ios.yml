@@ -2,6 +2,15 @@ name: Microvolution iOS (IPA senza firma)
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Mac virtuale per compilare (il gioco resta ARM64)'
+        type: choice
+        required: true
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-26
 
 permissions:
   contents: read
@@ -12,7 +21,7 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 40
     env:
       # Godot 4.7.2's prebuilt iOS template links symbols from the iOS 26 SDK.
