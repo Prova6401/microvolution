@@ -686,6 +686,28 @@ func tap_during_rebuild() -> void:
 	check("poi la pagina si aggiorna", not is_instance_valid(b) or SceneManager.current.page != page)
 
 
+## Uscire dalla partita riporta sempre al menu, da vivi e da morti, e si può rientrare subito.
+func run_leave() -> bool:
+	_hunter()
+	for i in 6:
+		SceneManager.go("world", {"offline": {"bots": 6, "biome": "surface"}})
+		if not check("ingresso %d" % (i + 1), await enter_world()):
+			return false
+		await roam(0.6)
+		if i % 2 == 1:
+			var w := world()
+			me().protect_until = 0.0
+			NetworkManager.server.sim._die(me(), "predation")
+			check("finestra della morte", await until(func() -> bool: return w.panel_id == "death", 6.0))
+			await key(KEY_ESCAPE)
+			await pause(0.2)
+			check("Esc non la chiude", w.panel_id == "death")
+		await leave_online()
+		if SceneManager.current_id != "menu":
+			return false
+	return true
+
+
 func run_store() -> bool:
 	OS.set_environment("MV_TEST_STORE", "android")
 	_hunter()
@@ -1018,13 +1040,20 @@ func mates_in(c: GameClient) -> int:
 
 
 func leave_online() -> void:
-	await key(KEY_ESCAPE)
-	var alone := NetworkManager.can_hold()      # chi ospita ed è rimasto solo esce senza conferma
-	await click("LEAVE_MATCH")
-	if not alone:
-		await pause(0.4)
-		await click("LEAVE_MATCH")
-	check("uscita, ritorno al menu", await screen_is("menu"))
+	var dead: bool = world() != null and world().panel_id == "death"
+	if dead:      # ucciso mentre aspettava: la pausa non c'è, si esce dalla finestra della morte
+		await click("MENU")
+	else:
+		await key(KEY_ESCAPE)
+		await pause(0.1)
+		var shown: String = world().panel_id if world() else "nessun mondo"
+		var alone := NetworkManager.can_hold()      # chi ospita ed è rimasto solo esce senza conferma
+		if not await click("LEAVE_MATCH"):
+			print("FAIL    finestra aperta: «%s»" % shown)
+		if not alone:
+			await pause(0.4)
+			await click("LEAVE_MATCH")
+	check("uscita, ritorno al menu", await screen_is("menu"), "da morto" if dead else "dalla pausa")
 
 
 func run_online_a() -> bool:

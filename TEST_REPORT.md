@@ -14,6 +14,8 @@ Versione 0.6.1, 27/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui
 | La stessa prova con la 0.6.0 sul telefono (`--older=`) | fallisce: resta da solo e apre una partita sua, come sull'iPhone dell'autore |
 | Uscita dalla partita per chi ospita, codice della 0.6.0 in un progetto isolato, 4.000 volte | il motore si chiude per errore di memoria in 4 giri su 6; gli altri 2 non finiscono |
 | La stessa con il codice nuovo | 6 giri su 6 senza errori; prova permanente `leave_host` |
+| Uscita dalla partita (`leave`): tre volte dalla pausa, tre dopo essere stati uccisi, rientrando subito | 6 su 6 tornano al menu |
+| Partita aperta con il motore finale, ospite sui dati mobili (`--open --mobile=b --no-relay --release`) | 5 giri su 6. In uno il terzo giocatore non ha trovato la pausa: causa probabile, non dimostrata, era appena stato ucciso e aveva davanti quella finestra. La prova ora gestisce anche questo caso |
 | Bordi dello schermo (`screen_edges`): iPhone che non dichiara la Dynamic Island, tacca, foro a destra e a sinistra, tablet | 8 verifiche; immagini di menu e partita guardate |
 | Tocco su un pulsante mentre la pagina si aggiorna (`store`) | con il codice della 0.6.0 va perso, ora arriva |
 | Due giocatori sul server dedicato (`online`) | falliva 2 volte su 3 sul tasto che accetta un amico; dopo la correzione del tocco 4 giri su 4 |
@@ -128,6 +130,7 @@ Provata a mano nel browser dell'app (motore Chromium, che si presenta come telef
 
 ## Pacchetti
 - Windows: installato, avviato e disinstallato. Durante la prova l'eseguibile è rimasto nella cartella dopo la disinstallazione, lanciata subito dopo aver chiuso il gioco; causa probabile, non dimostrata: il file ancora in uso.
+- 0.6.1: eseguibile Windows avviato senza finestra, uscita pulita; installatore creato ma non installato. APK, archivio Mac (due architetture) e IPA ARM64 integri, mai avviati da noi su un dispositivo.
 - Android: firma valida, archivio integro. Mac: archivio integro, due architetture. **Verificati come file. Mai avviati da noi su un telefono o su un Mac.**
 
 ## Prestazioni (GTX 1080, 1920×1080)
