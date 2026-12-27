@@ -23,7 +23,13 @@ Schermate guardate a occhio su telefono (360 e 393 punti), tablet (820) e PC: pa
 | Costa | 186 / 161 | 6,9 ms |
 | Oceano | 171 / 152 | 8,0 ms |
 
-Non eseguito nella 0.6: prove con Supabase vero (`--live`) e con l'eseguibile finale.
+Con il motore di rilascio (`builds/prove`): amicizia e party tra tre giochi 46 passaggi su 46, comandi a tocco 44 su 44.
+
+Pacchetti Windows, Mac e Android controllati come file (versione, integrità, architetture; firma verificata sull'APK leggero). Mai avviati su un telefono o un Mac.
+
+Browser (motore Chromium, schermo 740×342 con tocco): menu e ingresso in partita. Il salvataggio per giocare senza rete non si attiva nel browser dell'app, nemmeno con la pagina già pubblicata: da ricontrollare in un browser normale.
+
+Non eseguito nella 0.6: prove con Supabase vero (`--live`) e installazione su Windows.
 
 ## 0.5.2 in preparazione (stesso giorno e stesso PC)
 Il punto di appoggio è stato provato **solo nella copia locale** (`relay/local.mjs`): su Cloudflare non c'è ancora.
