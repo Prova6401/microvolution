@@ -190,7 +190,7 @@ func _start_room(options: Dictionary, open: bool) -> void:
 	_relay = {"since": Time.get_ticks_msec(), "dna": 0, "xp": 0}
 	var shown := r.code if home == "" else FriendsRoom.clean_code(home)
 	server_info = {"name": shown, "code": shown, "open": open, "coop": coop if res.role == "host" else bool(res.info.get("coop", true)), "biome": info.biome}
-	var hello := _friend_card({"name": AccountManager.profile.name, "account": AccountManager.profile.id, "discovered": AccountManager.profile.get("discovered", []), "mass": options.get("mass", -1.0), "carry": options.get("carry", {}),
+	var hello := _friend_card({"name": AccountManager.profile.name, "account": AccountManager.profile.id, "discovered": AccountManager.profile.get("discovered", []), "mass": options.get("mass", -1.0), "carry": options.get("carry", {}), "team": str(options.get("team", "")),
 		"sturdy": not OS.has_feature("mobile") and not OS.has_feature("web") and not bool(r._addr.get("sym", false)) and str(r._addr.get("pub", "")) != ""}, body)
 	if res.role == "host":
 		var pair := TransportLocal.pair()

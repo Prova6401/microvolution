@@ -20,6 +20,7 @@ def expected():
     keys |= {p + k.upper() + s for k in d("biomes") for p, s in (("BIOME_", ""), ("BIOME_", "_D"))}
     keys |= {"MISSION_" + k.upper() for k in d("missions")} | {"ACH_" + k.upper() for k in d("achievements")}
     keys |= {"AB_" + k.upper() + s for k in d("abilities") for s in ("", "_D")} | {"FOOD_" + k.upper() for k in d("foods")}
+    keys |= {"BOOST_" + k.upper() + "_D" for k, v in d("events")["boosts"].items() if isinstance(v, dict)} | {"EVENT_" + k.upper() + "_D" for k in d("events")["types"]}
     keys |= {"EVENT_" + k.upper() for k in d("events")["types"]} | {"SPEC_" + k.upper() + s for k in bal["specializations"] for s in ("", "_D")}
     keys |= {"DIET_" + k.upper() + s for k in bal["diets"] for s in ("", "_D")} | {"BRANCH_" + k.upper() for k in d("tree")} | {"TIER_" + t["id"].upper() for t in bal["mass"]["tiers"]}
     keys |= {"BPSHAPE_" + k for k in ("SPINDLE", "DROP", "ORB", "WORM", "MANTA", "HOURGLASS", "BEAN", "CLUB", "TADPOLE", "LARVA", "LANCELET", "BULKY", "EELET", "HERRING", "BREAM", "PUFFER", "PIKE", "TUNA", "EEL", "SHIELD", "PLACODERM", "LAMPREY", "LOBEFIN", "BOXFISH", "TUNNY", "SHARK", "BLUESHARK", "SUNFISH", "GROUPER")}

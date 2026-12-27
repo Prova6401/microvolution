@@ -7,29 +7,70 @@ static func title(text: String, close: Callable) -> Control:
 	return UI.hbox(UI.S3, [UI.expand(UI.label(text, "title")), UI.icon_button("close", TranslationServer.translate("CLOSE"), close, 46)])
 
 
+## Pulsante quadrato, icona sopra e testo sotto: comodo da prendere con un dito.
+static func tile(text: String, icon_name: String, action: Callable, kind: String = "normal") -> GlassButton:
+	var l := UI.label(text, "small", UI.TEXT, true)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var ic := UI.icon(icon_name, 30, UI.TEXT if kind != "normal" else UI.ACCENT)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var v := UI.vbox(6, [ic, l])
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	var b := GlassButton.new()
+	b.setup("", "", kind)
+	b.set_content(v, Vector4(8, 10, 8, 10), 20.0)
+	b.min_size(118, 92)
+	b.accessibility_name = TranslationServer.translate(text)
+	UI.expand(b)
+	b.pressed.connect(action)
+	return b
+
+
 static func pause(screen: Control) -> Control:
+	var touch := UI.touch()
 	var v := UI.vbox(UI.S3)
-	v.custom_minimum_size.x = 340
+	v.custom_minimum_size.x = 340 if not touch else 560
+	var online := not NetworkManager.can_hold()
+	var note := UI.label("PAUSE_ONLINE" if online else ("PAUSE_ALONE" if NetworkManager.is_open() else "PAUSE_OFFLINE"), "small", UI.WARN if online else UI.MUTED, true)
+	var quit := func() -> void:
+		if not online or await SceneManager.confirm("LEAVE_TITLE", "LEAVE_TEXT", "LEAVE_MATCH", true):
+			screen.leave()
+	var room := NetworkManager.kind == NetworkManager.Kind.FRIENDS and not NetworkManager.is_open()
+	if touch:
+		var go := UI.button("RESUME", "play", "primary", screen.close_panel).min_size(190, 60)
+		v.add_child(UI.hbox(UI.S3, [UI.expand(UI.vbox(2, [UI.label("PAUSE_TITLE", "title"), note])), go]))
+		if room:
+			v.add_child(room_code())
+		var g := UI.grid(3, UI.S3)
+		if NetworkManager.is_shared():
+			g.add_child(tile("PLAY_WHO", "friends", func() -> void: screen.open_panel("party")))
+		g.add_child(tile("SET_ACT_MAP", "map", func() -> void: screen.open_panel("map")))
+		g.add_child(tile("NAV_MISSIONS", "missions", func() -> void: screen.open_panel("missions")))
+		g.add_child(tile("NAV_SETTINGS", "settings", func() -> void: screen.open_panel("settings")))
+		g.add_child(tile("TOUCH_EDIT", "drag", screen.edit_touch))
+		if screen.client.mode == "sandbox":
+			g.add_child(tile("MODE_SANDBOX", "test", func() -> void: screen.open_panel("tools")))
+		if screen.back_to_editor():
+			g.add_child(tile("BACK_EDITOR", "pencil", screen.leave))
+		else:
+			g.add_child(tile("LEAVE_MATCH", "exit", quit, "danger"))
+		v.add_child(g)
+		return v
 	var t := UI.label("PAUSE_TITLE", "title")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var online := not NetworkManager.can_hold()
-	var note := UI.label("PAUSE_ONLINE" if online else ("PAUSE_ALONE" if NetworkManager.is_open() else "PAUSE_OFFLINE"), "small", UI.WARN if online else UI.MUTED, true)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(note)
-	if NetworkManager.kind == NetworkManager.Kind.FRIENDS and not NetworkManager.is_open():
+	if room:
 		v.add_child(room_code())
 	v.add_child(UI.button("RESUME", "play", "primary", screen.close_panel))
+	if NetworkManager.is_shared():
+		v.add_child(UI.button("PLAY_WHO", "friends", "normal", func() -> void: screen.open_panel("party")))
 	v.add_child(UI.button("NAV_MISSIONS", "missions", "normal", func() -> void: screen.open_panel("missions")))
 	v.add_child(UI.button("NAV_SETTINGS", "settings", "normal", func() -> void: screen.open_panel("settings")))
-	if SettingsManager.uses_touch():
-		v.add_child(UI.button("TOUCH_EDIT", "drag", "normal", screen.edit_touch))
 	if screen.back_to_editor():
 		v.add_child(UI.button("BACK_EDITOR", "pencil", "normal", screen.leave))
 	else:
-		v.add_child(UI.button("LEAVE_MATCH", "exit", "danger", func() -> void:
-			if not online or await SceneManager.confirm("LEAVE_TITLE", "LEAVE_TEXT", "LEAVE_MATCH", true):
-				screen.leave()))
+		v.add_child(UI.button("LEAVE_MATCH", "exit", "danger", quit))
 	return v
 
 
@@ -41,17 +82,13 @@ static func room_code() -> Control:
 		SceneManager.toast(TranslationServer.translate("COPIED"), "check"), 46)])
 
 
-## Pagine del menu riutilizzate in partita.
+## Pagine del menu riutilizzate in partita: il tasto per chiudere sta nella testata, sempre visibile.
 static func page(path: String, close: Callable) -> Control:
 	var p: MenuPage = (load(path) as GDScript).new()
 	p.menu = null
-	var v := UI.vbox(UI.S3)
-	UI.expand(v, true)
-	var top := UI.hbox(0, [UI.spacer(), UI.button("CLOSE", "close", "normal", close)])
-	v.add_child(p)
-	v.add_child(top)
+	p.on_close = close
 	(func() -> void: p.build()).call_deferred()
-	return v
+	return p
 
 
 static func map(client: GameClient, layer: CreatureLayer, overlay: WorldOverlay, waypoint: Vector2, picked: Callable, close: Callable) -> Control:
@@ -64,55 +101,114 @@ static func map(client: GameClient, layer: CreatureLayer, overlay: WorldOverlay,
 	m.picked.connect(func(p: Vector2) -> void:
 		m.waypoint = Vector2.INF if m.waypoint != Vector2.INF and m.waypoint.distance_to(p) < 260.0 / m._zoom else p
 		picked.call(m.waypoint))
+	var smaller := UI.icon_button("zoom_out", TranslationServer.translate("ZOOM_OUT"), func() -> void: m.zoom_by(1.0 / 1.4), 46)
+	var bigger := UI.icon_button("zoom_in", TranslationServer.translate("ZOOM_IN"), func() -> void: m.zoom_by(1.4), 46)
+	var quit := UI.icon_button("close", TranslationServer.translate("CLOSE"), close, 46)
+	if UI.touch():      # schermo basso e largo: titolo e legenda di lato, tutta l'altezza alla mappa
+		var side := UI.vbox(UI.S3, [UI.label("SET_ACT_MAP", "title")])
+		side.custom_minimum_size.x = 168
+		for l: Control in _legend():
+			side.add_child(l)
+		side.add_child(UI.spacer())
+		side.add_child(UI.label("MAP_TOUCH", "caption", UI.FAINT, true))
+		var h := UI.hbox(UI.S3, [side, m, UI.vbox(UI.S2, [quit, UI.spacer(), bigger, smaller])])
+		UI.expand(h, true)
+		return h
 	var v := UI.vbox(UI.S3)
 	UI.expand(v, true)
-	v.add_child(UI.hbox(UI.S2, [UI.expand(UI.label("SET_ACT_MAP", "title")), UI.icon_button("zoom_out", TranslationServer.translate("ZOOM_OUT"), func() -> void: m.zoom_by(1.0 / 1.4), 46), UI.icon_button("zoom_in", TranslationServer.translate("ZOOM_IN"), func() -> void: m.zoom_by(1.4), 46), UI.icon_button("close", TranslationServer.translate("CLOSE"), close, 46)]))
+	v.add_child(UI.hbox(UI.S2, [UI.expand(UI.label("SET_ACT_MAP", "title")), smaller, bigger, quit]))
 	v.add_child(m)
 	var legend := UI.flow(UI.S4)
-	for l: Array in [["chamber", "MAP_CHAMBER", UI.ACCENT], ["star", "MAP_EVENT", UI.WARN], ["skull", "EVENT_PREDATOR", UI.bad()], ["friends", "NAV_PARTY", UI.ACCENT], ["flag", "MAP_WAYPOINT", UI.WARN]]:
-		legend.add_child(UI.hbox(6, [UI.icon(l[0], 18, l[2]), UI.label(l[1], "small", UI.MUTED)]))
+	for l: Control in _legend():
+		legend.add_child(l)
 	v.add_child(legend)
 	return v
 
 
-## Party e giocatori presenti: silenzia, segnala.
-static func social(client: GameClient, close: Callable) -> Control:
+static func _legend() -> Array:
+	var dot := Panel.new()
+	dot.add_theme_stylebox_override("panel", UI.box(UI.HUMAN, 7, Color.WHITE, 2))
+	dot.custom_minimum_size = Vector2(14, 14)
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var out := [UI.hbox(6, [dot, UI.label("PLAY_WHO", "small", UI.MUTED)])]
+	for l: Array in [["chamber", "MAP_CHAMBER", UI.ACCENT], ["star", "MAP_EVENT", UI.WARN], ["skull", "EVENT_PREDATOR", UI.bad()], ["friends", "NAV_PARTY", UI.ACCENT], ["flag", "MAP_WAYPOINT", UI.WARN]]:
+		out.append(UI.hbox(6, [UI.icon(l[0], 18, l[2]), UI.label(l[1], "small", UI.MUTED)]))
+	return out
+
+
+## Chi c'è in partita: da qui si chiede l'amicizia o il party senza uscire. Dove serve, anche silenzia e segnala.
+static func social(screen: Control, close: Callable) -> Control:
+	var client: GameClient = screen.client
 	var open := NetworkManager.is_open()
-	var v := UI.vbox(UI.S3, [title("PLAY_WHO" if open else "NAV_PARTY", close)])
-	v.custom_minimum_size.x = 560
-	var mates := client.party.filter(func(m: Dictionary) -> bool: return int(m.id) != client.my_id)
+	var v := UI.vbox(UI.S3, [title("PLAY_WHO", close)])
+	v.custom_minimum_size.x = minf(620.0, screen.size.x - 100.0)
 	if not NetworkManager.is_shared():
 		v.add_child(UI.label("PARTY_ONLINE_ONLY", "body", UI.MUTED, true))
 		return v
+	var list := UI.vbox(UI.S2)
+	UI.expand(list)
 	if NetworkManager.kind == NetworkManager.Kind.FRIENDS:
-		v.add_child(UI.label("PLAY_OPEN_D", "body", UI.MUTED, true) if open else room_code())
-		v.add_child(UI.label(TranslationServer.translate("FR_HOST_IS") % (TranslationServer.translate("FR_YOU") if NetworkManager.is_host() else NetworkManager.room.host_name), "small", UI.MUTED))
+		v.add_child(UI.label("PLAY_OPEN_D", "small", UI.MUTED, true) if open else room_code())
 		if NetworkManager.is_host() and not NetworkManager.room.listed:
 			v.add_child(UI.label("FR_UNLISTED", "small", UI.WARN, true))
 	elif PartyManager.in_party():
 		v.add_child(UI.hbox(UI.S2, [UI.label("PARTY_CODE", "body", UI.MUTED), UI.label(str(PartyManager.party.get("code", "")), "heading", UI.ACCENT), UI.spacer(), UI.label(TranslationServer.translate("PARTY_BONUS_NOW") % roundi(float(Catalog.balance.party.xp_bonus.get(str(mini(client.party.size(), 5)), 0.0)) * 100.0), "small", UI.ACCENT_2)]))
-	if mates.is_empty() and not open:
-		v.add_child(UI.label("PARTY_NOBODY", "body", UI.MUTED, true))
+	var mates := client.party.filter(func(m: Dictionary) -> bool: return int(m.id) != client.my_id)
+	if not mates.is_empty():
+		var head := UI.hbox(UI.S3, [UI.expand(UI.label("NAV_PARTY", "heading"))])
+		if client.team != "":
+			head.add_child(UI.button("PARTY_LEAVE", "exit", "normal", screen.leave_party))
+		list.add_child(head)
 	for m: Dictionary in mates:
 		var muted: Array = SettingsManager.read("muted")
 		var mute := UI.icon_button("mute" if muted.has(m.a) else "volume", TranslationServer.translate("MUTE"), Callable(), 42)
 		mute.pressed.connect(func() -> void:
-			var list: Array = (SettingsManager.read("muted") as Array).duplicate()
-			if list.has(m.a):
-				list.erase(m.a)
+			var quiet: Array = (SettingsManager.read("muted") as Array).duplicate()
+			if quiet.has(m.a):
+				quiet.erase(m.a)
 			else:
-				list.append(m.a)
-			SettingsManager.write("muted", list)
-			mute.set_icon_name("mute" if list.has(m.a) else "volume"))
-		v.add_child(MenuPage.row("friends", m.n, TranslationServer.translate("PARTY_MATE_INFO") % [int(m.m), roundi(Vector2(m.x, m.y).distance_to(client.render_pos) / 10.0)], [mute] + _report(client, int(m.id), str(m.n))))
-	var players := client.people().filter(func(r: Dictionary) -> bool: return int(r.i) != client.my_id and not mates.any(func(m: Dictionary) -> bool: return int(m.id) == int(r.i)))
-	if not players.is_empty() and not open:
-		v.add_child(UI.label("MATCH_PLAYERS", "heading"))
+				quiet.append(m.a)
+			SettingsManager.write("muted", quiet)
+			mute.set_icon_name("mute" if quiet.has(m.a) else "volume"))
+		var acts := [mute] + _report(client, int(m.id), str(m.n))
+		acts.push_front(_friend(screen, {"i": m.id, "n": m.n, "st": m.get("st", client.stage)}))
+		var where := "" if int(m.get("st", client.stage)) != client.stage else "  ·  %d" % roundi(Vector2(m.x, m.y).distance_to(client.render_pos) / 10.0)
+		list.add_child(MenuPage.row("party", m.n, _points(client, m) + where, acts))
+	var players := client.people().filter(func(r: Dictionary) -> bool: return not (int(r.i) == client.my_id and int(r.get("st", client.stage)) == client.stage) and not mates.any(func(m: Dictionary) -> bool: return int(m.id) == int(r.i) and str(m.n) == str(r.n)))
+	if not players.is_empty() and not mates.is_empty():
+		list.add_child(UI.label("MATCH_PLAYERS", "heading"))
 	for r: Dictionary in players:
-		v.add_child(MenuPage.row("creature", Blueprint.clean_name(str(r.n)), TranslationServer.translate("MASS_N") % int(r.m) + ("" if int(r.get("st", client.stage)) == client.stage else "  ·  " + TranslationServer.translate("STAGE_" + str(Catalog.stage(int(r.st)).id).to_upper())), _report(client, int(r.i), str(r.n))))
-	if open and players.is_empty():
-		v.add_child(UI.label("PLAY_ALONE", "body", UI.MUTED, true))
+		var acts := _report(client, int(r.i), str(r.n))
+		if NetworkManager.kind == NetworkManager.Kind.FRIENDS:
+			acts.push_front(_ask(screen, "party", r, "party", "ASK_PARTY"))
+			acts.push_front(_friend(screen, r))
+		list.add_child(MenuPage.row("profile", Blueprint.clean_name(str(r.n)), _points(client, r), acts, UI.HUMAN.lightened(0.25)))
+	if players.is_empty() and mates.is_empty():
+		list.add_child(UI.empty_state("friends", "PLAY_ALONE" if NetworkManager.kind == NetworkManager.Kind.FRIENDS else "PARTY_NOBODY"))
+	var s := UI.scroll(list)
+	var rows := players.size() + mates.size()
+	s.custom_minimum_size.y = clampf(rows * 78.0 + (90.0 if not mates.is_empty() else 20.0), 150.0, maxf(screen.size.y - (210.0 if UI.touch() else 330.0), 160.0))
+	v.add_child(s)
 	return v
+
+
+static func _points(client: GameClient, r: Dictionary) -> String:
+	var st := int(r.get("st", client.stage))
+	return TranslationServer.translate("POINTS_N") % LocalizationManager.number(float(r.m)) + ("" if st == client.stage else "  ·  " + TranslationServer.translate("STAGE_" + str(Catalog.stage(st).id).to_upper()))
+
+
+static func _friend(screen: Control, r: Dictionary) -> Control:
+	if AccountManager.friends.friends.any(func(f: Dictionary) -> bool: return str(f.name) == str(r.n)):
+		return UI.chip("ASK_IS_FRIEND", "check", UI.good())
+	return _ask(screen, "friend", r, "user_plus", "ASK_FRIEND")
+
+
+static func _ask(screen: Control, kind: String, r: Dictionary, icon_name: String, text: String) -> Control:
+	if screen.asked(kind, r):
+		return UI.chip("ASK_WAITING", "clock", UI.MUTED)
+	var b := UI.button(text, icon_name, "normal", func() -> void: screen.ask(kind, r))
+	b.set_padding(Vector4(14, 8, 16, 8))
+	return b
 
 
 ## Le segnalazioni arrivano a qualcuno solo su un server dedicato: tra giocatori il tasto non c'è.
@@ -131,18 +227,21 @@ static func _report(client: GameClient, id: int, who: String) -> Array:
 static func death(e: Dictionary, before: Dictionary, screen: Control) -> Control:
 	var v := UI.vbox(UI.S4)
 	v.custom_minimum_size.x = 640
+	if UI.touch():
+		v.add_theme_constant_override("separation", UI.S3)
 	var cause := ""
 	if str(e.killer) != "":
 		cause = TranslationServer.translate("DEATH_BY") % (e.killer if e.killer != "boss" else TranslationServer.translate("BOSS_NAME"))
 	else:
 		cause = TranslationServer.translate("DEATH_" + str(e.cause).to_upper())
 	var head := UI.vbox(2, [UI.label("DEATH_TITLE", "title"), UI.label(cause, "body", UI.MUTED, true)])
-	var show := CreatureDisplay.make(before.get("blueprint", {}), Vector2(150, 90))
+	var touch := UI.touch()
+	var show := CreatureDisplay.make(before.get("blueprint", {}), Vector2(150, 90 if not touch else 66))
 	show.view.modulate = Color(0.75, 0.85, 0.95, 0.75)
 	v.add_child(UI.hbox(UI.S4, [UI.expand(head), show]))
 	var big := UI.hbox(UI.S3)
 	for g: Array in [["star", "+%s XP" % LocalizationManager.number(e.xp), UI.ACCENT_2], ["dna", "+%s DNA" % LocalizationManager.number(e.dna), UI.DNA], ["trophy", TranslationServer.translate("RANK_N") % int(e.rank), UI.WARN]]:
-		var p := UI.panel(UI.Glass.CLEAR, 14, 16)
+		var p := UI.panel(UI.Glass.CLEAR, 14 if not touch else 9, 16)
 		var l := UI.label(g[1], "heading", g[2])
 		p.add_child(UI.hbox(10, [UI.icon(g[0], 26, g[2]), l]))
 		big.add_child(UI.expand(p))
@@ -150,18 +249,22 @@ static func death(e: Dictionary, before: Dictionary, screen: Control) -> Control
 	var g := UI.grid(4 if screen.size.x > 900 else 2, UI.S2)
 	var rows := [["clock", "D_TIME", LocalizationManager.duration(e.time)], ["mass", "D_MASS", LocalizationManager.number(floorf(e.max_mass))], ["ab_bite", "D_KILLS", str(int(e.kills))], ["diet", "D_FOOD", LocalizationManager.number(e.food)],
 		["map", "D_BIOMES", str(int(e.biomes))], ["star", "D_EVENTS", str(int(e.events))], ["party", "D_PARTY", "+%s" % LocalizationManager.number(e.party_xp)], ["missions", "D_MISSIONS", str(int(before.get("missions_done", 0)))]]
-	for r: Array in rows:
+	for r: Array in rows.slice(0, 4) if touch else rows:
 		var p := UI.panel(UI.Glass.CLEAR, 10, 14)
 		p.add_child(UI.hbox(8, [UI.icon(r[0], 20, UI.ACCENT), UI.vbox(0, [UI.label(r[2], "body"), UI.label(r[1], "caption", UI.MUTED)])]))
 		g.add_child(UI.expand(p))
 	v.add_child(g)
-	if e.volatile:
+	if e.volatile and not touch:
 		v.add_child(UI.label("DEATH_VOLATILE", "small", UI.WARN, true))
-	var row := UI.flow(UI.S3)
-	row.add_child(UI.button("RESPAWN", "reset", "primary", func() -> void: screen.respawn(false)))
+	var again := UI.button("RESPAWN", "reset", "primary", func() -> void: screen.respawn(false))
+	var row: Container = UI.hbox(UI.S3) if touch else UI.flow(UI.S3)
+	row.add_child(again)
+	if touch:
+		again.min_size(230, 64)
+		UI.expand(again)
 	if client_has_party(screen.client):
 		row.add_child(UI.button("RESPAWN_PARTY", "party", "normal", func() -> void: screen.respawn(true)))
-	row.add_child(UI.button("EDIT_CREATURE", "pencil", "normal", func() -> void: screen.open_editor(true)))
+	row.add_child(UI.button("EDIT_CREATURE" if not touch else "EDIT", "pencil", "normal", func() -> void: screen.open_editor(true)))
 	row.add_child(UI.button("BACK_EDITOR" if screen.back_to_editor() else "MENU", "home", "normal", screen.leave))
 	v.add_child(row)
 	return v

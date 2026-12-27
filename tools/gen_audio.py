@@ -175,6 +175,9 @@ J = {
  "ping": lambda: tail(mix((bell(midi(88), 0.6, 0.8), 0, 0.6), (bell(midi(88), 0.7, 0.8), 0.16, 0.5))), "event": lambda: tail(mix((pad(midi(50), 2.2, 0.5), 0, 0.9), (pad(midi(57), 2.2, 0.4), 0.2, 0.7), (bell(midi(77), 1.8), 0.6, 0.4)), 1.6, 0.4), "respawn": lambda: tail(mix((E(sweep(90, 340, 0.9), 0.3, 0.3, 1.5), 0, 0.8), (bell(midi(74), 1.2), 0.5, 0.5))),
  "gulp": lambda: mix((E(sweep(330, 95, 0.16, 0.6), 0.004, 0.05, 3), 0, 1), (drop(240, 0.1), 0.1, 0.8), (E(N(0.1, 200, 1400), 0.01), 0.02, 0.3)),
  "ascend": lambda: tail(mix((E(sweep(42, 210, 3.4, 1.8), 2.2, 0.5, 0.6), 0, 0.9), (E(filt(noise(3.6), "band", [250, 3200]) * np.linspace(0, 1, int(3.6 * SR)) ** 2, 2.6, 0.6, 0.4), 0, 0.3), *[(drop(rng.uniform(220, 900), 0.1), 0.4 + 2.8 * (i / 26) ** 0.7, 0.22) for i in range(26)], *[(bell(midi(n), 2.6), 3.1 + i * 0.09, 0.42) for i, n in enumerate((50, 57, 62, 69, 74, 78, 81))]), 2.4, 0.42),
+ "boost": lambda: tail(mix((E(sweep(240, 980, 0.32, 1.3), 0.02, 0.1, 2.5), 0, 0.6), *[(bell(midi(n), 0.9, 1.1), 0.05 + i * 0.055, 0.5) for i, n in enumerate((76, 81, 88))]), 0.8, 0.35),
+ "ring": lambda: tail(mix((bell(midi(81), 0.8), 0, 0.6), (bell(midi(88), 0.9), 0.07, 0.6)), 0.7, 0.35),
+ "win": lambda: tail(mix(*[(bell(midi(n), 1.5), t, 0.5) for t, n in ((0, 74), (0.1, 78), (0.2, 81), (0.34, 86), (0.34, 90), (0.5, 93))], (E(sweep(80, 160, 0.9), 0.1, 0.5, 2), 0, 0.6)), 1.6, 0.4),
  "bubble": lambda: mix(*[(drop(rng.uniform(300, 800), 0.08), i * 0.06, 0.6) for i in range(4)]), "countdown": lambda: E(sweep(660, 640, 0.09)),
 }
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ extends RefCounted
 ## Utility AI. Ogni organismo decide a intervalli irregolari usando solo ciò che può percepire:
 ## raggio e campo visivo derivano dalle sue statistiche, la vegetazione lo inganna.
 
-enum Mode { BOT, FAUNA, GUARDIAN, BOSS, DUMMY }
+enum Mode { BOT, FAUNA, GUARDIAN, BOSS, DUMMY, GOLDEN }
 enum Goal { EXPLORE, FEED, FLEE, HUNT, REST, MIGRATE, DEFEND, GROUP }
 
 var mode := Mode.BOT
@@ -28,6 +28,8 @@ var _push := Vector2.ZERO    ## ultima correzione di evitamento
 var _stuck := 0
 var _last_pos := Vector2.ZERO
 var _blocked := {}          ## bersagli irraggiungibili -> scadenza
+var _lure := Vector2.ZERO    ## un evento che richiama fin lì
+var _lure_until := -1.0
 
 
 func _init(rng: RandomNumberGenerator, p_mode: Mode, difficulty: float) -> void:
@@ -56,9 +58,18 @@ func on_hurt(by: int, time: float) -> void:
 	_next_think = minf(_next_think, time + 0.12) if _next_think >= 0.0 else time + 0.12
 
 
+## Richiamo di un evento: vale più del cibo qualunque, meno di una minaccia o di una preda facile.
+func lure(p: Vector2, until: float) -> void:
+	_lure = p
+	_lure_until = until
+
+
 func update(sim: SimWorld, c: SimCreature, dt: float) -> void:
 	if mode == Mode.DUMMY:
 		c.dir = Vector2.ZERO
+		return
+	if mode == Mode.GOLDEN:
+		_dart(sim, c)
 		return
 	if _next_think < 0.0:
 		_next_think = sim.time + sim.rng.randf() * 0.5
@@ -86,7 +97,7 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 	var friend_d := INF
 	var meat := float(c.stats.diet.meat)
 	for o: SimCreature in sim.grid.query(p, sight):
-		if o == c or not o.alive or o.docked:
+		if o == c or not o.alive or o.docked or o.mark & SimCreature.MARK_GOLD:
 			continue
 		var rel := o.pos() - p
 		var d := rel.length()
@@ -149,6 +160,13 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 			best = u
 			next = Goal.REST
 			tpos = shelter
+	if next != Goal.FLEE and sim.time < _lure_until and best < 0.8:
+		goal = Goal.MIGRATE
+		target_id = 0
+		target_pos = _lure
+		_goal_until = _lure_until
+		_abilities(sim, c, hp)
+		return
 	if next != Goal.FLEE:
 		var food := _best_food(sim, c, minf(sight, 520.0 * sim.world.sight_scale(c.mass)))
 		if food != Vector2.INF:
@@ -193,6 +211,33 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 		_stuck = 0
 	_last_pos = p
 	_abilities(sim, c, hp)
+
+
+## Pesce d'oro: scatta via da chi gli sta più vicino, poi rifiata. Più lo si incalza più cambia direzione.
+func _dart(sim: SimWorld, c: SimCreature) -> void:
+	var def: Dictionary = Catalog.events.types.golden
+	var chaser: SimCreature = null
+	for o in sim._people:
+		if o.alive and not o.docked and (chaser == null or o.pos().distance_squared_to(c.pos()) < chaser.pos().distance_squared_to(c.pos())):
+			chaser = o
+	if chaser == null:
+		c.dir = Vector2.from_angle(_wander) * 0.3
+		return
+	var away := c.pos() - chaser.pos()
+	var d := away.length() - chaser.radius()
+	var half := sim.world.view_half(chaser.mass)
+	if sim.time > _goal_until:
+		goal = Goal.FLEE if goal != Goal.FLEE and d < half * 0.75 else Goal.REST
+		_goal_until = sim.time + float(def.dash_s if goal == Goal.FLEE else def.rest_s) * sim.rng.randf_range(0.8, 1.2)
+		_side = -_side
+		_wander = sim.rng.randf_range(0.35, 1.0) * _side
+	# La velocità segue quella di chi insegue: in scatto è più rapido di lui, quando rifiata molto più lento.
+	var speed := chaser.stats.max_speed(chaser.mass) * chaser.base_mult() * (float(def.pace) if goal == Goal.FLEE else 0.42)
+	c.pace *= speed / maxf(c.stats.max_speed(c.mass) * c.base_mult(), 1.0)
+	var dir := away.normalized().rotated(_wander)
+	if sim.world.radius - c.pos().length() < 700.0 * sim.world.view:
+		dir = (dir - c.pos().normalized() * 1.6).normalized()
+	c.dir = (dir + _avoid(sim, c, dir)).normalized() * (1.0 if d < half * 1.6 else 0.35)
 
 
 func _best_food(sim: SimWorld, c: SimCreature, reach: float) -> Vector2:

@@ -37,8 +37,8 @@ func authenticate(hello: Dictionary) -> Dictionary:
 		var name_ := Blueprint.clean_name(str(hello.get("name", "Cell")))
 		var claim := float(mass) * float(st.scale) if mass is float or mass is int else 0.0
 		trusted = roster.any(func(r: Array) -> bool: return r[0] == name_ and claim <= float(r[1]) * 1.4 + 60.0)
-	var most := maxf(float(st.ascend) / float(st.scale), float(st.cap))
-	res.merge({"account": account, "name": Blueprint.clean_name(str(hello.get("name", "Cell"))), "party": TEAM if coop else "", "discovered": found,
+	var most := float(st.ascend) / float(st.scale) if float(st.ascend) > 0.0 else 1e12      # nell'ultimo mondo non c'è un tetto
+	res.merge({"account": account, "name": Blueprint.clean_name(str(hello.get("name", "Cell"))), "party": TEAM if coop else Protocol.team_id(hello.get("team")), "discovered": found,
 		"mass": clampf(mass, float(st.start) * 0.5, most) if trusted and (mass is float or mass is int) and mass > 0 else -1.0})
 	if trusted and hello.get("carry") is Dictionary and not (hello.carry as Dictionary).is_empty():
 		res["carry"] = hello.carry
@@ -88,7 +88,7 @@ static func clean_reward(raw: Variant, so_far: Dictionary) -> Dictionary:
 		for stat: Variant in (d.counters as Dictionary):
 			var v: Variant = d.counters[stat]
 			if stat is String and stat.length() < 32 and out.counters.size() < 48 and (v is float or v is int) and is_finite(v) and v > 0.0:
-				out.counters[stat] = minf(v, 1e6)
+				out.counters[stat] = minf(v, 1e6 if stat != "max_mass" else 1e14)
 	if d.get("discoveries") is Array:
 		for b: Variant in d.discoveries:
 			if Catalog.biomes.has(b) and not out.discoveries.has(b):

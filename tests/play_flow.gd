@@ -227,7 +227,7 @@ func _nearest_food(c: GameClient) -> Vector2:
 	var pick := -1
 	for id: int in c.food_pos:
 		var kind: String = Catalog.foods[Catalog.food_ids[c.food_type[id]]].kind
-		if kind != "any" and c.my_stats and c.my_stats.diet[kind] < 0.6:
+		if c.my_stats and c.my_stats.diet.get(kind, 1.0) < 0.6:      # potenziamenti e cibi per tutti non dipendono dalla dieta
 			continue
 		var d: Vector2 = c.food_pos[id] - c.render_pos
 		if d.length_squared() < best and int(_ignored.get(id, 0)) < now:
@@ -562,7 +562,7 @@ func metamorphose(to: int, first: bool = false) -> bool:
 	await until(func() -> bool: return absf(w._zoom - w._target_zoom()) < 0.02, 6.0)
 	await snap("arrived_%d" % to)
 	check("ambiente e corpo adatti", Catalog.biome_in(w._biome, to) and int(me().blueprint.era) == to, "%s, corpo %d" % [w._biome, me().blueprint.era])
-	check("la massa mostrata prosegue", absf(c.shown_mass() / float(from.ascend) - 1.0) < 0.08 and w._hud._tier.text == tr("TIER_" + Progression.tier_id(Progression.tier_of(c.shown_mass())).to_upper()), "%.0f %s" % [c.shown_mass(), w._hud._tier.text])
+	check("la massa mostrata prosegue", absf(c.shown_mass() / float(from.ascend) - 1.0) < 0.08 and w._hud._badge.tier.text == tr("TIER_" + Progression.tier_id(Progression.tier_of(c.shown_mass())).to_upper()), "%.0f %s" % [c.shown_mass(), w._hud._badge.tier.text])
 	check("comandi attivi e vista pulita", w.controls.enabled and not w._surge.visible)
 	return true
 
@@ -702,51 +702,126 @@ func run_store() -> bool:
 	return true
 
 
-## Comandi touch: due dita insieme, pulsanti e disposizione personalizzata.
+## Tocco breve su un punto o su un pulsante, come fa un dito vero (il mouse emulato aziona i pulsanti).
+func tap(p: Vector2) -> void:
+	await touch(0, p, true)
+	await pause(0.06)
+	await touch(0, p, false)
+	await pause(0.25)
+
+
+func tap_on(text: String, node: Node = null) -> bool:
+	if not await until(func() -> bool: return find(text, node) != null and not SceneManager._wash.visible, 5.0):
+		return check("tasto «%s» presente" % text, false)
+	await pause(0.3)
+	var b := find(text, node)
+	var r := b.get_global_rect()
+	check("«%s» sta tutto sullo schermo ed è grande per un dito" % text, _safe_rect().grow(3).encloses(r) and minf(r.size.x, r.size.y) >= 40.0, r)
+	await tap(r.get_center())
+	return true
+
+
+func _safe_rect() -> Rect2:
+	var s := get_viewport().get_visible_rect().size
+	return Rect2(UI.safe.x, 0, s.x - UI.safe.x - UI.safe.z, s.y)
+
+
+## Telefono: schermo di un iPhone in orizzontale, tutto con le dita. Menu, partita, richieste degli altri, editor.
+## Punto dello schermo in cui sta un comando di gioco.
+func _button(id: String) -> Vector2:
+	var t := world()._touch
+	return t.get_global_transform() * t._spot(id)
+
+
 func run_touch() -> bool:
+	SettingsManager.pretend = {"points": 393.0, "safe": [59, 0, 59, 21]}
 	SettingsManager.write("touch", "on")
+	get_window().mode = Window.MODE_WINDOWED
+	get_window().size = Vector2i(1704, 786)
+	SettingsManager.apply_scale()
+	await pause(0.4)
 	AccountManager.create_local("Nilo")
 	AccountManager.save_creature(Blueprint.default_creature("Primordia"), true)
+	SceneManager.go("menu", {"page": "play"})
+	await screen_is("menu")
+	var s := get_viewport().get_visible_rect().size
+	check("unità dello schermo: punti del telefono più un po' d'aria", absf(s.y - 393.0 * 1.18) < 2.0 and UI.safe.x > 60.0, "%s %s" % [s, UI.safe])
+	for nav: String in ["NAV_CREATURES", "NAV_MISSIONS", "NAV_SETTINGS", "NAV_PLAY"]:
+		await tap_on(nav)
+		check("si apre " + nav, SceneManager.current._nav.values().any(func(n: BaseButton) -> bool: return n.button_pressed and n.accessibility_name == tr(nav)))
 	SceneManager.go("world", {"offline": {"bots": 10, "seed": 4242, "difficulty": 0.3}})
 	if not check("ingresso nel mondo", await enter_world()):
 		return false
 	var w := world()
 	var c := w.client
-	var s := w.size
-	check("interfaccia ingrandita per il tocco", is_equal_approx(get_tree().root.content_scale_factor, 1.25), "%s" % s)
 	var from := c.render_pos
-	var base := Vector2(s.x * 0.15, s.y * 0.7)
+	var base := Vector2(UI.safe.x + 150.0, s.y * 0.62)
 	await touch(0, base, true)
 	await drag(0, base + Vector2(90, 0), Vector2(90, 0))
 	check("joystick: la creatura nuota a destra", await until(func() -> bool: return c.input_dir.x > 0.8 and c.render_pos.x > from.x + 60.0, 2.0), "%.0f unità" % (c.render_pos.x - from.x))
+	await drag(0, base + Vector2(190, 0), Vector2(100, 0))
+	await drag(0, base + Vector2(60, 0), Vector2(-130, 0))
+	check("la levetta segue il pollice: basta tornare un po' indietro per girarsi", await until(func() -> bool: return c.input_dir.x < -0.3, 1.0), c.input_dir)
+	await drag(0, base + Vector2(230, 0), Vector2(130, 0))
 	var energy := c.my_energy
-	await touch(1, w._touch._spot("sprint"), true)
+	await touch(1, _button("sprint"), true)
 	await pause(0.9)
 	check("due dita: joystick e scatto insieme", c.input_sprint and c.input_dir.x > 0.8 and c.my_energy < energy, "energia %.0f → %.0f" % [energy, c.my_energy])
 	await snap("sprint")
-	await touch(1, w._touch._spot("sprint"), false)
-	await touch(1, w._touch._spot("attack"), true)
+	await touch(1, _button("sprint"), false)
+	await touch(1, _button("attack"), true)
 	await pause(0.3)
 	check("pulsante attacco", c.my_cooldowns[0] > 0.0)
-	await touch(1, w._touch._spot("attack"), false)
-	await touch(0, base + Vector2(90, 0), false)
+	await touch(1, _button("attack"), false)
+	await touch(0, base + Vector2(230, 0), false)
 	await pause(0.4)
 	check("rilascio: la creatura si ferma", c.input_dir.length() < 0.1)
+	# Richiesta di un altro giocatore: si risponde col dito mentre si nuota.
+	c.game_event.emit({"t": "ask", "k": "party", "id": 77, "st": c.stage, "n": "Ondina"})
+	check("la richiesta arriva senza fermare la partita", await until(func() -> bool: return w._asks.open(), 2.0) and w.panel_id == "")
+	await touch(0, base, true)
+	await drag(0, base + Vector2(90, 0), Vector2(90, 0))
+	await pause(0.5)
+	check("mentre si nuota la richiesta resta lì", c.input_dir.x > 0.8 and w._asks.open())
+	await snap("ask")
+	await touch(0, base + Vector2(90, 0), false)
+	var no: Control = w._asks.find_child("No", true, false)
+	check("i tasti della richiesta sono grandi e non coprono i comandi", no != null and no.size.y >= 44.0 and not w._asks.covers(_button("attack")) and not w._asks.covers(base))
+	if no:
+		await tap(no.get_global_rect().get_center())
+	check("rifiutata con un tocco", await until(func() -> bool: return not w._asks.open(), 2.0))
+	# Mappa: due dita per ingrandire.
+	w.open_panel("map")
+	await pause(0.5)
+	var map: WorldMap = w.find_children("*", "WorldMap", true, false).filter(func(m: Control) -> bool: return m.is_visible_in_tree() and m.size.x > 200.0).front()
+	var mid := map.get_global_rect().get_center()
+	var z: float = map._zoom
+	await touch(0, mid - Vector2(40, 0), true)
+	await touch(1, mid + Vector2(40, 0), true)
+	for i in 4:
+		await drag(0, mid - Vector2(50 + i * 15, 0), Vector2(-15, 0))
+		await drag(1, mid + Vector2(50 + i * 15, 0), Vector2(15, 0))
+	check("due dita ingrandiscono la mappa", map._zoom > z * 1.2, "%.2f → %.2f" % [z, map._zoom])
+	await touch(0, mid, false)
+	await touch(1, mid, false)
+	w.close_panel()
+	await pause(0.4)
 	# Modifica della disposizione.
 	w.open_panel("pause")
 	await pause(0.4)
-	await click("TOUCH_EDIT")
+	await tap_on("TOUCH_EDIT")
 	await pause(0.4)
-	var spot := w._touch._spot("attack")
+	var spot := _button("attack")
 	await touch(0, spot, true)
 	for i in 5:
 		await drag(0, spot + Vector2(-30, -20) * (i + 1), Vector2(-30, -20))
 	await touch(0, spot + Vector2(-150, -100), false)
 	await pause(0.2)
 	await snap("edit")
-	check("comando spostato e salvato", w._touch._spot("attack").distance_to(spot + Vector2(-150, -100)) < 12.0 and SettingsManager.read("touch_layout").has("attack"))
-	await click("DONE_EDIT")
+	check("comando spostato e salvato", _button("attack").distance_to(spot + Vector2(-150, -100)) < 12.0 and SettingsManager.read("touch_spots").has("attack"), _button("attack") - spot)
+	await tap_on("DONE_EDIT")
 	check("fine disposizione", await until(func() -> bool: return not w._touch.editing, 2.0))
+	SettingsManager.write("touch_spots", {})
 	# Tasto Indietro di Android: apre la pausa e la richiude.
 	if world() and world().panel_id == "":
 		SceneManager.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
@@ -754,6 +829,73 @@ func run_touch() -> bool:
 		await pause(0.4)
 		SceneManager.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 		check("tasto Indietro chiude la pausa", await until(func() -> bool: return world().panel_id == "", 3.0), world().panel_id)
+	return await _touch_editor()
+
+
+## Editor con le dita: scegliere una parte, metterla, ingrandirla, spostarla, toglierla, tornare indietro, salvare.
+func _touch_editor() -> bool:
+	SceneManager.go("editor", {"blueprint": AccountManager.active_creature().blueprint, "baseline": AccountManager.active_creature().blueprint})
+	await screen_is("editor")
+	await pause(0.8)
+	var ed: CreatureEditor = SceneManager.current
+	var m := ed.model
+	await tap_on("ED_TAB_PARTS")
+	await tap_on("CAT_EYE")
+	var before: int = m.bp.parts.size()
+	var card: Control = ed._cards.get_child(0)
+	await tap(card.get_global_rect().get_center())
+	check("un tocco sulla scheda mette la parte", m.bp.parts.size() == before + 1 and not m.selection.is_empty(), m.bp.parts.size())
+	var size_ := float(m.primary().sc)
+	var plus := find("ED_SIZE", ed._tools)      # il primo dall'ultimo: il «+»
+	await touch(0, plus.get_global_rect().get_center(), true)
+	await pause(0.7)
+	await touch(0, plus.get_global_rect().get_center(), false)
+	await pause(0.2)
+	check("tenere premuto «+» la ingrandisce", float(m.primary().sc) > size_ + 0.1, "%.2f → %.2f" % [size_, float(m.primary().sc)])
+	await snap("editor")
+	m.undo()
+	check("un solo annulla riporta la misura di prima", is_equal_approx(float(m.bp.parts[-1].sc), size_), m.bp.parts[-1].sc)
+	m.redo()
+	m.select(m.bp.parts.size() - 1)
+	await pause(0.2)
+	var inst := ed.canvas._main_instance(m.selection[-1])
+	var at := ed.canvas.get_global_position() + ed.canvas.to_screen(m.shape.point_at(inst.t, inst.s))
+	var t0 := float(m.primary().t)
+	await touch(0, at, true)
+	for i in 6:
+		await drag(0, at + Vector2(-10, 0) * (i + 1), Vector2(-10, 0))
+	await touch(0, at + Vector2(-60, 0), false)
+	check("trascinarla col dito la sposta verso la coda", float(m.bp.parts[-1].t) > t0 + 0.05, "%.2f → %.2f" % [t0, float(m.bp.parts[-1].t)])
+	var zoom := ed.canvas.zoom
+	var mid := ed.canvas.center()
+	await touch(0, mid + Vector2(-30, 60), true)
+	await touch(1, mid + Vector2(30, 60), true)
+	for i in 4:
+		await drag(0, mid + Vector2(-40 - i * 15, 60), Vector2(-15, 0))
+		await drag(1, mid + Vector2(40 + i * 15, 60), Vector2(15, 0))
+	await touch(0, mid, false)
+	await touch(1, mid, false)
+	check("due dita ingrandiscono la creatura", ed.canvas.zoom > zoom * 1.2, "%.2f → %.2f" % [zoom, ed.canvas.zoom])
+	ed.canvas.reset_view()
+	await pause(0.3)
+	m.select(m.bp.parts.size() - 1)
+	await pause(0.3)
+	await tap_on("ED_PROPERTIES", ed._tools)
+	check("le proprietà si aprono al posto dell'elenco", ed._side.is_visible_in_tree() and not ed._inv.is_visible_in_tree())
+	await tap_on("BACK", ed._side)
+	check("e si richiudono", not ed._side.is_visible_in_tree() and ed._inv.is_visible_in_tree())
+	await tap_on("ED_DELETE", ed._tools)
+	check("tolta la parte", m.bp.parts.size() == before, m.bp.parts.size())
+	await tap_on("CAT_BODY", ed)
+	var knob := ed.canvas.get_global_position() + ed.canvas.to_screen(m.shape.node_pos[2])
+	await tap(knob)
+	check("toccare un punto del corpo lo sceglie", m.node == 2, m.node)
+	var wide := float(m.bp.body.nodes[2].w)
+	await tap(find("ED_WIDTH", ed._tools).get_global_rect().get_center())
+	check("e lo si allarga con «+»", float(m.bp.body.nodes[2].w) > wide, "%.1f → %.1f" % [wide, float(m.bp.body.nodes[2].w)])
+	await tap_on("ED_CONFIRM_SHORT", ed)
+	check("creatura salvata: si torna al menu", await screen_is("menu"))
+	SettingsManager.pretend = {}
 	return true
 
 
@@ -1375,6 +1517,136 @@ func run_mates_b() -> bool:
 	check("amico rimosso", await until(func() -> bool: return net.friends.is_empty(), 10.0))
 	share("b_done", true)
 	await _erase_account()
+	return true
+
+
+## Il tasto giusto nella riga di una persona, nell'elenco dei giocatori.
+func _of_person(who: String, text: String) -> BaseButton:
+	for l: Label in world()._panel_root.find_children("*", "Label", true, false):
+		if not l.text.begins_with(who):      # chi ha un account porta dietro al nome le cifre del nome utente
+			continue
+		var n: Node = l.get_parent()
+		for up in 4:
+			var b := find(text, n)
+			if b:
+				return b
+			n = n.get_parent()
+	return null
+
+
+func _ask_person(who: String, text: String) -> void:
+	if world().panel_id != "party":
+		await key(KEY_P)
+	await pause(0.5)
+	var got := await until(func() -> bool: return _of_person(who, text) != null, 25.0)
+	check("nell'elenco si può chiedere a %s: %s" % [who, tr(text)], got)
+	if got:
+		var at := _of_person(who, text).get_global_rect().get_center()
+		await mouse(at)
+		await mouse(at, true)
+		await mouse(at, false)
+
+
+## Una richiesta arriva mentre si nuota: si risponde dal riquadro, con il tasto o con il puntatore.
+func _get_asked(kind: String, who: String, by_key: bool) -> bool:
+	var w := world()
+	var came := await until(func() -> bool: return w._asks.open() and w._asks._list[0].k == kind, 40.0)
+	check("arriva la richiesta (%s), si continua a giocare" % kind, came and w.panel_id == "" and w.client.phase == GameClient.Phase.PLAYING and w._asks._text.text.contains(who), w._asks._text.text)
+	if not came:
+		return false
+	await pause(0.4)
+	await snap("ask_" + kind)
+	if by_key:
+		await key(KEY_Y)
+	else:
+		var at: Vector2 = (w._asks.find_child("Yes", true, false) as Control).get_global_rect().get_center()
+		await mouse(at)
+		await mouse(at, true)
+		await mouse(at, false)
+	return check("risposto: il riquadro si chiude", await until(func() -> bool: return not w._asks.open(), 3.0))
+
+
+## Chi ospita chiede amicizia e party senza uscire dalla partita; Gamma non ha un account.
+func run_asks_a() -> bool:
+	if not await _signed_up("Alfa") or not check("si ospita una partita aperta", await press_play() and NetworkManager.is_host()):
+		return false
+	var w := world()
+	var c := w.client
+	share("a_open", c.world.seed_value)
+	check("tutti e tre nella stessa partita", await until(func() -> bool: return people(c) == 3, 60.0), people(c))
+	for s: Variant in NetworkManager.server.sessions.values():
+		s.creature.protect_until = INF      # la prova riguarda le richieste, non la sopravvivenza
+	check("di ognuno si conosce la posizione", c.people().all(func(p: Dictionary) -> bool: return p.has("x") and p.has("y")))
+	share("a_ready", true)
+	await _ask_person("Beta", "ASK_FRIEND")
+	await snap("asked")
+	check("Beta accetta: siamo amici", await until(func() -> bool: return AccountManager.friends.friends.size() == 1, 40.0), _toast_text())
+	check("l'elenco lo mostra", await until(func() -> bool: return _panel_text().contains(tr("ASK_IS_FRIEND")), 10.0))
+	await _ask_person("Beta", "ASK_PARTY")
+	check("Beta entra nel party", await until(func() -> bool: return c.team != "" and mates_in(c) == 1, 40.0), mates_in(c))
+	await _ask_person("Gamma", "ASK_PARTY")
+	check("anche Gamma: party di tre", await until(func() -> bool: return mates_in(c) == 2, 40.0), mates_in(c))
+	await _ask_person("Gamma", "ASK_FRIEND")
+	check("Gamma non ha un account: lo si viene a sapere", await until(func() -> bool: return _toast_text().contains(tr("ASK_NO_ACCOUNT") % "Gamma"), 40.0), _toast_text())
+	if w.panel_id != "":
+		await key(KEY_ESCAPE)
+	await pause(0.4)
+	await snap("party")
+	check("gli altri sono pronti", await shared("b_party", 40.0) != null and await shared("c_party", 40.0) != null)
+	await leave_online()
+	check("amico ancora nella lista", AccountManager.friends.friends.size() == 1)
+	await shared("b_done", 60.0)
+	await _erase_account()
+	return true
+
+
+func run_asks_b() -> bool:
+	return await _signed_up("Beta") and await _asked_player("b", "Beta")
+
+
+func run_asks_c() -> bool:
+	return await _asked_player("c", "Gamma")
+
+
+func _asked_player(role: String, player: String) -> bool:
+	await shared("a_open", 60.0)
+	if role == "c":
+		_newcomer(player)
+	if not check("si entra nella partita aperta", await press_play() and not NetworkManager.is_host()):
+		return false
+	var w := world()
+	var c := w.client
+	await shared("a_ready", 60.0)
+	if role == "b":
+		await _get_asked("friend", "Alfa", true)
+		check("amici da entrambe le parti", await until(func() -> bool: return AccountManager.friends.friends.size() == 1, 15.0), _toast_text())
+		await _get_asked("party", "Alfa", false)
+	else:
+		await _get_asked("party", "Alfa", true)
+		check("party di tre", await until(func() -> bool: return mates_in(c) == 2, 15.0), mates_in(c))
+		await _get_asked("friend", "Alfa", false)
+		check("senza account lo si dice", await until(func() -> bool: return _toast_text().contains(tr("ASK_NEEDS_ACCOUNT")), 5.0), _toast_text())
+	check("party di tre, senza essere mai usciti", await until(func() -> bool: return mates_in(c) == 2, 40.0) and w == world(), mates_in(c))
+	var team := c.team
+	await pause(0.5)
+	await snap("party")
+	await key(KEY_M)
+	await pause(0.6)
+	await snap("map")
+	await key(KEY_ESCAPE)
+	share(role + "_party", team)
+	var gap := await watch_life(c.get_instance_id(), 60.0)
+	check("chi ospitava esce: si continua", gap[3], NetworkManager.room.role if NetworkManager.room else "")
+	if world() == null or world().client == null:
+		return false
+	c = world().client
+	check("il party resta unito", await until(func() -> bool: return c.team == team and mates_in(c) == 1, 40.0), "%s %d" % [c.team == team, mates_in(c)])
+	share(role + "_done", true)
+	await shared(("c" if role == "b" else "b") + "_done", 40.0)
+	await pause(1.0 if NetworkManager.is_host() else 0.2)
+	await leave_online()
+	if role == "b":
+		await _erase_account()
 	return true
 
 

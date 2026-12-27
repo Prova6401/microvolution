@@ -4,11 +4,12 @@ extends VBoxContainer
 
 var menu: Control
 var args := {}
+var on_close := Callable()               ## in partita la pagina è una finestra: il tasto per chiuderla sta nella testata
 var _pending := false
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", UI.S4)
+	add_theme_constant_override("separation", UI.S4 if not UI.touch() else UI.S2)
 	UI.expand(self, true)
 
 
@@ -38,15 +39,31 @@ func rebuild() -> void:
 
 
 func header(title: String, extras: Array = []) -> void:
+	if UI.touch():      # una riga sola e bassa: titolo, poi schede e azioni che scorrono di lato se non ci stanno
+		var tools := UI.hbox(UI.S2)
+		tools.alignment = BoxContainer.ALIGNMENT_END
+		tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tools.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		for e: Control in extras:
+			e.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			tools.add_child(e)
+		var bar := UI.hbox(UI.S3, [UI.label(title, "heading"), UI.strip(tools)])
+		bar.custom_minimum_size.y = UI.TOUCH
+		if on_close.is_valid():
+			bar.add_child(UI.icon_button("close", tr("CLOSE"), on_close))
+		add_child(bar)
+		return
 	var row := UI.hbox(UI.S3, [UI.expand(UI.label(title, "title"))])
 	for e: Control in extras:
 		row.add_child(e)
+	if on_close.is_valid():
+		row.add_child(UI.icon_button("close", tr("CLOSE"), on_close, 46))
 	add_child(row)
 
 
 ## Pannello di vetro con contenuto verticale scorrevole.
 func panel(parent: Node, ratio: float = 1.0, scrollable: bool = true) -> VBoxContainer:
-	var p := UI.panel(UI.Glass.DEEP, UI.S4)
+	var p := UI.panel(UI.Glass.DEEP, UI.S4 if not UI.touch() else UI.S3)
 	UI.expand(p, true)
 	p.size_flags_stretch_ratio = ratio
 	var v := UI.vbox(UI.S3)

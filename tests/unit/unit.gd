@@ -517,19 +517,236 @@ func t_metamorphosis() -> bool:
 	return true
 
 
-## Nell'oceano si cresce al massimo fino alla taglia dei pesci più grandi: 100.000.
-func t_growth_cap() -> bool:
+## Nell'ultimo oceano non c'è un traguardo: i punti salgono sempre, la taglia si ferma solo quando il corpo riempirebbe lo schermo.
+func t_growth_endless() -> bool:
 	var last := Catalog.stages.size() - 1
 	var sea := SimWorld.new({"seed": 5, "stage": last, "bots": 60, "fauna": 0, "events": false})
 	var c := sea.add_player("a", "A", Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("A"), last)), 1)
-	for i in 9000:
-		sea.add_mass(c, c.mass * 0.04)
-	ok("la crescita si ferma alla taglia massima", c.mass <= float(sea.rules.cap) * 1.001 and c.mass > float(sea.rules.cap) * 0.97, c.mass)
-	ok("il traguardo di 100.000 è raggiungibile", sea.shown(c) >= 100000.0 and Progression.tier_of(sea.shown(c)) == Catalog.balance.mass.tiers.size() - 1, sea.shown(c))
-	var masses := sea.creatures.values().filter(func(o: SimCreature) -> bool: return o.kind == SimCreature.Kind.BOT).map(func(o: SimCreature) -> float: return o.mass)
-	ok("nessun pesce supera quella taglia", masses.max() <= float(sea.rules.cap) and masses.max() > float(sea.rules.cap) * 0.7, masses.max())
-	ok("taglie molto diverse tra loro", masses.max() > masses.min() * 6.0, masses.min())
+	var limit := Catalog.num("mass/size_limit")
+	var was := 0.0
+	var wide := 0.0
+	var share := 0.0
+	for points: float in [1e5, 2e5, 1e6, 5e6, 9e6, 2e7, 1e8, 1e9, 1e12]:
+		c.mass = points / sea.world.scale
+		var before := sea.shown(c)
+		sea.add_mass(c, 100.0)
+		ok("si cresce anche a %d punti" % points, sea.shown(c) > before, sea.shown(c) - before)
+		var tier := Progression.tier_of(points)
+		ok("gradi in ordine e senza fine", points >= Progression.tier_min(tier) and points < Progression.tier_min(tier + 1) and Progression.tier_name(tier) != "", [points, tier])
+		if c.mass < limit:
+			ok("più punti, più grandi", c.radius() > wide, c.radius())
+		share = c.radius() / sea.world.view_half(c.mass)
+		ok("il corpo non riempie mai lo schermo", share < 0.3, share)
+		ok("si resta manovrabili", c.stats.max_speed(c.mass) * c.speed_mult(0.0) / sea.world.view_half(c.mass) > 0.1 and c.stats.turn_rate(c.mass) > 0.5, [c.stats.max_speed(c.mass) * c.speed_mult(0.0), c.stats.turn_rate(c.mass)])
+		ok("la rete porta la massa senza saltare", absf(Protocol.dequantize_mass(Protocol.quantize_mass(c.mass)) / c.mass - 1.0) < 0.001, c.mass)
+		ok("prede sempre più grandi", sea.swell(c.mass) >= was, sea.swell(c.mass))
+		was = sea.swell(c.mass)
+		wide = c.radius()
+	c.mass = limit
+	var stop := c.radius()
+	c.mass = limit * 1000.0
+	ok("oltre il limite la taglia resta quella", is_equal_approx(c.radius(), stop), [stop, c.radius()])
+	# Chi domina ha comunque pari grado attorno: rivali che crescono con lui e non si ingoiano.
+	c.mass = 4000.0
+	c.protect_until = INF
+	for i in 900:
+		sea.tick(0.05)
+	var rivals := sea.creatures.values().filter(func(o: SimCreature) -> bool: return o.rival_of == c.id)
+	ok("arrivano i rivali", rivals.size() == int(Catalog.num("mass/rivals")), rivals.size())
+	c.mass *= 1.5
+	for i in 600:
+		sea.tick(0.05)
+	rivals = sea.creatures.values().filter(func(o: SimCreature) -> bool: return o.rival_of == c.id)
+	ok("e tengono il passo", not rivals.is_empty() and rivals.all(func(o: SimCreature) -> bool: return o.mass > c.mass * 0.42 and not sea._can_swallow(c, o)), rivals.map(func(o: SimCreature) -> float: return o.mass / c.mass))
+	var masses := sea.creatures.values().filter(func(o: SimCreature) -> bool: return o.kind == SimCreature.Kind.BOT and o.rival_of == 0).map(func(o: SimCreature) -> float: return o.mass)
+	ok("taglie molto diverse tra loro", masses.max() > masses.min() * 6.0, [masses.min(), masses.max()])
 	sea.dispose()
+	return true
+
+
+## Calamita, punti doppi, turbo, scudo, banchetto e onda: ognuno fa davvero quello che promette.
+func t_boosts() -> bool:
+	var sim := _sim({"seed": 3, "bots": 0, "fauna": 0, "food": 0, "events": false})
+	var c := sim.add_player("a", "A", Blueprint.default_creature("A"), 1)
+	c.protect_until = 0.0
+	var here := c.pos()
+	var front := func() -> Vector2: return c.pos() + Vector2.from_angle(c.motion.angle) * c.radius() * 0.6
+	for kind: String in ["magnet", "double", "turbo", "shield", "feast", "wave"]:
+		ok("c'è tra i cibi: " + kind, Catalog.foods.has(kind) and Catalog.foods[kind].kind == "boost" and Catalog.boosts.has(kind))
+	# Calamita.
+	for i in 30:
+		sim.add_food(sim.world.resolve(here + Vector2.from_angle(i * 0.7) * 190.0, 5.0), "algae")
+	_run(sim, 0.3)
+	var before := sim.foods.count
+	sim.add_boost(front.call(), "magnet")
+	var events := _run(sim, 0.1)
+	ok("presa e annunciata", c.boosted("magnet", sim.time) and events.any(func(e: Dictionary) -> bool: return e.t == "boost" and e.k == "magnet" and e.s > 5.0), c.boosts)
+	ok("si vede sulla creatura", c.boost_bits(sim.time) & 1 == 1)
+	_run(sim, 1.5)
+	ok("il cibo attorno arriva da solo", sim.foods.count < before - 20, [before, sim.foods.count])
+	ok("conta per le missioni", c.counters.get("boosts_taken", 0.0) == 1.0)
+	c.boosts.clear()
+	# Punti doppi.
+	var gains := []
+	for on: bool in [false, true]:
+		if on:
+			c.boosts["double"] = sim.time + 60.0
+		c.mass = 20.0
+		var id := sim.add_food(front.call(), "algae")
+		sim._consume(c, id, Catalog.foods.algae, 1.0)
+		gains.append(c.mass - 20.0)
+	ok("valgono il doppio", absf(gains[1] / gains[0] - 2.0) < 0.02, gains)
+	c.boosts.clear()
+	# Turbo: più veloci e lo scatto non stanca.
+	var slow := c.speed_mult(sim.time)
+	c.boosts["turbo"] = sim.time + 60.0
+	ok("si va più forte", c.speed_mult(sim.time) > slow * 1.3)
+	c.energy = 40.0
+	for i in 20:
+		sim.step_motion(c, Vector2.RIGHT, true, 0.05)
+	ok("senza consumare energia", c.energy >= 40.0, c.energy)
+	c.boosts.clear()
+	# Scudo.
+	var foe := sim.spawn_custom(CreatureGenerator.random(2, 10, "hunter"), 400.0, c.pos() + Vector2(300, 0), SimCreature.Kind.BOT, AiBrain.Mode.DUMMY)
+	c.boosts["shield"] = sim.time + 60.0
+	c.health = c.stats.max_health(c.mass)
+	ok("con lo scudo non ci si fa male", sim.damage(foe, c, 500.0) == 0.0 and c.health == c.stats.max_health(c.mass) and not sim._can_swallow(foe, c))
+	c.boosts.clear()
+	ok("senza sì", sim.damage(foe, c, 500.0) > 0.0)
+	# Banchetto e onda.
+	before = sim.foods.count
+	sim._take_boost(c, sim.add_food(c.pos(), "feast"))
+	ok("piove cibo", sim.foods.count >= before + 25, sim.foods.count - before)
+	foe.motion.pos = c.pos() + Vector2(140, 0)
+	foe.motion.vel = Vector2.ZERO
+	_run(sim, 0.05)
+	sim._take_boost(c, sim.add_food(c.pos(), "wave"))
+	ok("l'onda respinge e rallenta", foe.motion.vel.x > 100.0 and sim.time < foe.slow_until, foe.motion.vel)
+	# Ne compaiono da soli, fuori dalla vista, e solo chi gioca li prende.
+	var world := _sim({"seed": 4, "bots": 0, "fauna": 0, "events": false})
+	var p := world.add_player("a", "A", Blueprint.default_creature("A"), 1)
+	_run(world, 60.0)
+	ok("ne compaiono da soli", world._boost_ids.size() >= 2 and world._boost_ids.size() <= 6, world._boost_ids.size())
+	var bot := world.spawn_custom(CreatureGenerator.random(2, 10, "grazer"), 12.0, p.pos(), SimCreature.Kind.BOT, AiBrain.Mode.DUMMY)
+	var id := world.add_food(bot.pos(), "magnet")
+	world._feed(bot)
+	ok("gli animali li ignorano", world.foods.alive[id] == 1)
+	sim.dispose()
+	world.dispose()
+	return true
+
+
+## Ogni evento nasce, vive e finisce senza lasciare tracce; i minigiochi danno punteggio, classifica e premi.
+func t_events_drop() -> bool:
+	return _events_at(0)
+
+
+func t_events_coast() -> bool:
+	return _events_at(2)
+
+
+func t_events_ocean() -> bool:
+	return _events_at(Catalog.stages.size() - 1)
+
+
+func _events_at(stage: int) -> bool:
+	for type: String in Catalog.events.types:
+		var sim := _sim({"seed": 8, "stage": stage, "bots": 12, "fauna": 10, "events": false})
+		var c := sim.add_player("a", "A", Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("A"), stage)), 5)
+		if stage > 2:
+			c.mass = 3000.0
+		_run(sim, 0.1)
+		var e := sim.events.start(type, sim._around(c.pos(), 500.0 * sim.world.view, 900.0 * sim.world.view, 60.0))
+		c.boosts["shield"] = INF
+		c.last_activity = sim.time
+		ok("%s è grande abbastanza per chi ci entra" % type, e.r > c.radius() * 1.4, [e.r, c.radius()])
+		c.motion.pos = e.pos
+		var events := _run(sim, 2.0)
+		ok("%s annunciato" % type, events.any(func(x: Dictionary) -> bool: return x.t == "event" and x.on))
+		ok("%s: chi entra partecipa" % type, e.joined.has(c.id) or type == "golden", type)
+		ok("%s si può spedire in rete" % type, JSON.parse_string(JSON.stringify(sim.events.public_info(e))) is Dictionary)
+		if type in ["rings", "golden"]:
+			sim.dispose()
+			continue
+		var was := c.mass
+		if not e.game:
+			e.until = sim.time + 4.0      # la durata piena si guarda solo dove conta il punteggio
+		var left := float(e.until) - sim.time
+		for i in 60:
+			c.last_activity = sim.time
+			if type in ["king", "siege", "frenzy"]:
+				c.motion.pos = sim.events.active[0].pos if not sim.events.active.is_empty() else c.motion.pos
+				if type == "frenzy":
+					for k in 3:
+						sim.add_food(c.pos() + (c.stats.mouth_offset * c.stats.body_scale(c.mass)).rotated(c.motion.angle), "gold")      # davanti alla bocca
+			events.append_array(_run(sim, left / 60.0 + 0.05))
+		ok("%s finisce" % type, sim.events.active.is_empty() and events.any(func(x: Dictionary) -> bool: return x.t == "event" and not x.on), sim.events.active.size())
+		ok("%s non lascia correnti" % type, sim.world.event_flow_radius == 0.0 and sim.world.event_spin == 0.0)
+		if e.game:
+			ok("%s dà un punteggio" % type, float(e.score.get(c.id, 0.0)) >= float(Catalog.events.types[type].need), e.score.get(c.id, 0.0))
+			var won := events.filter(func(x: Dictionary) -> bool: return x.t == "prize" and x.id == c.id)
+			ok("%s dà un premio" % type, won.size() == 1 and won[0].m > 0 and c.mass > was, won)
+			ok("%s: punteggi comunicati" % type, events.any(func(x: Dictionary) -> bool: return x.t == "game" and x.id == c.id and x.s > 0))
+		sim.dispose()
+	return true
+
+
+## Corsa degli anelli e pesce d'oro, giocati fino in fondo.
+func t_minigames() -> bool:
+	for stage: int in [0, 1, Catalog.stages.size() - 1]:
+		var sim := _sim({"seed": 21, "stage": stage, "bots": 8, "fauna": 6, "events": false})
+		var c := sim.add_player("a", "A", Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("A"), stage)), 5)
+		if stage > 2:
+			c.mass = 2000.0
+		c.boosts["shield"] = INF
+		_run(sim, 0.1)
+		var e := sim.events.start("rings", sim._around(c.pos(), 500.0 * sim.world.view, 700.0 * sim.world.view, 60.0))
+		var half := sim.world.view_half(c.mass)
+		var speed := c.stats.max_speed(c.mass) * c.speed_mult(sim.time)
+		var way := c.pos().distance_to(e.pts[0])
+		for i in e.pts.size():
+			ok("anelli in acqua libera", sim.world.is_open(e.pts[i], 40.0) and sim.world.within(e.pts[i], 0.0), e.pts[i])
+			if i > 0:
+				way += (e.pts[i] as Vector2).distance_to(e.pts[i - 1])
+		ok("il giro si può finire in tempo", way / speed < float(Catalog.events.types.rings.duration) * 0.85, [stage, way / speed, half])
+		var got := []
+		var before := c.mass
+		var spent := 0.0
+		while spent < 70.0 and not got.any(func(x: Dictionary) -> bool: return x.t == "prize"):
+			var at := int(e.score.get(c.id, 0))
+			if at >= e.pts.size():
+				break
+			var to: Vector2 = e.pts[at] - c.pos()
+			var dir := to.normalized()
+			for r in sim.world.rocks_near(c.pos()):
+				var rel: Vector2 = c.pos() - sim.world.rocks[r].pos
+				if rel.length() < sim.world.rocks[r].r + c.radius() + 60.0 and rel.dot(dir) < 0.0:
+					dir = (dir + rel.normalized() + rel.normalized().orthogonal() * 1.2).normalized()
+			for k in 2:
+				sim.step_motion(c, dir, true, 0.05)
+				c.energy = 60.0
+				got.append_array(_run(sim, 0.05))
+			spent += 0.1
+		ok("giro completato", got.any(func(x: Dictionary) -> bool: return x.t == "prize" and x.k == "rings" and x.place == 1), [stage, spent, e.score])
+		ok("con un anello alla volta", got.filter(func(x: Dictionary) -> bool: return x.t == "ring").size() == e.pts.size())
+		ok("e si cresce", c.mass > before * 1.02 and c.counters.get("games_won", 0.0) == 1.0, [before, c.mass])
+		sim.events.active.clear()
+		# Il pesce d'oro scappa, ma rifiatando si lascia raggiungere.
+		e = sim.events.start("golden", sim._around(c.pos(), half * 0.9, half * 1.1, 60.0))
+		var fish: SimCreature = sim.creatures[e.boss]
+		ok("è segnato", fish.boost_bits(sim.time) & SimCreature.MARK_GOLD != 0)
+		got = []
+		spent = 0.0
+		while spent < 75.0 and sim.creatures.has(e.boss):
+			var to := fish.pos() + fish.motion.vel * 0.3 - c.pos()
+			for k in 2:
+				sim.step_motion(c, to.normalized(), true, 0.05)
+				c.energy = 60.0
+				got.append_array(_run(sim, 0.05))
+			spent += 0.1
+		ok("il pesce d'oro si prende, ma non subito", got.any(func(x: Dictionary) -> bool: return x.t == "prize" and x.k == "golden") and spent > 1.5, [stage, spent])
+		ok("e l'evento finisce lì", sim.events.active.is_empty())
+		sim.dispose()
 	return true
 
 
@@ -691,6 +908,131 @@ func t_party_bonus() -> bool:
 
 func i_offset(id: int) -> float:
 	return float(id % 5) * 60.0
+
+
+## Tre persone collegate allo stesso mondo, senza rete: si scrive nella posta del server e si legge cosa risponde.
+class Post:
+	extends Transport
+	var sent: Array[Array] = []
+
+	func send(peer: int, data: PackedByteArray, _reliable: bool) -> void:
+		if data[0] in [Protocol.EVENT, Protocol.BOARD, Protocol.REJECT]:
+			var got: Variant = Protocol.unpack_json(data)
+			for one: Dictionary in (got if got is Array else [got]):
+				sent.append([peer, data[0], one])
+
+	func write(peer: int, type: int, msg: Dictionary) -> void:
+		inbox.append([peer, Protocol.pack_json(type, msg)])
+
+	## Avvisi di un tipo arrivati a una persona, poi dimenticati.
+	func take(peer: int, kind: String) -> Array:
+		var got := sent.filter(func(x: Array) -> bool: return x[0] == peer and x[1] == Protocol.EVENT and x[2].get("t") == kind).map(func(x: Array) -> Dictionary: return x[2])
+		sent = sent.filter(func(x: Array) -> bool: return not (x[0] == peer and x[1] == Protocol.EVENT and x[2].get("t") == kind))
+		return got
+
+
+func t_people() -> bool:
+	var post := Post.new()
+	var server := GameServer.new()
+	add_child(server)
+	server.setup(post, AccountBridgeFriends.new(false), {"seed": 5, "biome": "surface", "radius": 6000.0, "bots": 6, "fauna": 4, "mode": "friends"})
+	var wait := func(seconds: float) -> void:
+		var end := Time.get_ticks_msec() + int(seconds * 1000.0)
+		while Time.get_ticks_msec() < end:
+			await get_tree().process_frame
+	var names := ["", "Alba", "Bruno", "Cleo"]
+	for p in [1, 2, 3]:
+		post.joined.append(p)
+	await wait.call(0.1)
+	for p: int in [1, 2, 3]:
+		var bp := Blueprint.default_creature(names[p])
+		if p == 3:      # Cleo vive già nell'ultimo oceano
+			bp = CreatureGenerator.random(9, 30, "hunter", {}, 4)
+			bp["name"] = "Cleo"
+		var owned := Array(Blueprint.missing_items(bp, {}))
+		post.write(p, Protocol.HELLO, {"v": Protocol.VERSION, "account": "persona-%d" % p, "name": names[p], "blueprint": bp, "owned": owned, "level": 40})
+	await wait.call(1.5)
+	var s := {}
+	for p: int in [1, 2, 3]:
+		s[p] = server.sessions.get(p)
+		ok("%s è in gioco" % names[p], s[p] != null and s[p].creature != null, post.sent.filter(func(x: Array) -> bool: return x[1] == Protocol.REJECT))
+	if s.values().any(func(x: Variant) -> bool: return x == null or x.creature == null):
+		server.queue_free()
+		return true
+	ok("Cleo sta in un altro mondo", s[3].stage == 4 and s[1].stage == 0, [s[1].stage, s[3].stage])
+	# Classifica unica e persone sempre presenti con la posizione, in qualunque mondo siano.
+	var board: Dictionary = server._board()
+	var order: Array = board.top.map(func(r: Dictionary) -> float: return r.m)
+	var sorted := order.duplicate()
+	sorted.sort()
+	sorted.reverse()
+	ok("classifica in ordine di punti", order == sorted, order)
+	ok("prima chi è nell'oceano", int(board.top[0].st) == 4 and board.top.any(func(r: Dictionary) -> bool: return int(r.st) == 0) or board.top.all(func(r: Dictionary) -> bool: return int(r.st) == 4), board.top.map(func(r: Dictionary) -> int: return r.st))
+	ok("tutte le persone, con la posizione", board.who.size() == 3 and board.who.all(func(w: Dictionary) -> bool: return w.has("x") and w.has("y") and w.has("st") and w.up), board.who)
+	ok("ognuno riceve la classifica", [1, 2, 3].all(func(p: int) -> bool: return post.sent.any(func(x: Array) -> bool: return x[0] == p and x[1] == Protocol.BOARD and (x[2].who as Array).size() == 3)))
+	# Amicizia: la domanda arriva con il codice, la risposta torna a chi ha chiesto.
+	post.write(1, Protocol.REQ, {"r": "ask", "k": "friend", "id": s[2].creature.id, "st": 0, "code": "ABC123"})
+	await wait.call(0.3)
+	var got := post.take(2, "ask")
+	ok("Bruno riceve la richiesta di Alba", got.size() == 1 and got[0].k == "friend" and got[0].n == "Alba" and got[0].code == "ABC123", got)
+	ok("agli altri non arriva", post.take(3, "ask").is_empty() and post.take(1, "ask").is_empty())
+	post.write(2, Protocol.REQ, {"r": "answer", "k": "friend", "id": s[1].creature.id, "n": "Alba", "yes": true, "code": "DEF456"})
+	await wait.call(0.3)
+	got = post.take(1, "answer")
+	ok("Alba riceve il sì e il codice", got.size() == 1 and got[0].yes and got[0].code == "DEF456", got)
+	post.write(2, Protocol.REQ, {"r": "answer", "k": "friend", "id": s[1].creature.id, "n": "Alba", "yes": true})
+	await wait.call(0.3)
+	ok("una risposta vale una volta sola", post.take(1, "answer").is_empty())
+	# Party: nessuno può rispondere a una domanda mai fatta.
+	post.write(3, Protocol.REQ, {"r": "answer", "k": "party", "id": s[1].creature.id, "n": "Alba", "yes": true})
+	await wait.call(0.3)
+	ok("sì senza domanda: ignorato", s[1].party == "" and s[3].party == "")
+	post.write(1, Protocol.REQ, {"r": "ask", "k": "party", "id": s[2].creature.id, "st": 0})
+	await wait.call(0.3)
+	ok("invito nel party", post.take(2, "ask").size() == 1)
+	post.write(2, Protocol.REQ, {"r": "answer", "k": "party", "id": s[1].creature.id, "n": "Alba", "yes": false})
+	await wait.call(0.3)
+	got = post.take(1, "answer")
+	ok("rifiutato: nessun party", got.size() == 1 and not got[0].yes and s[1].party == "", got)
+	post.write(1, Protocol.REQ, {"r": "ask", "k": "party", "id": s[2].creature.id, "st": 0})
+	await wait.call(0.3)
+	got = post.take(1, "answer")
+	ok("chi insiste deve aspettare", post.take(2, "ask").is_empty() and got.size() == 1 and got[0].why == "wait", got)
+	server._clock += 25.0
+	for x: Variant in server.sessions.values():
+		x.last_recv = server._clock
+	for pair: Array in [[1, 2], [1, 3]]:      # il secondo invito attraversa i mondi
+		post.write(pair[0], Protocol.REQ, {"r": "ask", "k": "party", "id": s[pair[1]].creature.id, "st": s[pair[1]].stage})
+		await wait.call(0.3)
+		ok("%s riceve l'invito" % names[pair[1]], post.take(pair[1], "ask").size() == 1)
+		post.write(pair[1], Protocol.REQ, {"r": "answer", "k": "party", "id": s[1].creature.id, "n": "Alba", "yes": true})
+		await wait.call(0.3)
+	var party: String = s[1].party
+	ok("party di tre, anche da mondi diversi", party != "" and s[2].party == party and s[3].party == party and s[3].creature.party == party, [s[1].party, s[2].party, s[3].party])
+	ok("il party sopravvive a un cambio di host", Protocol.team_id(party) == party and Protocol.team_id("tzzz") == "")
+	post.write(3, Protocol.REQ, {"r": "party_leave"})
+	await wait.call(0.3)
+	ok("si può uscire", s[3].party == "" and s[1].party == party and s[2].party == party)
+	post.write(2, Protocol.REQ, {"r": "party_leave"})
+	await wait.call(0.3)
+	ok("un party di uno solo si scioglie", s[1].party == "" and s[2].party == "")
+	server.queue_free()
+	return true
+
+
+## In primo piano solo creature del proprio stadio o di quelli precedenti: chi è più grande sta sullo sfondo.
+func t_foreground() -> bool:
+	for stage in Catalog.stages.size():
+		var rules := Catalog.stage(stage)
+		for g: Dictionary in rules.crowd + rules.herds:
+			ok("stadio %d: niente di stadi successivi" % stage, int(g.era) <= stage, g)
+		if stage > 0:
+			ok("stadio %d: ci sono anche i più piccoli, da mangiare" % stage, (rules.crowd + rules.herds).any(func(g: Dictionary) -> bool: return int(g.era) < stage))
+		var sim := SimWorld.new({"seed": 3, "stage": stage, "biome": rules.main, "radius": 5000.0, "bots": 24, "fauna": 24})
+		_run(sim, 3.0)
+		ok("stadio %d: nessuno è di un'altra epoca più avanzata" % stage, sim.creatures.values().all(func(c: SimCreature) -> bool: return int(c.blueprint.get("era", 0)) <= stage))
+		sim.dispose()
+	return true
 
 
 func t_evolution_chamber() -> bool:

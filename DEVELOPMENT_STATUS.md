@@ -1,6 +1,6 @@
 # Stato dello sviluppo
 
-Versione 0.5.0 (26/12/2026). Giocabile da soli, con chiunque prema "Gioca" e tra amici, in cinque mondi.
+Versione 0.6.0 (27/12/2026). Giocabile da soli, con chiunque prema "Gioca" e tra amici, in cinque mondi.
 
 Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto Supabase dal 26/12/2026.
 
@@ -11,6 +11,9 @@ Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto 
 - Proposta d'acquisto: presente con la modalità Android simulata, assente su PC, nessun accredito (`play_flow -- store`).
 - "Gioca" con tre giochi veri sullo stesso PC, passaggio dell'host con posizione e massa conservate, rientro (`python tests/friends_flow.py --open`), anche con l'eseguibile finale e Supabase vero (`--live --release`).
 - Lista amici: codice, richiesta, accettazione, presenza, "Raggiungi" (`python tests/friends_flow.py --mates`), anche con `--live --release`.
+- Amicizia e party chiesti in partita, tre giochi veri: richiesta, avviso, risposta senza uscire, chi non ha un account, party unito dopo l'uscita di chi ospita (`friends_flow.py --asks`).
+- Comandi a tocco nella finestra di un iPhone in orizzontale, con tacca e bordi: menu, leva, due dita, morso, avviso, mappa, disposizione dei comandi, editor (`play_flow -- touch`). Impaginazione controllata a occhio anche per telefoni più piccoli e tablet.
+- Eventi, sfide, potenziamenti, crescita senza limite, classifica unica, creature di altri stadi solo sullo sfondo: prove unitarie.
 - Partite private tra amici, uscita dell'host e chiusura di colpo, amici in mondi diversi (`python tests/friends_flow.py`, `--sea`).
 - Account: creazione, salvataggio, secondo dispositivo, progressi diversi, recupero, sessione scaduta, profilo truccato, cancellazione (`python tests/account_flow.py`), anche con `--live --release`.
 - Versione per il browser su `/play`: primo avvio, scrittura, editor, partita a tocco, salvataggi, avvio senza rete, nel motore Chromium.
@@ -20,6 +23,7 @@ Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto 
 - Server dedicato, backend, party e account online: provati in locale.
 
 ## Non ancora provato
+- La 0.6 su un telefono vero: tutte le prove a tocco sono simulate su questo PC.
 - `/play` su un iPhone vero e con Safari.
 - Il punto di appoggio su Cloudflare: provato solo in locale, non ancora pubblicato.
 - Partita aperta o tra amici tra due case diverse, tramite Internet; UPnP su un router reale; modalità Rivali con più persone.

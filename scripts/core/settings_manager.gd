@@ -10,7 +10,7 @@ const DEFAULTS := {
 	"quality": "auto", "q_particles": 1.0, "q_water": 2, "q_glass": 2, "q_creatures": 1.0, "q_flora": 1.0, "render_scale": 1.0, "fps_cap": 0, "vsync": true, "window": "windowed",
 	"text_scale": 1.0, "hud_scale": 1.0, "high_contrast": false, "reduced_motion": false, "reduced_particles": false, "reduced_glow": false, "color_mode": "default",
 	"move_mode": "cursor", "invert_y": false, "deadzone": 0.18, "aim_smooth": 0.0, "shake": 1.0, "zoom": 1.0, "vibration": true,
-	"touch": "auto", "joystick": "dynamic", "touch_size": 1.0, "touch_alpha": 0.75, "touch_layout": {}, "left_handed": false,
+	"touch": "auto", "joystick": "dynamic", "touch_size": 1.0, "touch_alpha": 0.8, "touch_spots": {}, "left_handed": false, "auto_bite": true,
 	"show_names": true, "show_minimap": true, "show_fps": false, "show_tips": true, "bindings": {}, "muted": [], "tutorial_done": false, "intro_seen": false, "palettes": [],
 }
 ## Ogni profilo imposta gli stessi parametri che il profilo Personalizzato espone uno per uno.
@@ -25,11 +25,12 @@ const ACTIONS := {
 	"move_up": [KEY_W, -1], "move_down": [KEY_S, -1], "move_left": [KEY_A, -1], "move_right": [KEY_D, -1],
 	"sprint": [KEY_SPACE, JOY_BUTTON_A], "attack": [-MOUSE_BUTTON_LEFT, JOY_BUTTON_X], "ability_1": [KEY_Q, JOY_BUTTON_LEFT_SHOULDER], "ability_2": [KEY_E, JOY_BUTTON_RIGHT_SHOULDER], "ability_3": [KEY_R, JOY_BUTTON_Y],
 	"interact": [KEY_F, JOY_BUTTON_B], "map": [KEY_M, JOY_BUTTON_BACK], "missions": [KEY_J, JOY_BUTTON_DPAD_UP], "party": [KEY_P, JOY_BUTTON_DPAD_LEFT], "wheel": [KEY_C, JOY_BUTTON_DPAD_DOWN],
-	"leaderboard": [KEY_TAB, JOY_BUTTON_DPAD_RIGHT], "pause": [KEY_ESCAPE, JOY_BUTTON_START], "debug": [KEY_F3, -1],
+	"leaderboard": [KEY_TAB, JOY_BUTTON_DPAD_RIGHT], "pause": [KEY_ESCAPE, JOY_BUTTON_START], "accept": [KEY_Y, JOY_BUTTON_RIGHT_STICK], "decline": [KEY_N, JOY_BUTTON_LEFT_STICK], "debug": [KEY_F3, -1],
 }
 
 var values := {}
 var persist := true                     ## i test lo disattivano
+var pretend := {}                       ## solo prove: schermo di un telefono, {"points": altezza in punti, "safe": [sinistra, sopra, destra, sotto]}
 var _dirty := false
 var _resolved_quality := ""
 
@@ -53,6 +54,14 @@ func _ready() -> void:
 		_bind(action)
 	_apply_window()
 	apply_scale.call_deferred()
+	get_tree().root.size_changed.connect(apply_scale)
+	if OS.has_feature("mobile"):      # girando il telefono la tacca passa dall'altra parte senza che cambi la misura
+		var t := Timer.new()
+		t.wait_time = 1.0
+		t.autostart = true
+		t.timeout.connect(_read_safe)
+		add_child(t)
+
 
 
 func read(key: String) -> Variant:
@@ -127,15 +136,55 @@ func _apply_window() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if values.window == "fullscreen" else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-## Risoluzione interna ridotta per i dispositivi deboli e interfaccia più grande con il tocco.
+## Risoluzione interna ridotta per i dispositivi deboli. Con il tocco conta la grandezza vera dello schermo:
+## un pulsante deve essere largo quanto un dito su un telefono da cinque pollici come su un tablet.
 func apply_scale() -> void:
+	UI.TOUCH = 54.0 if uses_touch() else 48.0
 	if DisplayServer.get_name() == "headless":
 		return
 	var root := get_tree().root
 	var s := clampf(float(values.render_scale), 0.5, 1.0)
-	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if s > 0.99 else Window.CONTENT_SCALE_MODE_VIEWPORT
-	root.content_scale_size = Vector2i(Vector2(1600, 900) * s)
-	root.content_scale_factor = s * (1.25 if uses_touch() else 1.0)
+	var k := 1.0
+	if uses_touch():
+		var px := _window()
+		var aspect := maxf(px.x / px.y, 1.0)
+		k = 900.0 / _height(px) if aspect >= 16.0 / 9.0 else 1600.0 / (aspect * _height(px))
+	var mode := Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if s > 0.99 else Window.CONTENT_SCALE_MODE_VIEWPORT
+	var base := Vector2i(Vector2(1600, 900) * s)
+	if root.content_scale_mode != mode:
+		root.content_scale_mode = mode
+	if root.content_scale_size != base:
+		root.content_scale_size = base
+	if not is_equal_approx(root.content_scale_factor, s * k):
+		root.content_scale_factor = s * k
+	_read_safe()
+
+
+static func _window() -> Vector2:
+	return Vector2(DisplayServer.window_get_size()).max(Vector2.ONE)
+
+
+## Altezza dello schermo in unità dell'interfaccia: 1,18 per ogni punto, cioè circa un sessantesimo di pollice.
+func _height(px: Vector2) -> float:
+	var points := px.y * (96.0 if OS.has_feature("web") else 160.0) / maxf(DisplayServer.screen_get_dpi(), 72.0)
+	return clampf(float(pretend.get("points", points)) * 1.18, 420.0, 760.0)
+
+
+## Bordi coperti dalla tacca, dagli angoli tondi o dalla barra in basso.
+func _read_safe() -> void:
+	var out := Vector4.ZERO
+	var px := _window()
+	if pretend.has("safe"):
+		var e: Array = pretend.safe
+		out = Vector4(e[0], e[1], e[2], e[3]) * 1.18
+	elif OS.has_feature("mobile") and not OS.has_feature("web") and uses_touch():
+		var r := DisplayServer.get_display_safe_area()
+		if r.size.x > 0 and r.size.y > 0:
+			out = Vector4(r.position.x, r.position.y, px.x - r.end.x, px.y - r.end.y).max(Vector4.ZERO) * (_height(px) / px.y)
+	if not out.is_equal_approx(UI.safe):
+		UI.safe = out
+		for c: Node in get_tree().get_nodes_in_group("safe_area"):
+			UI.fit_safe(c)
 
 
 func uses_touch() -> bool:

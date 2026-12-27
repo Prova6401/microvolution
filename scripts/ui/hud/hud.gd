@@ -1,60 +1,75 @@
 class_name GameHud
 extends Control
-## Interfaccia di gioco: identità e vita, party, missioni seguite, minimappa, classifica, avvisi.
+## Interfaccia di gioco. Due impaginazioni con le stesse informazioni: per mouse e tastiera, e per le dita
+## (poche cose, grandi, lontane dai pollici; il resto sta nella pausa).
 
 signal action(id: String)
+
+const GAME_ICONS := {"golden": "goldfish", "rings": "rings", "king": "crown", "frenzy": "ab_bite", "siege": "defense",
+	"magnets": "magnet", "gifts": "gift", "goldrush": "star", "feast": "diet", "whalefall": "skull", "vortex": "spiral", "predator": "skull"}
 
 var client: GameClient
 var map: WorldMap
 var abilities: AbilityBar
 var compact := false
 var touch := false
+var board_open := true
+var center: VBoxContainer                ## colonna centrale in alto: evento, tutorial, avvisi
 
+var _layer: CreatureLayer
+var _overlay: WorldOverlay
 var _root := Control.new()              ## scalata secondo hud_scale
-var _left: VBoxContainer
-var _party_box: VBoxContainer
+var _solid: Array[Control] = []         ## ciò che si tocca: lì sotto il joystick non nasce
+var _party_box: BoxContainer
 var _missions_box: VBoxContainer
-var _board_panel: GlassPanel
 var _board_box: VBoxContainer
+var _badge: PlayerBadge
+var _shade := ColorRect.new()           ## ombra ai bordi: dà risalto a ciò che sta sopra il mare, e avvisa quando la vita è poca
+var _danger := 0.0
 var _banner: VBoxContainer
 var _banner_tween: Tween
-var _event_chip: GlassPanel
-var _event_label: Label
-var _event_icon: TextureRect
+var _event_card: PanelContainer
+var _event_title: Label
+var _event_side: Label
+var _event_bubble: HudBubble            ## il liquido è il punteggio, o il tempo che resta
+var _event_info: Label
+var _event_top: Label
 var _prompt: GlassPanel
 var _prompt_label: Label
 var _prompt_key: Label
+var _prompt_action := ""
 var _net: Label
-var _name: Label
-var _tier: Label
-var _mass: Label
 var _gain: Label
-var _health: Meter
-var _energy: Meter
-var _growth: Meter
 var _xp_label: Label
+var _people_badge: Label
+var _map_rim: HudBubble
 var _tick := 0.0
 var _party_key := ""
 var _mission_key := ""
-var board_open := true
-var center: VBoxContainer                ## colonna centrale in alto: evento, tutorial, avvisi
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.full(self)
 
 
 func setup(c: GameClient, layer: CreatureLayer, overlay: WorldOverlay, p_touch: bool) -> void:
 	client = c
 	touch = p_touch
+	_layer = layer
+	_overlay = overlay
+	UI.inset(self)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://assets/shaders/hud_shade.gdshader")
+	_shade.material = m
+	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_shade)
 	add_child(_root)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build()
 	resized.connect(_scale)
 	SettingsManager.changed.connect(func(k: String) -> void:
 		if k in ["hud_scale", "show_minimap", "show_fps"]:
 			_scale())
-	_build(layer, overlay)
 	_scale()
 	client.board_changed.connect(_fill_board)
 	client.party_changed.connect(func(_l: Array) -> void: _fill_party())
@@ -70,114 +85,216 @@ func _scale() -> void:
 	_root.scale = Vector2(k, k)
 	_root.size = size / k
 	compact = _root.size.x < 1250.0 or _root.size.y < 640.0
+	_shade.position = -Vector2(UI.safe.x, UI.safe.y)      # fino ai bordi veri dello schermo
+	_shade.size = size + Vector2(UI.safe.x + UI.safe.z, UI.safe.y + UI.safe.w)
 	if map:
-		map.get_parent().visible = SettingsManager.read("show_minimap")
-		var s := 138.0 if compact else 196.0
+		map.visible = SettingsManager.read("show_minimap")
+		var s := 106.0 if touch else (138.0 if compact else 190.0)
 		map.custom_minimum_size = Vector2(s, s)
-		_board_panel.visible = board_open and not compact
-		_missions_box.visible = not compact
-		_net.visible = SettingsManager.read("show_fps") or NetworkManager.is_shared()
+		if _map_rim:
+			_map_rim.radius = s * 0.5
+			_map_rim.position = Vector2.ZERO
+		_board_box.visible = board_open and (touch or not compact)
+		if _missions_box:
+			_missions_box.visible = not compact
+		_net.visible = SettingsManager.read("show_fps") or (NetworkManager.is_shared() and not touch)
 
 
-func _build(layer: CreatureLayer, overlay: WorldOverlay) -> void:
-	# In alto a sinistra: identità, massa, vita, energia.
-	_left = UI.vbox(UI.S3)
-	_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_left.position = Vector2(20, 18)
-	_left.custom_minimum_size.x = 268
-	_root.add_child(_left)
-	var card := UI.panel(UI.Glass.DEEP, 14, 20)
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_name = UI.label("", "body")
-	_name.add_theme_font_override("font", UI.font("bold"))
-	_name.clip_text = true
-	UI.expand(_name)
-	_tier = UI.label("", "small", UI.ACCENT)
-	_mass = UI.label("", "heading")
+func _build() -> void:
+	UI.clear(_root)
+	_solid.clear()
+	_party_key = ""
+	_mission_key = ""
+	_missions_box = null
+	_people_badge = null
 	_gain = UI.label("", "small", UI.DNA)
 	_xp_label = UI.label("", "small", UI.ACCENT_2)
-	_health = Meter.make(1.0, UI.good(), 9)
-	_energy = Meter.make(1.0, UI.ACCENT_2, 7)
-	_growth = Meter.make(0.0, UI.ACCENT, 5)
-	card.add_child(UI.vbox(4, [
-		UI.hbox(8, [_name, _tier]),
-		UI.hbox(8, [UI.icon("mass", 20, UI.ACCENT), _mass, UI.expand(_growth)]),
-		UI.hbox(8, [UI.icon("heart", 18, UI.good()), _health]),
-		UI.hbox(8, [UI.icon("energy", 18, UI.ACCENT_2), _energy]),
-		UI.hbox(8, [UI.icon("dna", 16, UI.DNA), _gain, UI.gap(4), UI.icon("star", 16, UI.ACCENT_2), _xp_label])]))
-	_left.add_child(card)
-	_party_box = UI.vbox(5)
+	_party_box = UI.hbox(8) if touch else UI.vbox(5)
 	_party_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_left.add_child(_party_box)
-	_missions_box = UI.vbox(6)
-	_missions_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_left.add_child(_missions_box)
-
-	# In alto a destra: pulsanti, minimappa, classifica.
-	var right := UI.vbox(UI.S3)
-	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	right.offset_right = -20
-	right.offset_left = -20
-	right.offset_top = 18
-	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(right)
 	map = WorldMap.new()
 	map.client = client
-	map.layer = layer
-	map.overlay = overlay
-	map.custom_minimum_size = Vector2(196, 196)
+	map.layer = _layer
+	map.overlay = _overlay
 	map.picked.connect(func(_p: Vector2) -> void: action.emit("map"))
-	var buttons := UI.vbox(6)
+	_map_rim = HudBubble.new(50.0, HudBubble.COLORS.glass)
+	_map_rim.hollow = 1.0
+	map.add_child(_map_rim)
+	_board_box = UI.vbox(3)
+	_board_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_board_box.size_flags_horizontal = Control.SIZE_SHRINK_END
+	if touch:
+		_build_touch()
+	else:
+		_build_desktop()
+	_build_center()
+	_build_bottom()
+	if not client.board.is_empty():
+		_fill_board(client.board)
+	_fill_party()
+
+
+func _boosts(side: float) -> BoostRow:
+	var b := BoostRow.new()
+	b.client = client
+	b.side = side
+	return b
+
+
+## Testo leggibile sul mare senza un riquadro dietro.
+static func outline(l: Label, width: int = 6) -> void:
+	l.add_theme_color_override("font_outline_color", Color(0, 0.055, 0.085, 0.62))
+	l.add_theme_constant_override("outline_size", width)
+
+
+func _corner(right: bool) -> VBoxContainer:
+	var v := UI.vbox(UI.S2 if touch else UI.S3)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(v)
+	var edge := 12.0 if touch else 20.0
+	if right:
+		v.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		v.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		v.offset_right = -edge
+		v.offset_left = -edge
+		v.offset_top = edge
+	else:
+		v.position = Vector2(edge - 4.0, edge)
+	return v
+
+
+## Con mouse e tastiera: ritratto, party e missioni a sinistra; mappa e classifica a destra.
+func _build_desktop() -> void:
+	var left := _corner(false)
+	left.custom_minimum_size.x = 268
+	_badge = PlayerBadge.new(44.0, 176.0, true)
+	_badge.client = client
+	for l: Label in [_gain, _xp_label]:
+		outline(l, 5)
+	for c: Control in [UI.icon("dna", 16, UI.DNA), _gain, UI.gap(4), UI.icon("star", 16, UI.ACCENT_2), _xp_label]:
+		_badge.extra.add_child(c)
+	left.add_child(_badge)
+	left.add_child(_boosts(44.0))
+	left.add_child(_party_box)
+	_missions_box = UI.vbox(6)
+	_missions_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_child(_missions_box)
+	var right := _corner(true)
+	var buttons := UI.vbox(8)
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for b: Array in [["pause", "pause", "SET_ACT_PAUSE"], ["map", "map", "SET_ACT_MAP"], ["missions", "missions", "SET_ACT_MISSIONS"], ["party", "party", "SET_ACT_PARTY"]]:
-		var ib := UI.icon_button(b[1], tr(b[2]), func() -> void: action.emit(b[0]), 44)
-		ib.focus_mode = Control.FOCUS_NONE
-		buttons.add_child(ib)
-	var top := UI.hbox(UI.S2, [buttons, map])
+	for b: Array in [["pause", "pause", "SET_ACT_PAUSE"], ["map", "map", "SET_ACT_MAP"], ["missions", "missions", "SET_ACT_MISSIONS"], ["party", "friends", "PLAY_WHO"]]:
+		var hb := HudBubble.button(20.0, b[1], tr(b[2]), func() -> void: action.emit(b[0]))
+		if b[0] == "party":
+			_add_badge(hb)
+		buttons.add_child(hb)
+	var top := UI.hbox(UI.S3, [buttons, map])
 	top.alignment = BoxContainer.ALIGNMENT_END
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_child(top)
-	_board_panel = UI.panel(UI.Glass.DEEP, 12, 18)
-	_board_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_board_panel.custom_minimum_size.x = 248
-	_board_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_board_box = UI.vbox(3)
-	_board_panel.add_child(_board_box)
-	right.add_child(_board_panel)
+	_board_box.custom_minimum_size.x = 236
+	right.add_child(_board_box)
 
-	# Al centro in alto: evento in corso e avvisi grandi.
-	center = UI.vbox(UI.S3)
+
+## Con le dita: a sinistra chi sei, la vita e i primi in classifica; a destra pausa e mappa, e sotto solo i comandi.
+## I potenziamenti, che durano poco, stanno al centro sotto l'evento.
+func _build_touch() -> void:
+	var left := _corner(false)
+	_badge = PlayerBadge.new(35.0, 146.0, false)
+	_badge.client = client
+	_badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	left.add_child(_badge)
+	_board_box.custom_minimum_size.x = 172
+	_board_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	left.add_child(_board_box)
+	left.add_child(_party_box)
+	var right := _corner(true)
+	var pause := HudBubble.button(24.0, "pause", tr("SET_ACT_PAUSE"), func() -> void: action.emit("pause"))
+	var people := HudBubble.button(24.0, "friends", tr("PLAY_WHO"), func() -> void: action.emit("party"))
+	_add_badge(people)
+	people.visible = NetworkManager.is_shared()
+	var buttons := UI.vbox(9, [pause, people])
+	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top := UI.hbox(UI.S3, [buttons, map])
+	top.alignment = BoxContainer.ALIGNMENT_END
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(top)
+	_solid = [people, pause, map]
+
+
+## Quante persone vere ci sono: bollino blu sul tasto dei giocatori.
+func _add_badge(on: HudBubble) -> void:
+	_people_badge = UI.label("", "caption", Color.WHITE)
+	_people_badge.add_theme_font_override("font", UI.font("bold"))
+	var badge := PanelContainer.new()
+	var sb := UI.box(UI.HUMAN, 10, Color(1, 1, 1, 0.9), 1)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	badge.add_theme_stylebox_override("panel", sb)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.position = Vector2(on.radius * 1.2, -5)
+	badge.add_child(_people_badge)
+	badge.visible = false
+	on.add_child(badge)
+
+
+## In alto al centro: evento o gioco in corso, tutorial, avvisi.
+func _build_center() -> void:
+	center = UI.vbox(UI.S2 if touch else UI.S3)
 	center.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	center.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	center.offset_top = 20
+	center.offset_top = 8 if touch else 20
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(center)
-	_event_label = UI.label("", "small")
-	_event_icon = UI.icon("star", 18, UI.WARN)
-	_event_chip = UI.panel(UI.Glass.DEEP, 0, UI.CAPSULE)
-	_event_chip.set_padding(Vector4(14, 7, 16, 7))
-	_event_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_event_chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_event_chip.add_child(UI.hbox(8, [_event_icon, _event_label]))
-	_event_chip.visible = false
-	center.add_child(_event_chip)
+	_event_bubble = HudBubble.new(21.0 if touch else 24.0, UI.WARN, "star")
+	_event_bubble.bursts = false
+	_event_bubble.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_event_title = UI.label("", "small")
+	_event_title.add_theme_font_override("font", UI.font("bold"))
+	_event_side = UI.label("", "small", UI.WARN)
+	_event_side.add_theme_font_override("font", UI.font("bold"))
+	_event_info = UI.label("", "caption" if touch else "small", UI.TEXT)
+	_event_top = UI.label("", "caption", UI.MUTED)
+	for l: Label in [_event_info, _event_top, _event_side]:
+		l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_event_card = PanelContainer.new()
+	var skin := UI.box(Color(0.0, 0.07, 0.11, 0.55), 30, Color(1, 1, 1, 0.12), 1)
+	skin.content_margin_left = 7
+	skin.content_margin_top = 5
+	skin.content_margin_bottom = 5
+	skin.content_margin_right = 20
+	_event_card.add_theme_stylebox_override("panel", skin)
+	_event_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_event_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var texts := UI.vbox(0, [UI.hbox(10, [_event_title, _event_side]), _event_info, _event_top])
+	texts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_event_card.add_child(UI.hbox(11, [_event_bubble, texts]))
+	_event_card.visible = false
+	center.add_child(_event_card)
+	if touch:
+		var row := _boosts(38.0)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		center.add_child(row)
 	_banner = UI.vbox(2)
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.modulate.a = 0.0
 	center.add_child(_banner)
 
-	# In basso: invito a interagire e abilità.
+
+## In basso al centro: l'azione possibile qui e ora (camere evolutive) e, senza tocco, le abilità.
+func _build_bottom() -> void:
 	var bottom := UI.vbox(UI.S3)
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	bottom.offset_bottom = -10
+	if touch:      # fra la leva e i tasti di destra
+		bottom.offset_left = -34
+		bottom.offset_right = -34
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bottom)
 	_prompt = UI.panel(UI.Glass.ACTIVE, 0, UI.CAPSULE)
-	_prompt.set_padding(Vector4(10, 7, 18, 7))
+	_prompt.set_padding(Vector4(18, 12, 22, 12) if touch else Vector4(10, 7, 18, 7))
 	_prompt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_prompt.mouse_filter = Control.MOUSE_FILTER_STOP
 	_prompt.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed:
 			action.emit("interact"))
@@ -191,9 +308,11 @@ func _build(layer: CreatureLayer, overlay: WorldOverlay) -> void:
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cap.add_child(_prompt_key)
 	_prompt_label = UI.label("", "body")
-	_prompt.add_child(UI.hbox(10, [cap, _prompt_label]))
+	_prompt.add_child(UI.hbox(10, [UI.icon("chamber", 26, UI.TEXT), cap, _prompt_label]))
+	(_prompt.get_child(0).get_child(0) as Control).visible = touch
 	_prompt.visible = false
 	bottom.add_child(_prompt)
+	_solid.append(_prompt)
 	abilities = AbilityBar.new()
 	abilities.client = client
 	abilities.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -203,17 +322,34 @@ func _build(layer: CreatureLayer, overlay: WorldOverlay) -> void:
 	_net.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_net.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_net.offset_left = 22
-	_net.offset_bottom = -14
+	_net.offset_bottom = -14 if not touch else -4
 	_root.add_child(_net)
 
 
-func set_touch(on: bool) -> void:
+## Passaggio da mouse a dita, o viceversa: cambia l'impaginazione. Restituisce true se è stata rifatta.
+func set_touch(on: bool) -> bool:
+	if on == touch:
+		return false
 	touch = on
-	abilities.visible = not on
+	var guests := center.get_children().filter(func(c: Node) -> bool: return c != _event_card and c != _banner and c is not BoostRow)      # il tutorial resta
+	for c: Node in guests:
+		center.remove_child(c)
+	_build()
+	for c: Node in guests:
+		center.add_child(c)
+		center.move_child(c, 1)
+	_scale()
+	_fill_missions()
+	return true
 
 
 func set_pad(on: bool) -> void:
 	abilities.pad = on
+
+
+## Punto dello schermo occupato da qualcosa da toccare.
+func covers(p: Vector2) -> bool:
+	return _solid.any(func(c: Control) -> bool: return is_instance_valid(c) and c.is_visible_in_tree() and c.get_global_rect().grow(6.0).has_point(p))
 
 
 func prompt(text: String, key: String = "") -> void:
@@ -227,13 +363,13 @@ func prompt(text: String, key: String = "") -> void:
 ## Avviso centrale temporaneo.
 func banner(title: String, subtitle: String = "", color: Color = UI.ACCENT, hold: float = 2.6) -> void:
 	UI.clear(_banner)
-	var t := UI.label(title, "title", color)
+	var t := UI.label(title, "heading" if touch else "title", color)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_color_override("font_outline_color", Color(0, 0.06, 0.09, 0.55))
 	t.add_theme_constant_override("outline_size", 8)
 	_banner.add_child(t)
 	if subtitle != "":
-		var s := UI.label(subtitle, "body")
+		var s := UI.label(subtitle, "small" if touch else "body")
 		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		s.add_theme_color_override("font_outline_color", Color(0, 0.06, 0.09, 0.6))
 		s.add_theme_constant_override("outline_size", 6)
@@ -255,10 +391,9 @@ func count(stat: String, n: float = 1.0) -> void:
 func _process(delta: float) -> void:
 	if client == null or not is_visible_in_tree():
 		return
-	_health.value = client.my_health
-	_health.color = UI.good() if client.my_health > 0.35 else UI.bad()
-	if client.my_stats:
-		_energy.value = client.my_energy / client.my_stats.max_energy()
+	_danger = lerpf(_danger, clampf(inverse_lerp(0.4, 0.1, client.my_health), 0.0, 1.0) if client.phase == GameClient.Phase.PLAYING else 0.0, 1.0 - exp(-5.0 * delta))
+	(_shade.material as ShaderMaterial).set_shader_parameter("danger", _danger)
+	(_shade.material as ShaderMaterial).set_shader_parameter("calm", 1.0 if UI.reduced_motion() else 0.0)
 	if client.phase == GameClient.Phase.PLAYING:
 		count("survival_s", delta)
 		if client.persistent:
@@ -267,19 +402,12 @@ func _process(delta: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = 0.2
-	var mass := client.shown_mass()
-	var tier := Progression.tier_of(mass)
-	var tiers: Array = Catalog.balance.mass.tiers
-	var lo := float(tiers[tier].min)
-	var hi := float(tiers[tier + 1].min) if tier + 1 < tiers.size() else mass
-	_growth.value = 1.0 if tier + 1 >= tiers.size() else inverse_lerp(lo, hi, mass)
-	_mass.text = LocalizationManager.number(floorf(mass))
-	_tier.text = tr("TIER_" + Progression.tier_id(tier).to_upper())
-	var me: GameClient.Entity = client.entities.get(client.my_id)
-	if me and me.blueprint.has("name"):
-		_name.text = me.blueprint.name
 	_gain.text = "+" + LocalizationManager.number(client.my_dna)
 	_xp_label.text = "+%s XP" % LocalizationManager.number(client.my_xp)
+	if _people_badge:
+		var n := client.people().size()
+		_people_badge.text = str(n)
+		(_people_badge.get_parent() as Control).visible = n > 1
 	_event()
 	_fill_missions()
 	if _net.visible:
@@ -296,53 +424,159 @@ func _process(delta: float) -> void:
 		_net.text = "   ".join(parts)
 
 
-func _event() -> void:
+## Quale evento mostrare: il gioco a cui sto partecipando, altrimenti il più vicino.
+func current_event() -> Dictionary:
 	var best := {}
 	var near := INF
 	for id: int in client.events:
 		var e: Dictionary = client.events[id]
 		var d := Vector2(e.x, e.y).distance_to(client.render_pos)
+		var g: Variant = e.get("game")
+		if g is Dictionary and float(g.get("s", 0.0)) > 0.0:
+			d *= 0.1
 		if d < near:
 			near = d
 			best = e
-	_event_chip.visible = not best.is_empty()
-	if best.is_empty():
+	return best
+
+
+func _event() -> void:
+	var e := current_event()
+	_event_card.visible = not e.is_empty()
+	if e.is_empty():
 		return
-	if not best.has("_until"):
-		best["_until"] = client.server_time() + float(best.left)
-	var inside := near < float(best.r)
-	_event_icon.modulate = UI.good() if inside else UI.WARN
-	_event_label.text = "%s · %s · %s" % [tr("EVENT_" + str(best.type).to_upper()), LocalizationManager.duration(maxf(best._until - client.server_time(), 0.0)), tr("EVENT_HERE") if inside else "%d" % roundi(near / 10.0)]
+	if not e.has("_until"):
+		e["_until"] = client.server_time() + float(e.left)
+	var type := str(e.type)
+	var far := Vector2(e.x, e.y).distance_to(client.render_pos)
+	var inside := far < float(e.r)
+	_event_bubble.icon = GAME_ICONS.get(type, "star")
+	_event_bubble.tint = UI.good() if inside else UI.WARN
+	_event_title.text = "EVENT_" + type.to_upper()
+	var left := LocalizationManager.duration(maxf(e._until - client.server_time(), 0.0))
+	var def: Dictionary = Catalog.events.types[type]
+	var g: Dictionary = e.game if e.get("game") is Dictionary else {}
+	var playing: bool = def.get("game", false) and (float(g.get("s", 0.0)) > 0.0 or inside)
+	_event_side.text = left if inside or playing else "%s · %d" % [left, roundi(far / 10.0)]
+	_event_bubble.level = clampf((e._until - client.server_time()) / maxf(float(def.get("duration", 60.0)), 1.0), 0.0, 1.0)
+	_event_info.visible = playing
+	_event_top.visible = playing and not touch and g.get("top") is Array and (g.top as Array).size() > 1
+	if not playing:
+		return
+	var score := float(g.get("s", 0.0))
+	var place := int(g.get("n", 0))
+	var rank := "  ·  " + tr("GAME_PLACE") % [place, int(g.get("of", 0))] if place > 0 and int(g.get("of", 0)) > 1 else ""
+	match type:
+		"golden":
+			_event_info.text = tr("GAME_GOLDEN")
+		"rings":
+			var n := (e.get("pts", []) as Array).size()
+			_event_bubble.level = score / maxf(n, 1.0)
+			_event_info.text = tr("GAME_RINGS") % [int(score), n] + rank
+		"king":
+			_event_bubble.level = score / maxf(float(def.need) * 2.0, 1.0)
+			_event_info.text = tr("GAME_KING") % int(score) + rank
+		"frenzy":
+			_event_bubble.level = score / maxf(float(def.get("goal", def.need)), 1.0)
+			_event_info.text = tr("GAME_FRENZY") % int(score) + rank
+		"siege":
+			_event_bubble.level = score / maxf(float(def.need), 1.0)
+			_event_info.text = tr("GAME_SIEGE") % [int(score), int(def.need)]
+	if _event_top.visible:
+		var names := PackedStringArray()
+		for i in (g.top as Array).size():
+			if g.top[i] is Array and (g.top[i] as Array).size() >= 2:
+				names.append("%d. %s %d" % [i + 1, Blueprint.clean_name(str(g.top[i][0])), int(g.top[i][1])])
+		_event_top.text = "    ".join(names)
 
 
+## Classifica unica di tutti gli stadi. Chi gioca davvero ha il pallino blu della mappa; se sono fuori dai primi, il mio posto è in fondo.
 func _fill_board(data: Dictionary) -> void:
 	UI.clear(_board_box)
 	var players := int(data.get("n", 1))
-	var bots := int(data.get("bots", 0))
-	_board_box.add_child(UI.hbox(8, [UI.expand(UI.label("HUD_BOARD", "small", UI.MUTED)), UI.icon("friends", 15, UI.FAINT), UI.label(str(players), "caption", UI.MUTED), UI.icon("bot", 15, UI.FAINT), UI.label(str(bots), "caption", UI.MUTED)]))
+	if not touch:
+		_board_box.add_child(UI.hbox(8, [UI.expand(UI.label("HUD_BOARD", "small", UI.MUTED)), UI.icon("friends", 15, UI.FAINT), UI.label(str(players), "caption", UI.MUTED), UI.icon("bot", 15, UI.FAINT), UI.label(str(int(data.get("bots", 0))), "caption", UI.MUTED)]))
 	var rank := 0
-	for row: Dictionary in (data.top as Array).slice(0, 6):
+	var seen := false
+	for row: Variant in (data.get("top", []) as Array).slice(0, _board_rows()):
+		if row is not Dictionary:
+			continue
 		rank += 1
-		var mine := int(row.i) == client.my_id
-		var c := UI.ACCENT if mine else UI.TEXT
-		var n := UI.label(str(row.n), "small", c)
-		n.clip_text = true
-		n.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		var line := UI.hbox(8, [UI.label(str(rank), "small", UI.FAINT if not mine else c), UI.expand(n)])
-		(line.get_child(0) as Label).custom_minimum_size.x = 16
-		if row.b:
-			line.add_child(UI.icon("bot", 14, UI.FAINT))
-		line.add_child(UI.label(LocalizationManager.number(row.m), "small", c))
-		_board_box.add_child(line)
+		var mine := int(row.i) == client.my_id and int(row.get("st", client.stage)) == client.stage
+		seen = seen or mine
+		_board_row(rank, str(row.n), float(row.m), mine, bool(row.b))
+	if not seen and int(data.get("me", 0)) > 0 and client.phase == GameClient.Phase.PLAYING:
+		_board_row(int(data.me), str(AccountManager.profile.get("name", "")), client.shown_mass(), true, false)
+
+
+## Con le dita, se c'è un party la classifica gli lascia il posto di una riga.
+func _board_rows() -> int:
+	if not touch:
+		return 6
+	return 3 if client.party.size() < 2 or _root.size.y > 480.0 else 2
+
+
+func _board_row(rank: int, who: String, mass: float, mine: bool, bot: bool) -> void:
+	var kind := "caption" if touch else "small"
+	var tall := 22.0 if touch else 26.0
+	var c := Color.WHITE if mine else UI.TEXT
+	var n := UI.label(who, kind, c)
+	n.clip_text = true
+	n.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	var value := UI.label(LocalizationManager.number(mass), kind, c)
+	value.add_theme_font_override("font", UI.font("bold"))
+	# Medaglia: oro, argento, bronzo; per gli altri un cerchio di vetro.
+	var medal := Panel.new()
+	var metal: Color = [Color("ffc94d"), Color("cfe0ea"), Color("e59a63")][rank - 1] if rank <= 3 else (UI.ACCENT if mine else Color(1, 1, 1, 0.16))
+	medal.add_theme_stylebox_override("panel", UI.box(metal, tall * 0.5, Color(1, 1, 1, 0.35), 1))
+	medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var place := UI.label(str(rank), "caption", UI.INK if rank <= 3 or mine else UI.TEXT)
+	place.add_theme_font_override("font", UI.font("bold"))
+	place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	place.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	medal.add_child(UI.full(place))
+	medal.custom_minimum_size = Vector2(maxf(tall, 12.0 + 8.0 * str(rank).length()), tall)
+	var line := UI.hbox(7, [medal, UI.expand(n)])
+	if bot:
+		pass
+	elif not mine:
+		var dot := Panel.new()
+		dot.add_theme_stylebox_override("panel", UI.box(UI.HUMAN, 5, Color.WHITE, 1))
+		dot.custom_minimum_size = Vector2(10, 10)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(dot)
+	line.add_child(value)
+	var row := PanelContainer.new()
+	var skin := UI.box(Color(0.02, 0.32, 0.36, 0.72) if mine else Color(0.0, 0.07, 0.11, 0.42), tall * 0.5)
+	skin.content_margin_right = 10
+	row.add_theme_stylebox_override("panel", skin)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(line)
+	_board_box.add_child(row)
+
+
+func _pill(pad: Vector4) -> PanelContainer:
+	var p := PanelContainer.new()
+	var skin := UI.box(Color(0.0, 0.07, 0.11, 0.42), 14)
+	skin.content_margin_left = pad.x
+	skin.content_margin_top = pad.y
+	skin.content_margin_right = pad.z
+	skin.content_margin_bottom = pad.w
+	p.add_theme_stylebox_override("panel", skin)
+	return p
 
 
 func toggle_board() -> void:
 	board_open = not board_open
-	_board_panel.visible = board_open
+	_board_box.visible = board_open
 
 
 func _fill_party() -> void:
 	var others := client.party.filter(func(m: Dictionary) -> bool: return int(m.id) != client.my_id)
+	if touch:
+		others = others.slice(0, 2)
 	var key := ""
 	for m: Dictionary in others:
 		key += "%s%s" % [m.a, m.s]
@@ -350,15 +584,18 @@ func _fill_party() -> void:
 		_party_key = key
 		UI.clear(_party_box)
 		for m: Dictionary in others:
-			var p := UI.panel(UI.Glass.DEEP, 0, 14)
-			p.set_padding(Vector4(10, 6, 12, 7))
+			if touch:
+				_party_box.add_child(_mate(m))
+				continue
+			var p := _pill(Vector4(10, 6, 12, 7) if not touch else Vector4(8, 4, 10, 5))
 			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var icon_name: String = {"dead": "skull", "away": "offline", "evolving": "chamber", "fighting": "ab_bite"}.get(m.s, "friends")
 			var h := Meter.make(m.h, UI.good(), 6)
-			var n := UI.label(m.n, "small")
+			var n := UI.label(m.n, "small" if not touch else "caption")
 			n.clip_text = true
 			n.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 			var info := UI.label("", "caption", UI.MUTED)
+			info.visible = not touch
 			p.add_child(UI.hbox(8, [UI.icon(icon_name, 18, UI.WARN if m.s == "fighting" else (UI.FAINT if m.s in ["dead", "away"] else UI.ACCENT)), UI.expand(UI.vbox(1, [UI.hbox(6, [UI.expand(n), info]), h]))]))
 			p.set_meta("h", h)
 			p.set_meta("info", info)
@@ -366,6 +603,11 @@ func _fill_party() -> void:
 	for i in others.size():
 		var p := _party_box.get_child(i)
 		var m: Dictionary = others[i]
+		if touch:
+			var orb: HudBubble = p.get_meta("h")
+			orb.level = clampf(m.h, 0.0, 1.0)
+			orb.tint = UI.good() if m.h > 0.35 else UI.bad()
+			continue
 		p.get_meta("h").value = m.h
 		if int(m.get("st", 0)) != client.stage:
 			p.get_meta("info").text = "%s · %s" % [LocalizationManager.number(int(m.m)), tr("STAGE_" + str(Catalog.stage(int(m.st)).id).to_upper())]
@@ -373,9 +615,26 @@ func _fill_party() -> void:
 		p.get_meta("info").text = "%s · %d" % [LocalizationManager.number(int(m.m)), roundi(Vector2(m.x, m.y).distance_to(client.render_pos) / 10.0)]
 
 
+## Un compagno in una bolla: il liquido è la sua vita, sotto il nome.
+func _mate(m: Dictionary) -> Control:
+	var orb := HudBubble.new(17.0, UI.good(), {"dead": "skull", "away": "offline", "evolving": "chamber", "fighting": "jaws"}.get(m.s, "friends"))
+	orb.bursts = false
+	orb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var n := UI.label(m.n, "caption")
+	n.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	n.clip_text = true
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.custom_minimum_size.x = 62
+	outline(n, 5)
+	var v := UI.vbox(0, [orb, n])
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.set_meta("h", orb)
+	return v
+
+
 ## Le tre missioni attive più vicine al completamento.
 func _fill_missions() -> void:
-	if not is_instance_valid(client) or not _missions_box.visible or client.mode == "sandbox":
+	if _missions_box == null or not is_instance_valid(client) or not _missions_box.visible or client.mode == "sandbox":
 		return
 	var list := []
 	for m: Dictionary in AccountManager.profile.get("missions", []):
@@ -396,8 +655,7 @@ func _fill_missions() -> void:
 		_mission_key = key
 		UI.clear(_missions_box)
 		for x: Array in list:
-			var p := UI.panel(UI.Glass.CLEAR, 0, 14)
-			p.set_padding(Vector4(12, 6, 12, 8))
+			var p := _pill(Vector4(12, 6, 12, 8))
 			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var bar := Meter.make(x[0], UI.ACCENT, 4)
 			var num := UI.label("", "caption", UI.MUTED)

@@ -1,9 +1,18 @@
 # Registro delle modifiche
 
-## 0.5.2 — in preparazione
-- Punto di appoggio: quando due reti rifiutano il collegamento diretto (alcune reti mobili, VPN) la partita passa da un servizio gratuito su Cloudflare. Il collegamento diretto resta la prima scelta.
-- Anche dal browser si gioca con gli altri: si entra, si ospita e la partita passa a un altro se si cambia scheda.
-- Si incontra con la 0.5.1.
+## 0.6.0 — 27/12/2026
+- Interfaccia per il tocco rifatta da zero su Android e iPhone: tasti grandi, pagine che stanno nello schermo, margini per la tacca, editor con le parti a portata di pollice. Con mouse e tastiera i menu restano com'erano.
+- Schermata di gioco nuova. I comandi sono bolle d'acqua e il liquido dentro mostra energia e ricarica. Niente riquadri: ritratto, punti, vita e classifica stanno direttamente sul mare.
+- Nell'oceano non c'è più un limite: si cresce finché si vuole. Oltre una certa taglia la creatura smette solo di ingrandirsi sullo schermo. Nove livelli nuovi, fino a Divinità del mare a 100 milioni.
+- Undici eventi nuovi. Quattro sono sfide con classifica e premio: Corsa agli anelli, Re della corrente, Abbuffata, Assedio. Poi pesce d'oro, calamite, doni, corsa all'oro, banchetto, balena affondata, vortice.
+- Sei potenziamenti da raccogliere: calamita, punti doppi, turbo, scudo, banchetto, onda.
+- Chi appartiene agli stadi successivi si vede solo sullo sfondo, sfocato: non morde e non si può mordere. Chi viene da quelli precedenti resta in primo piano e si mangia.
+- Classifica unica per tutta la partita, qualunque sia il mondo in cui si nuota.
+- Le persone vere sono sempre sulla mappa, con un pallino blu.
+- Amicizia e party si chiedono dalla partita. All'altro arriva un avviso: risponde con un tocco e continua a giocare. Il party resta unito anche se chi ospita esce.
+- Con le dita il morso parte da solo quando la preda è davanti alla bocca. Si può spegnere in Impostazioni → Comandi.
+- Punto di appoggio per le reti che rifiutano il collegamento diretto, e partite con gli altri anche dal browser: pronti e provati in locale, non ancora attivi.
+- Protocollo di rete 6: non si incontra con la 0.5.
 
 ## 0.5.1 — 26/12/2026
 - Niente più creature invisibili. Alcune sparivano per un errore: il gioco dimenticava il loro aspetto e chi ospitava non lo rimandava. L'abilità che nascondeva è diventata lo Slancio, una corsa breve; nel buio e tra le piante si vedono sempre creature, nomi e puntini sulla mappa.

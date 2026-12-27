@@ -65,7 +65,7 @@ func _ready() -> void:
 
 
 func _is_compact() -> bool:
-	return size.x < 1240.0 or size.y < 640.0
+	return UI.touch() or size.x < 1240.0 or size.y < 640.0
 
 
 func rebuild() -> void:
@@ -76,6 +76,9 @@ func rebuild() -> void:
 func _build(args: Dictionary) -> void:
 	UI.clear(_ui)
 	_nav.clear()
+	if UI.touch():
+		_build_touch(args)
+		return
 	var root := UI.vbox(UI.S3)
 	_top = UI.hbox(UI.S3)
 	root.add_child(_top)
@@ -92,6 +95,49 @@ func _build(args: Dictionary) -> void:
 	var m := UI.pad(root, UI.S5 if not compact else UI.S3, UI.S4 if not compact else UI.S2)
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(UI.full(m))
+	_update_top()
+	open(page_id, args)
+
+
+## Con le dita: colonna di voci grandi, sempre tutte in vista, e il resto dello schermo alla pagina.
+func _build_touch(args: Dictionary) -> void:
+	var body := UI.hbox(UI.S3)
+	var v := UI.vbox(0)
+	var group := ButtonGroup.new()
+	for p: Array in pages():
+		var l := UI.label(p[1], "caption")
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var ic := UI.icon(p[2], 24, UI.TEXT)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var cell := UI.vbox(0, [ic, l])
+		cell.alignment = BoxContainer.ALIGNMENT_CENTER
+		var b := GlassButton.new()
+		b.setup("", "", "ghost")
+		b.set_content(cell, Vector4(4, 2, 4, 2), 16.0)
+		b.min_size(92, 44)
+		b.accessibility_name = tr(p[1])
+		b.toggle_mode = true
+		b.button_group = group
+		UI.expand(b, true)
+		b.pressed.connect(open.bind(p[0]))
+		_nav[p[0]] = b
+		v.add_child(b)
+	var rail := UI.panel(UI.Glass.DEEP, 5, 22)
+	rail.add_child(v)
+	body.add_child(rail)
+	_top = UI.hbox(UI.S2)
+	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_holder = MarginContainer.new()
+	_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.expand(_holder, true)
+	var side := UI.vbox(UI.S2, [_top, _holder])
+	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.expand(side, true)
+	body.add_child(side)
+	var m := UI.pad(body, UI.S2, UI.S2)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(UI.inset(m))
 	_update_top()
 	open(page_id, args)
 
@@ -148,6 +194,7 @@ func open(id: String, args: Dictionary = {}) -> void:
 	_holder.add_child(page)
 	page.build()
 	_life.modulate.a = 1.0 if id == "play" else 0.45
+	_top.visible = id == "play" or not UI.touch()
 	_water.brightness = 0.95 if id == "play" else 0.6
 	_place_hero()
 
@@ -166,6 +213,12 @@ func _place_hero() -> void:
 	hero.visible = page_id == "play"
 	var bp: Dictionary = AccountManager.active_creature().get("blueprint", {})
 	if hero.visible and not bp.is_empty():
+		if UI.touch():
+			var x := UI.safe.x + 122.0
+			hero.position = Vector2(x, UI.safe.y + 62.0)
+			hero.size = Vector2(maxf(size.x - x - UI.safe.z - 366.0, 200.0), size.y - UI.safe.y - UI.safe.w - 222.0)
+			hero.set_blueprint(bp)
+			return
 		var left := 90.0 if compact else 250.0
 		var right := 380.0 if compact else 470.0
 		hero.position = Vector2(left, size.y * 0.16)
@@ -233,7 +286,8 @@ func _update_top() -> void:
 	dna_button.tooltip_text = tr("DNA_TIP")
 	dna_button.pressed.connect(open.bind("shop"))
 	_top.add_child(dna_button)
-	_top.add_child(UI.icon_button("exit", tr("QUIT"), _quit))
+	if not (OS.has_feature("web") or OS.has_feature("mobile")):      # sui telefoni si esce col gesto di sistema
+		_top.add_child(UI.icon_button("exit", tr("QUIT"), _quit))
 
 
 func _quit() -> void:

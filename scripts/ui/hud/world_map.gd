@@ -1,6 +1,7 @@
 class_name WorldMap
 extends Control
-## Minimappa e mappa estesa. Mostra biomi, camere, eventi, party e ping; mai i nemici fuori dalla percezione.
+## Minimappa e mappa estesa. Mostra biomi, camere, eventi, party e ping. I giocatori veri si vedono sempre, in blu;
+## le altre creature solo quando sono percepite.
 
 signal picked(p: Vector2)
 
@@ -16,6 +17,7 @@ var _zoom := 1.0
 var _pan := Vector2.ZERO
 var _drag := false
 var _moved := 0.0
+var _pinch := {}                       ## dita appoggiate sulla mappa estesa: con due si ingrandisce
 
 var _flora: MultiMesh                  ## rifugi e rocce della mappa estesa: due sole chiamate di disegno
 var _stones: MultiMesh
@@ -126,6 +128,33 @@ func _at(p: Vector2) -> Vector2:
 	return size * 0.5 + (p * _scale() + _pan if full else (p - client.render_pos) * _scale())
 
 
+## Due dita: si ingrandisce attorno al punto in mezzo, e intanto si può spostare.
+func _input(e: InputEvent) -> void:
+	if not full or not is_visible_in_tree():
+		return
+	if e is InputEventScreenTouch:
+		if e.pressed and get_global_rect().has_point(e.position):
+			_pinch[e.index] = e.position
+		else:
+			_pinch.erase(e.index)
+		if _pinch.size() > 1:
+			_drag = false
+			_moved = 99.0      # alzando le dita non si mette un segnaposto
+	elif e is InputEventScreenDrag and _pinch.has(e.index):
+		if _pinch.size() == 2:
+			var keys := _pinch.keys()
+			var a: Vector2 = _pinch[keys[0]]
+			var b: Vector2 = _pinch[keys[1]]
+			_pinch[e.index] = e.position
+			var a2: Vector2 = _pinch[keys[0]]
+			var b2: Vector2 = _pinch[keys[1]]
+			_pan += (a2 + b2 - a - b) * 0.5
+			zoom_by(a2.distance_to(b2) / maxf(a.distance_to(b), 1.0), (a2 + b2) * 0.5 - global_position)
+			get_viewport().set_input_as_handled()
+		else:
+			_pinch[e.index] = e.position
+
+
 func _gui_input(e: InputEvent) -> void:
 	if not full:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -141,7 +170,7 @@ func _gui_input(e: InputEvent) -> void:
 				_moved = 0.0
 			else:
 				_drag = false
-				if _moved < 8.0:
+				if _moved < (16.0 if UI.touch() else 8.0) and _pinch.size() < 2:
 					var p: Vector2 = (e.position - size * 0.5 - _pan) / _scale()
 					if p.length() < client.world.radius:
 						picked.emit(p)
@@ -214,7 +243,7 @@ func _draw() -> void:
 			draw_colored_polygon(pts, Color(1, 1, 1, 0.8), uvs, tex)
 	# Nella minimappa bastano le camere più vicine: in mare sono molte e affollerebbero il bordo.
 	if full:
-		var many := w.chambers.size() > 40 and _zoom < 3.0
+		var many := w.chambers.size() > (40 if not UI.touch() else 12) and _zoom < (3.0 if not UI.touch() else 1.9)
 		for p in w.chambers:
 			if many:
 				draw_circle(_at(p), 2.6, Color(UI.ACCENT, 0.9))
@@ -235,19 +264,22 @@ func _draw() -> void:
 		var p := Vector2(e.x, e.y)
 		if full:
 			draw_arc(_at(p), float(e.r) * k, 0, TAU, 40, Color(UI.WARN, 0.75), 1.6, true)
-		_dot(p, half, "star" if e.type != "predator" else "skull", UI.WARN if e.type != "predator" else UI.bad(), 18.0)
+		_dot(p, half, GameHud.GAME_ICONS.get(str(e.type), "star"), UI.WARN if e.type != "predator" else UI.bad(), 18.0)
 	if not full and layer:
 		for id: int in layer.bodies:
 			var b: CreatureLayer.Body = layer.bodies[id]
 			var d := b.entity.pos.distance_to(client.render_pos)
 			if id != client.my_id and not b.entity.mate and d < span * client.world.view:
 				draw_circle(_at(b.entity.pos), 2.6 if b.mass < client.my_mass * 1.6 else 4.0, Color(UI.bad() if b.mass > client.my_mass * 1.6 else UI.TEXT, 0.85))
-	for m: Dictionary in client.party:
-		if int(m.id) != client.my_id and int(m.get("st", 0)) == client.stage:
-			var p := Vector2(m.x, m.y)
-			_dot(p, half, "", UI.ACCENT if m.s != "dead" else UI.FAINT, 11.0)
-			if full:
-				draw_string(UI.font("medium"), _at(p) + Vector2(10, 4), m.n, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.text_size("caption"), UI.TEXT)
+	# Gioco ad anelli: il percorso intero sulla mappa estesa, il prossimo anello sempre.
+	for id: int in client.events:
+		var e: Dictionary = client.events[id]
+		if e.get("pts") is Array:
+			var done := int(e.game.get("s", 0)) if e.get("game") is Dictionary else 0
+			for i in (e.pts as Array).size():
+				if e.pts[i] is Array and e.pts[i].size() == 2 and (full or i == done):
+					_dot(Vector2(e.pts[i][0], e.pts[i][1]), half, "", UI.WARN if i == done else Color(1, 1, 1, 0.5 if i > done else 0.2), 10.0 if i == done else 6.0)
+	_humans(half)
 	if overlay:
 		for g in overlay.pings():
 			_dot(g.p, half, WorldOverlay.ping_icon(g.k), WorldOverlay.ping_color(g.k), 18.0)
@@ -256,9 +288,42 @@ func _draw() -> void:
 	var me := _at(client.render_pos)
 	var f := Vector2.from_angle(client.render_angle)
 	draw_colored_polygon(PackedVector2Array([me + f * 9.0, me + f.rotated(2.5) * 7.0, me - f * 2.5, me + f.rotated(-2.5) * 7.0]), Color.WHITE)
-	if not full:
-		draw_arc(size * 0.5, half, 0, TAU, 64, Color(UI.ACCENT, 0.45), 2.0, true)
-		draw_arc(size * 0.5, half - 3.0, -2.4, -0.7, 24, Color(1, 1, 1, 0.25), 1.5, true)
+
+
+## Giocatori veri del mio stadio, ovunque siano: pallino blu, sul bordo se sono lontani. Sulla mappa estesa anche il nome.
+func _humans(half: float) -> void:
+	var mates := {}
+	for m: Dictionary in client.party:
+		if int(m.id) != client.my_id and int(m.get("st", 0)) == client.stage and m.s != "dead":
+			mates[int(m.id)] = m
+	for r: Dictionary in client.people():
+		if int(r.i) == client.my_id or int(r.get("st", client.stage)) != client.stage or not r.has("x") or not r.has("y") or not r.get("up", true):
+			continue
+		var e: GameClient.Entity = client.entities.get(int(r.i))
+		_human(e.pos if e and e.version >= 0 else Vector2(float(r.x), float(r.y)), str(r.n), mates.has(int(r.i)), half)
+		mates.erase(int(r.i))
+	for m: Dictionary in mates.values():
+		_human(Vector2(m.x, m.y), str(m.n), true, half)
+
+
+## Pallino blu con il bordo bianco; i compagni di party hanno in più un anello acquamarina.
+func _human(p: Vector2, who: String, mate: bool, half: float) -> void:
+	var at := _rim(_at(p), half)
+	var s := 6.5 if full else 5.5
+	if mate:
+		draw_circle(at, s + 4.2, UI.ACCENT, true, -1.0, true)
+	draw_circle(at, s + 1.8, Color(1, 1, 1, 0.95), true, -1.0, true)
+	draw_circle(at, s, UI.HUMAN, true, -1.0, true)
+	if full:
+		var font := UI.font("medium")
+		who = Blueprint.clean_name(who)
+		draw_string_outline(font, at + Vector2(14, 5), who, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.text_size("small"), 4, Color(0, 0.05, 0.08, 0.8))
+		draw_string(font, at + Vector2(14, 5), who, HORIZONTAL_ALIGNMENT_LEFT, -1, UI.text_size("small"), UI.ACCENT if mate else UI.TEXT)
+
+
+func _rim(at: Vector2, half: float) -> Vector2:
+	var v := at - size * 0.5
+	return at if full or v.length() <= half - 7.0 else size * 0.5 + v.normalized() * (half - 7.0)
 
 
 ## Punto sulla mappa; nella minimappa quelli lontani restano sul bordo.

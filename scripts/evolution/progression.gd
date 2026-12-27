@@ -80,8 +80,31 @@ static func tier_of(mass: float) -> int:
 	for i in tiers.size():
 		if mass >= float(tiers[i].min):
 			out = i
-	return out
+	# Dopo l'ultimo grado si continua: ogni raddoppio vale un grado in più, senza fine.
+	return out if out < tiers.size() - 1 else out + int(floorf(log(mass / float(tiers[-1].min)) / log(2.0) + 1e-9))
 
 
 static func tier_id(index: int) -> String:
-	return Catalog.balance.mass.tiers[index].id
+	return Catalog.balance.mass.tiers[mini(index, Catalog.balance.mass.tiers.size() - 1)].id
+
+
+## Punti da cui parte un grado.
+static func tier_min(index: int) -> float:
+	var tiers: Array = Catalog.balance.mass.tiers
+	return float(tiers[index].min) if index < tiers.size() else float(tiers[-1].min) * pow(2.0, index - tiers.size() + 1)
+
+
+## Nome del grado nella lingua scelta; oltre l'ultimo si numera: Divinità II, III, IV…
+static func tier_name(index: int) -> String:
+	var over := index - (Catalog.balance.mass.tiers as Array).size() + 1
+	var text := str(TranslationServer.translate("TIER_" + tier_id(index).to_upper()))
+	return text if over <= 0 else "%s %s" % [text, roman(over + 1)]
+
+
+static func roman(n: int) -> String:
+	var out := ""
+	for r: Array in [[100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]:
+		while n >= int(r[0]):
+			out += str(r[1])
+			n -= int(r[0])
+	return out

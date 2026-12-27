@@ -31,6 +31,12 @@ static func make(h: float) -> Logo:
 	return l
 
 
+func resize(h: float) -> void:
+	height = h
+	custom_minimum_size = Vector2(_total(), h * 1.25)
+	queue_redraw()
+
+
 func _total() -> float:
 	var x := 0.0
 	for ch in "MICROVOLUTION":

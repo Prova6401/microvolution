@@ -28,6 +28,8 @@ var last_flags := 0
 var input_budget := 60.0
 var req_budget := 8.0
 var violations := 0
+var asked := {}                   ## richieste ricevute: "tipo:account" -> {until, again}
+var above := "-"                  ## chi degli stadi successivi gli è già stato mostrato
 var reported := {}                ## account già segnalati in questa sessione
 
 var snap_seq := 0

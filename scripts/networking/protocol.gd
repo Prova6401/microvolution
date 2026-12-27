@@ -2,7 +2,7 @@ class_name Protocol
 extends RefCounted
 ## Formato dei messaggi. Binario per i flussi ad alta frequenza, JSON per i messaggi rari.
 
-const VERSION := 5
+const VERSION := 6
 
 # client -> server
 const HELLO := 1
@@ -22,12 +22,19 @@ const PARTY := 19
 const GEOMETRY := 20   ## il mondo esatto, solo per chi l'ha calcolato diverso
 
 const NO_BASE := 0xFFFF
-const Q_SIZE := 8      ## x, y, angolo, velocità, massa, salute, flag, versione blueprint
+const Q_SIZE := 9      ## x, y, angolo, velocità, massa, salute, flag, versione blueprint, potenziamenti
+const MASS_K := 2000.0 ## massa in scala logaritmica: scarto dello 0,05% da un granello a cento milioni di miliardi
 const POS_K := 8.0     ## posizioni in ottavi di unità: precise anche al bordo del mondo più grande
 
 const IN_SPRINT := 1
 const IN_ATTACK := 2
 const IN_ABILITY := 4  ## bit 2..4: abilità 0..2
+
+
+## Party formato durante la partita: l'identificativo è casuale, lo sa solo chi c'era.
+static func team_id(raw: Variant) -> String:
+	var t := str(raw) if raw is String else ""
+	return t if t.length() == 13 and t[0] == "t" and t.substr(1).is_valid_hex_number() else ""
 
 
 static func pack_json(type: int, data: Variant) -> PackedByteArray:
@@ -67,21 +74,24 @@ static func quantize(c: SimCreature, time: float) -> PackedInt32Array:
 	return PackedInt32Array([
 		roundi(c.motion.pos.x * POS_K), roundi(c.motion.pos.y * POS_K),
 		posmod(roundi(c.motion.angle / TAU * 256.0), 256), clampi(roundi(c.motion.vel.length() * 0.35), 0, 255),
-		clampi(roundi(sqrt(c.mass) * 900.0), 0, 65535), clampi(ceili(c.health / c.stats.max_health(c.mass) * 255.0), 0, 255),
-		c.flags(time), c.bp_version])
+		quantize_mass(c.mass), clampi(ceili(c.health / c.stats.max_health(c.mass) * 255.0), 0, 255),
+		c.flags(time), c.bp_version, c.boost_bits(time)])
 
 
 static func dequantize_pos(q: PackedInt32Array) -> Vector2:
 	return Vector2(q[0], q[1]) / POS_K
 
 
+static func quantize_mass(mass: float) -> int:
+	return clampi(roundi(log(maxf(mass, 0.01) / 0.01) * MASS_K), 0, 65535)
+
+
 static func dequantize_mass(v: int) -> float:
-	var r := v / 900.0
-	return r * r
+	return 0.01 * exp(v / MASS_K)
 
 
 ## Semi-larghezza visibile (unità mondo) per una massa di simulazione: telecamera e interest management.
 ## Ogni stadio riprende esattamente dalla visuale con cui finisce il precedente.
 static func view_half(mass: float, stage: int) -> float:
 	var st := Catalog.stage(stage)
-	return float(st.lens) * clampf(pow(maxf(mass, 1.0) / float(st.start), float(st.widen)), 0.95, 2.6)
+	return float(st.lens) * clampf(pow(maxf(mass, 1.0) / float(st.start), float(st.widen)), 0.95, float(st.get("zoom", 2.6)))

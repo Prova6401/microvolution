@@ -25,7 +25,7 @@ func setup(p_screen: Control, host: Control) -> void:
 	client = screen.client
 	controls = screen.controls
 	_panel = UI.panel(UI.Glass.DEEP, 16, 20)
-	_panel.custom_minimum_size.x = 460
+	_panel.custom_minimum_size.x = 460 if not UI.touch() else 400
 	_title = UI.label("", "heading", UI.ACCENT)
 	_count = UI.label("", "small", UI.MUTED)
 	_text = UI.label("", "body", UI.TEXT, true)
@@ -41,6 +41,10 @@ func setup(p_screen: Control, host: Control) -> void:
 		if eater == client.my_id and STEPS[step] == "eat":
 			_advance(1.0 / 6.0))
 	_show()
+
+
+func covers(p: Vector2) -> bool:
+	return _panel.is_visible_in_tree() and _panel.get_global_rect().has_point(p)
 
 
 func _key(action: String) -> String:
@@ -146,7 +150,7 @@ func _update_guide() -> void:
 			icon_name = "diet"
 			for id: int in client.food_pos:
 				var kind: String = Catalog.foods[Catalog.food_ids[client.food_type[id]]].kind
-				if client.my_stats and kind != "any" and client.my_stats.diet[kind] < 0.6:
+				if client.my_stats and client.my_stats.diet.get(kind, 1.0) < 0.6:
 					continue
 				var d := me.distance_squared_to(client.food_pos[id])
 				if d < best:

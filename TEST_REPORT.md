@@ -1,6 +1,29 @@
 # Rapporto delle prove
 
-Versione 0.5.0, 26/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito.
+Versione 0.6.0, 27/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito. **Nessuna prova della 0.6 su un telefono vero.**
+
+## 0.6.0
+Batteria completa: 23 gruppi su 26 al primo giro, in 527 s. I tre caduti, rifatti da soli e superati:
+- `security` e `net_smoke`: errore vero, il server dedicato non partiva più per un riferimento sbagliato. Corretto.
+- `online`: amicizia non accettata nella prova con più finestre aperte insieme. Rifatta da sola: 32 passaggi su 32. Causa probabile, non dimostrata: un clic simulato perso.
+
+| Prova | Esito |
+|---|---|
+| Regole in Godot e nel backend (`parity`) | 1467 confronti, 0 differenze |
+| Amicizia e party in partita, tre giochi veri con copia locale di Supabase (`asks`) | superata, compreso il party dopo l'uscita di chi ospita |
+| Comandi a tocco nella finestra di un iPhone in orizzontale (`touch`) | superata |
+| Creature di altri stadi solo sullo sfondo, quelle precedenti commestibili | 60 verifiche |
+| Persone, pallini blu, richieste e risposte | 23 verifiche |
+| Stesso mondo su Windows e nel browser (`tests/worlds.py`) | 25 impronte su 25 |
+
+Schermate guardate a occhio su telefono (360 e 393 punti), tablet (820) e PC: partita, eventi, avvisi, mappa, pausa, impostazioni, missioni, giocatori.
+
+| Mondo | Fotogrammi/s, qualità bassa / alta | Passo di simulazione |
+|---|---|---|
+| Costa | 186 / 161 | 6,9 ms |
+| Oceano | 171 / 152 | 8,0 ms |
+
+Non eseguito nella 0.6: prove con Supabase vero (`--live`) e con l'eseguibile finale.
 
 ## 0.5.2 in preparazione (stesso giorno e stesso PC)
 Il punto di appoggio è stato provato **solo nella copia locale** (`relay/local.mjs`): su Cloudflare non c'è ancora.

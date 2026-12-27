@@ -5,11 +5,12 @@ extends Node
 signal acted(action: String)
 signal device_changed(device: String)
 
-const ONE_SHOT := ["ability_1", "ability_2", "ability_3", "interact", "map", "missions", "party", "leaderboard", "pause", "debug"]
+const ONE_SHOT := ["ability_1", "ability_2", "ability_3", "interact", "map", "missions", "party", "leaderboard", "pause", "accept", "decline", "debug"]
 
 var client: GameClient
 var touch: TouchControls
 var to_screen: Callable
+var layer: CreatureLayer               ## creature in vista, per il morso automatico
 var body_px := 24.0                    ## raggio della creatura in pixel, per la zona morta del cursore
 var enabled := false
 var device := "mouse"
@@ -84,7 +85,7 @@ func update(delta: float) -> void:
 	if touch and touch.visible and device == "touch":
 		dir = touch.direction
 		sprint = sprint or touch.held.has("sprint")
-		if touch.held.has("attack"):
+		if touch.held.has("attack") or (SettingsManager.read("auto_bite") and _bite_ready()):
 			client.attack()
 	elif device == "pad":
 		dir = stick()
@@ -105,6 +106,22 @@ func update(delta: float) -> void:
 	client.input_sprint = sprint
 	if dir.length() > 0.3:
 		moved = true
+
+
+## Con le dita non si può mirare e premere insieme: se davanti alla bocca c'è una preda, il morso parte da solo.
+func _bite_ready() -> bool:
+	if layer == null or client.my_stats == null or client.my_cooldowns[0] > 0.0 or client.my_stats.diet.meat < 0.3 or client.my_energy < client.my_stats.max_energy() * 0.2:
+		return false
+	var r := client.my_stats.radius(client.my_mass)
+	var ahead := Vector2.from_angle(client.render_angle)
+	for id: int in layer.bodies:
+		var b: CreatureLayer.Body = layer.bodies[id]
+		if id == client.my_id or b.entity.mate or b.entity.health <= 0.0 or b.mass > client.my_mass * 1.25 or b.entity.flags & SimCreature.Flag.PROTECTED:
+			continue
+		var v := b.entity.pos - client.render_pos
+		if v.length() - b.radius < r * 2.1 and absf(angle_difference(v.angle(), ahead.angle())) < 0.85:
+			return true
+	return false
 
 
 func vibrate(strength: float, seconds: float) -> void:

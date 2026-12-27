@@ -2,7 +2,7 @@ class_name FoodView
 extends MultiMeshInstance2D
 ## Tutto il cibo visibile in un'unica chiamata di disegno. Gli slot liberi vengono riutilizzati.
 
-const CAPACITY := 1400
+const CAPACITY := 2600
 
 var _slot := {}                        ## id cibo -> indice
 var _free: PackedInt32Array = []
@@ -51,6 +51,11 @@ func remove(id: int) -> void:
 	_birth.erase(i)
 	_free.append(i)
 	multimesh.set_instance_transform_2d(i, Transform2D(0.0, Vector2.ZERO, 0.0, Vector2.ZERO))
+
+
+## Chi è diventato immenso vede da lontanissimo: i bocconi si ingrandiscono un poco per restare riconoscibili.
+func set_grow(k: float) -> void:
+	material.set_shader_parameter("grow", k)
 
 
 func color_of(type: int) -> Color:

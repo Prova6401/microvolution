@@ -22,7 +22,7 @@ AFTER = [      # la prova di parità confronta ciò che scrivono le prove unitar
 VISUAL = [[flow("first_run", "fr"), flow("match", "fm"), flow("touch", "ft"), flow("store", "fb"), flow("sea", "fs", 300),
            *[(f"quit{i}", [py, "tools/gd.py", "--limit", "40", "--shot", "--", "res://tests/quit.tscn", "--", str(i), "0.1"], ROOT) for i in (0, 4)]]]      # una finestra alla volta: chi perde il fuoco perde i tasti premuti
 friends = lambda name, *args: (name, [py, "tests/friends_flow.py", *args], ROOT)
-ROOMS = [[("account", [py, "tests/account_flow.py"], ROOT)], [friends("open", "--open"), friends("friends")], [friends("mates", "--mates"), friends("friends_sea", "--sea")]]
+ROOMS = [[("account", [py, "tests/account_flow.py"], ROOT)], [friends("open", "--open"), friends("friends")], [friends("mates", "--mates"), friends("friends_sea", "--sea")], [friends("asks", "--asks")]]
 HARD = [[friends("hard_open", "--open", "--blocked")], [friends("hard_friends", "--blocked")]]      # reti che rifiutano il collegamento diretto
 LAST = [("online", [py, "tests/online_flow.py"], ROOT)]
 results = {}
@@ -32,12 +32,12 @@ def run(name, cmd, cwd):
     t = time.time()
     p = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     open(os.path.join(OUT, name + ".txt"), "w", encoding="utf-8").write(p.stdout)
-    fails = [l for l in p.stdout.splitlines() if re.match(r"FAIL |✖|.*SCRIPT ERROR", l)]
+    fails = [l for l in p.stdout.splitlines() if re.match(r"FAIL |✖|.*SCRIPT ERROR|.*Parse Error", l)]
     ok = p.returncode == 0 and not any("SCRIPT ERROR" in l for l in fails)
     n = len(re.findall(r"^PASS ", p.stdout, re.M))
     if p.returncode and not fails: fails = [f"codice di uscita {p.returncode} (0x{p.returncode & 0xffffffff:X})"]
     results[name] = {"ok": ok, "seconds": round(time.time() - t, 1), "pass": n, "fail": fails[:8]}
-    print(("OK    " if ok else "ROTTO ") + f"{name:14s} {results[name]['seconds']:6.1f} s  " + ("  ".join(fails[:4]) if not ok else ""))
+    print(("OK    " if ok else "ROTTO ") + f"{name:14s} {results[name]['seconds']:6.1f} s  " + ("  ".join(dict.fromkeys(fails[:8])) if not ok else ""), flush=True)
 
 
 def lane(jobs):

@@ -32,7 +32,9 @@ func _ready() -> void:
 	var parts := [0.0, 0.0, 0.0, 0.0, 0.0]
 	var near := 0.0
 	var t0 := Time.get_ticks_msec()
+	var from := {"prede": 0.0, "premi": 0.0, "altro": 0.0}      # da dove arrivano i punti, in raddoppi della massa
 	for i in int(minutes * 1200):
+		var was := c.mass
 		if human:
 			_drive(sim, c, i)
 			sim.step_motion(c, c.dir, c.want_sprint, 0.05)
@@ -42,6 +44,17 @@ func _ready() -> void:
 		if not c.far:
 			near += sim.creatures.values().filter(func(o: SimCreature) -> bool: return not o.far).size()
 		c.energy = maxf(c.energy, 30.0)
+		var left := c.mass - was
+		for e: Dictionary in sim.out:
+			var got := 0.0
+			if e.t == "death" and e.by == c.id:
+				got = float(e.get("m", 0.0))
+				from.prede += log(1.0 + got / was) / log(2.0)
+			elif e.t == "prize" and e.id == c.id:
+				got = float(e.m) / sim.world.scale
+				from.premi += log(1.0 + got / was) / log(2.0)
+			left -= got
+		from.altro += log(maxf(1.0 + left / was, 0.5)) / log(2.0)
 		sim.out.clear()
 		sim.foods.flush()
 		if not c.alive:
@@ -55,6 +68,7 @@ func _ready() -> void:
 		c.counters.clear()
 		if i % 1200 == 1199:
 			line += " %.1f'=%d" % [(i + 1) / 1200.0, roundi(sim.shown(c))]
+	line += "  raddoppi: " + str(from).replace('"', "")
 	var top := 0.0
 	for o: SimCreature in sim.creatures.values():
 		if o != c:
@@ -97,7 +111,7 @@ func _drive(sim: SimWorld, c: SimCreature, i: int) -> void:
 		if not sim.foods.alive[id] or _avoid.keys().any(func(p: Vector2) -> bool: return p.distance_to(sim.foods.pos[id]) < 130.0):
 			continue
 		var food: Dictionary = Catalog.foods[Catalog.food_ids[sim.foods.type[id]]]
-		var gain := float(food.mass) * sim.foods.value[id] * SimWorld.food_efficiency(c, food.kind)
+		var gain := c.mass * 0.03 if food.kind == "boost" else float(food.mass) * sim.foods.value[id] * SimWorld.food_efficiency(c, food.kind)
 		var score := gain / (here.distance_to(sim.foods.pos[id]) + 40.0)
 		if score > best:
 			best = score

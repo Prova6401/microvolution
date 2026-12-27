@@ -9,6 +9,7 @@ const CELL := 420.0
 const GRID := 0.25                       ## passo delle posizioni generate
 const PURE := 600.0                      ## lato delle celle in cui il bioma si ricorda
 const CHAMBER_CLEAR := 420.0
+const ROCK_REACH := 240.0                ## ingombro massimo di una creatura contro gli scogli
 const KINDS := ["rich", "contested", "hidden"]
 
 var seed_value := 1
@@ -32,6 +33,7 @@ var signature := 0                       ## impronta della geometria: client e s
 var event_flow := Vector2.ZERO           ## corrente temporanea (evento)
 var event_flow_pos := Vector2.ZERO
 var event_flow_radius := 0.0
+var event_spin := 0.0                    ## vortice: velocità di rotazione, il segno dice il verso
 
 var _rock_grid := {}
 var _thicket_grid := {}
@@ -344,7 +346,7 @@ func _add_rock(p: Vector2, r: float, s: int) -> void:
 	if _dist(p, Vector2.ZERO) + r > radius or _chamber_within(p, chamber_r + 70.0 + r) >= 0:
 		return
 	rocks.append({"pos": p, "r": r, "seed": s})
-	_index(_rock_grid, p, r + (150.0 if stage == 0 else 240.0), rocks.size() - 1)
+	_index(_rock_grid, p, r + (150.0 if stage == 0 else ROCK_REACH), rocks.size() - 1)
 
 
 func _add_thicket(p: Vector2, r: float, s: int, biome: String) -> void:
@@ -432,6 +434,11 @@ func current_at(p: Vector2, time: float) -> Vector2:
 		var d := p.distance_to(event_flow_pos)
 		if d < event_flow_radius:
 			out += event_flow * (1.0 - d / event_flow_radius)
+			if event_spin != 0.0:
+				# Gira più forte a mezza strada, risucchia piano verso il centro e lì si calma: ci si entra e se ne esce.
+				var u := d / event_flow_radius
+				var n := (p - event_flow_pos) / maxf(d, 1.0)
+				out += (Vector2(-n.y, n.x) * event_spin - n * absf(event_spin) * 0.34) * sin(PI * u)
 	return out
 
 
@@ -457,7 +464,7 @@ func resolve(p: Vector2, r: float) -> Vector2:
 		for i: int in ids:
 			var rock := rocks[i]
 			var delta: Vector2 = p - rock.pos
-			var min_d: float = rock.r + r
+			var min_d: float = rock.r + minf(r, ROCK_REACH)      # i colossi sfiorano gli scogli invece di restarci incastrati
 			var d2 := delta.length_squared()
 			if d2 < min_d * min_d:
 				var d := sqrt(d2)

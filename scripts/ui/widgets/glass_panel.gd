@@ -16,6 +16,8 @@ func _init(p_kind: UI.Glass = UI.Glass.DEEP, padding: float = 24.0, p_radius: fl
 
 func _ready() -> void:
 	SettingsManager.changed.connect(_on_setting)
+	if UI.touch() and mouse_filter == Control.MOUSE_FILTER_STOP:
+		mouse_filter = Control.MOUSE_FILTER_PASS
 	_shape()
 
 

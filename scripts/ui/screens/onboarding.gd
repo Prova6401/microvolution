@@ -65,8 +65,10 @@ func _place() -> void:
 	if _logo == null:
 		return
 	_life.area = size
-	_logo.size = Vector2(size.x, 90)
-	_logo.position = Vector2(0, size.y * (0.16 if step == "cinematic" else 0.055))
+	var small := UI.touch() and step != "cinematic"      # sul telefono il logo sta sopra la creatura: il pannello ha tutta l'altezza
+	_logo.resize(62.0 if not UI.touch() else (44.0 if step == "cinematic" else 24.0))
+	_logo.size = Vector2(size.x * (0.42 if small else 1.0), 90)
+	_logo.position = Vector2(UI.safe.x * 0.5 if small else 0.0, size.y * (0.16 if step == "cinematic" else (0.1 if small else 0.055)))
 	var s := Vector2(size.x * 0.42, size.y * 0.5) if step == "cinematic" else Vector2(size.x * 0.36, size.y * 0.42)
 	_cell.size = s
 	_cell.position = Vector2((size.x - s.x) * 0.5, size.y * 0.32) if step == "cinematic" else Vector2(size.x * 0.05, size.y * 0.32)
@@ -127,16 +129,20 @@ func _show(id: String) -> void:
 	UI.clear(_box)
 	_place()
 	var v := UI.vbox(UI.S4)
-	var panel := UI.panel(UI.Glass.DEEP, UI.S6)
-	panel.custom_minimum_size.x = minf(560.0, size.x - 40.0)
-	panel.add_child(v)
+	var touch := UI.touch()
+	if touch:
+		v.add_theme_constant_override("separation", UI.S3)
+	var panel := UI.panel(UI.Glass.DEEP, UI.S6 if not touch else UI.S4)
+	panel.custom_minimum_size.x = minf(560.0, size.x - 40.0) if not touch else minf(size.x * 0.54 - UI.safe.z, 560.0)
+	panel.add_child(FitScroll.wrap(v, size.y - (100.0 if not touch else 60.0) - UI.safe.y - UI.safe.w))
 	call("_step_" + id, v)
 	var holder := CenterContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.anchor_left = 0.42
 	holder.anchor_right = 1.0
 	holder.anchor_bottom = 1.0
-	holder.offset_top = 60
+	holder.offset_top = 60 if not touch else UI.safe.y
+	holder.offset_right = 0.0 if not touch else -UI.safe.z
 	holder.add_child(panel)
 	_box.add_child(holder)
 	UI.appear(panel)

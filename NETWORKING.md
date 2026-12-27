@@ -47,6 +47,12 @@ Alcune reti mobili, VPN e reti d'ufficio rifiutano ogni collegamento diretto, e 
 - Il mondo è calcolato da ogni dispositivo a partire dal seme. Il server ne manda l'impronta: se un dispositivo ottiene un risultato anche di poco diverso, chiede la geometria esatta e usa quella (`WorldDef.pack`, messaggio `GEOMETRY`).
 - Oltre all'indirizzo IPv4 ognuno pubblica quello IPv6, se ce l'ha: sulle reti cellulari spesso è l'unico raggiungibile.
 
+### Chi c'è in partita, amicizia e party
+- Una volta al secondo parte la classifica unica di tutti i mondi, con l'elenco delle persone e la loro posizione (`GameServer._board`): da lì vengono i pallini blu della mappa.
+- Chi è negli stadi successivi viaggia a parte (`above`), solo per disegnarlo sullo sfondo.
+- `ask` chiede amicizia o party a una persona, `answer` risponde. Il server consegna solo risposte a domande davvero fatte, valide 45 secondi, e fa aspettare 20 secondi prima di ripetere la stessa.
+- Il party ha un identificativo casuale (`Protocol.team_id`): dopo un cambio di host ognuno riporta il proprio e ci si ritrova insieme. L'amicizia passa dal codice amico e vale solo tra chi ha un account.
+
 ### Limiti e sicurezza
 - Con un router "simmetrico" (tipico delle reti cellulari) e senza IPv6 il collegamento diretto può fallire: si passa dal punto di appoggio.
 - Chi conosce il codice può vedere l'indirizzo Internet dell'host. Gli indirizzi spariscono quando la stanza chiude; quelle abbandonate sono eliminate al successivo ingresso di chiunque.

@@ -15,6 +15,7 @@ static var palettes: Dictionary = {}
 static var missions: Dictionary = {}
 static var abilities: Dictionary = {}
 static var events: Dictionary = {}
+static var boosts: Dictionary = {}        ## potenziamenti raccoglibili (data/events.json, boosts)
 static var achievements: Dictionary = {}
 static var tree: Dictionary = {}
 static var shop: Dictionary = {}
@@ -52,6 +53,7 @@ static func load_all() -> void:
 	missions = _read("missions")
 	abilities = _read("abilities")
 	events = _read("events")
+	boosts = events.get("boosts", {})
 	achievements = _read("achievements")
 	tree = _read("tree")
 	shop = _read("shop")

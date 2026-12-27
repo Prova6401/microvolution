@@ -12,7 +12,9 @@ func build() -> void:
 	seg.selected.connect(func(v: String) -> void:
 		tab = v
 		rebuild())
-	header("NAV_MISSIONS", [seg])
+	var ready := _ready_list()
+	var all := UI.button(tr("CLAIM_ALL") % ready.size(), "trophy", "primary", _claim_all)
+	header("NAV_MISSIONS", [all, seg] if ready.size() > 1 else [seg])
 	var v := panel(self)
 	if tab == "achievements":
 		for a: Dictionary in _sorted(AccountManager.profile.achievements, Catalog.achievements):
@@ -32,6 +34,26 @@ func build() -> void:
 			v.add_child(_entry(m, Catalog.missions[m.id], "MISSION_", "mission", ICONS[cat]))
 
 
+## Premi pronti da riscuotere: [tipo, id].
+func _ready_list() -> Array:
+	var out := []
+	for x: Array in [["mission", AccountManager.profile.missions, Catalog.missions], ["achievement", AccountManager.profile.achievements, Catalog.achievements]]:
+		for m: Dictionary in x[1]:
+			if x[2].has(m.id) and not m.claimed and m.progress >= float(x[2][m.id].goal):
+				out.append([x[0], m.id])
+	return out
+
+
+func _claim_all() -> void:
+	var got := 0
+	for r: Array in _ready_list():
+		if (await AccountManager.claim(r[0], r[1])).get("ok", false):
+			got += 1
+	if got > 0:
+		SceneManager.toast(tr("CLAIMED"), "check")
+		AudioManager.ui("coin")
+
+
 func _sorted(list: Array, defs: Dictionary) -> Array:
 	var out := list.filter(func(m: Dictionary) -> bool: return defs.has(m.id))
 	var rank := func(m: Dictionary) -> float: return 2.0 if m.claimed else (0.0 if m.progress >= float(defs[m.id].goal) else 1.0 - 0.9 * m.progress / float(defs[m.id].goal))
@@ -46,7 +68,7 @@ func _entry(m: Dictionary, def: Dictionary, prefix: String, kind: String, icon_n
 	var right := []
 	if not m.claimed:
 		var bar := Meter.make(shown / goal, UI.DNA if done else UI.ACCENT, 7)
-		bar.custom_minimum_size.x = 130
+		bar.custom_minimum_size.x = 130 if not UI.touch() else 84
 		var count := UI.label("%s / %s" % [LocalizationManager.number(floorf(shown)), LocalizationManager.number(goal)], "small", UI.MUTED)
 		count.custom_minimum_size.x = 96
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

@@ -3,6 +3,9 @@ extends RefCounted
 ## Stato autorevole di un organismo nella simulazione.
 
 enum Kind { PLAYER, BOT, FAUNA, BOSS }
+const BOOSTS: PackedStringArray = ["magnet", "double", "turbo", "shield"]      ## potenziamenti a tempo, nell'ordine dei bit di rete
+const MARK_GOLD := 16                      ## pesce d'oro
+const MARK_RIVAL := 32                     ## rivale che cresce insieme a un giocatore
 enum Flag { SPRINT = 1, ATTACK = 2, SURGE = 4, FORTIFY = 8, STUN = 16, PROTECTED = 32, DOCKED = 64, SLOWED = 128 }
 
 var id := 0
@@ -37,6 +40,11 @@ var stun_until := 0.0
 var slow_until := 0.0
 var slow_amount := 0.0
 var protect_until := 0.0
+var boosts := {}                  ## potenziamento -> istante in cui finisce
+var mark := 0                     ## segni visibili a tutti (MARK_*)
+var limit := 0.0                  ## massa oltre la quale un concorrente quasi non cresce più
+var rival_of := 0                 ## giocatore di cui è rivale: ne segue la crescita
+var rival_ratio := 1.0
 var last_combat := -100.0
 var last_activity := -100.0
 var damagers := {}          ## id creatura -> [danno, tempo]
@@ -104,10 +112,16 @@ func count_max(stat: String, value: float) -> void:
 		counters[stat] = maxf(float(counters.get(stat, 0.0)), value)
 
 
+func base_mult() -> float:
+	return pace * clampf(pow(mass / stride_from, stride), 0.35, 4.0)
+
+
 func speed_mult(time: float) -> float:
 	if docked or time < stun_until:
 		return 0.0
-	var m := pace * clampf(pow(mass / stride_from, stride), 0.35, 2.4)
+	var m := base_mult()
+	if time < float(boosts.get("turbo", 0.0)):
+		m *= float(Catalog.boosts.turbo.speed)
 	if time < slow_until:
 		m *= 1.0 - slow_amount
 	if time < fortify_until:
@@ -129,6 +143,19 @@ func flags(time: float) -> int:
 	if time < protect_until: f |= Flag.PROTECTED
 	if docked: f |= Flag.DOCKED
 	if time < slow_until: f |= Flag.SLOWED
+	return f
+
+
+func boosted(id: String, time: float) -> bool:
+	return time < float(boosts.get(id, 0.0))
+
+
+func boost_bits(time: float) -> int:
+	var f := mark
+	if not boosts.is_empty():
+		for i in BOOSTS.size():
+			if time < float(boosts.get(BOOSTS[i], 0.0)):
+				f |= 1 << i
 	return f
 
 

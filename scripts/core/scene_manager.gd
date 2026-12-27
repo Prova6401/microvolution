@@ -16,6 +16,7 @@ var _toasts: VBoxContainer
 var _wash: ColorRect
 var _busy := false
 var _stack: Array[Control] = []
+var _lift := 0.0                      ## di quanto la schermata è salita per far posto alla tastiera
 
 
 func _ready() -> void:
@@ -111,6 +112,24 @@ func _wash_to(v: float) -> void:
 # --- finestre modali ----------------------------------------------------------------
 
 ## Mostra un pannello al centro con sfondo oscurato. Restituisce il contenitore da chiudere.
+## Quando si apre la tastiera del telefono la schermata sale quanto basta: il campo in cui si scrive resta visibile.
+func _process(delta: float) -> void:
+	var root := get_tree().root
+	var kb := 0.0
+	if SettingsManager.pretend.has("keyboard"):
+		kb = float(SettingsManager.pretend.keyboard)      # prove: altezza in unità dell'interfaccia
+	elif OS.has_feature("mobile") and not OS.has_feature("web"):
+		kb = DisplayServer.virtual_keyboard_get_height() * root.get_visible_rect().size.y / maxf(DisplayServer.window_get_size().y, 1.0)
+	var goal := 0.0
+	var f := root.gui_get_focus_owner()
+	if kb > 0.0 and (f is LineEdit or f is TextEdit):
+		goal = maxf(f.get_global_rect().end.y + 12.0 - (root.get_visible_rect().size.y - kb), 0.0)
+	if absf(goal - _lift) < 0.5 and _lift == goal:
+		return
+	_lift = goal if absf(goal - _lift) < 1.0 else lerpf(_lift, goal, 1.0 - exp(-14.0 * delta))
+	root.global_canvas_transform = Transform2D(0.0, Vector2(0.0, -_lift))
+
+
 func modal(content: Control, width: float = 560.0, dismissable: bool = true) -> Control:
 	var root := Control.new()
 	UI.full(root)
@@ -120,12 +139,24 @@ func modal(content: Control, width: float = 560.0, dismissable: bool = true) -> 
 	UI.full(shade)
 	root.add_child(shade)
 	var center := CenterContainer.new()
-	UI.full(center)
+	UI.inset(center)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(center)
-	var panel := UI.panel(UI.Glass.DEEP, UI.S5)
-	panel.custom_minimum_size.x = minf(width, get_viewport().get_visible_rect().size.x - 40.0)
-	panel.add_child(content)
+	var touch := UI.touch()
+	var pad := UI.S5 if not touch else UI.S4
+	var room: Vector2 = get_viewport().get_visible_rect().size - Vector2(UI.safe.x + UI.safe.z, UI.safe.y + UI.safe.w)
+	var panel := UI.panel(UI.Glass.DEEP if not touch else UI.Glass.SOLID, pad)
+	panel.custom_minimum_size.x = minf(width, room.x - (40.0 if not touch or not dismissable else 150.0))
+	panel.add_child(FitScroll.wrap(content, room.y - pad * 2.0 - 16.0))
+	if touch and dismissable:      # col dito serve un tasto vero per chiudere, sempre nello stesso posto
+		var frame := Control.new()
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var quit := UI.icon_button("close", tr("CLOSE"), func() -> void: close(root))
+		quit.focus_mode = Control.FOCUS_NONE
+		quit.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		quit.position = Vector2(-UI.TOUCH - 10.0, 10.0)
+		frame.add_child(quit)
+		root.add_child(UI.inset(frame))
 	center.add_child(panel)
 	root.set_meta("dismiss", dismissable)
 	root.set_meta("focus", get_viewport().gui_get_focus_owner())
@@ -215,7 +246,7 @@ func toast(text: String, icon_name: String = "info", color: Color = UI.ACCENT) -
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.add_child(UI.hbox(10, [UI.icon(icon_name, 22, color), UI.label(text, "body")]))
-	_toasts.position.y = 196.0 if current_id == "world" else 86.0      # in partita non coprono tutorial e avvisi
+	_toasts.position.y = (196.0 if current_id == "world" else 86.0) if not UI.touch() else (128.0 if current_id == "world" else 66.0)      # in partita non coprono tutorial e avvisi
 	_toasts.add_child(p)
 	while _toasts.get_child_count() > 4:
 		var old := _toasts.get_child(0)

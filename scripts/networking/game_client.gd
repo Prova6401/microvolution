@@ -34,6 +34,7 @@ class Entity:
 	var mass := 10.0
 	var health := 1.0
 	var flags := 0
+	var boosts := 0                   ## potenziamenti attivi e segni particolari (SimCreature.boost_bits)
 
 var phase := Phase.IDLE
 var world: WorldDef
@@ -70,6 +71,9 @@ var my_energy := 100.0
 var my_dna := 0.0
 var my_xp := 0.0
 var my_speed_mult := 1.0
+var above: Array = []                 ## giocatori degli stadi successivi, da mostrare sullo sfondo: {n, st, b}
+var team := ""                        ## party formato in partita
+var boosts := {}                      ## miei potenziamenti attivi -> istante in cui finiscono
 var my_cooldowns := [0.0, 0.0, 0.0, 0.0]
 var render_pos := Vector2.ZERO
 var render_angle := 0.0
@@ -329,6 +333,7 @@ func _on_welcome(raw: Variant) -> void:
 	_token = w.token
 	persistent = w.persistent
 	mode = w.mode
+	team = Protocol.team_id(w.get("party"))      # anche dopo una riconnessione o un cambio di host
 	stage = int(w.get("stage", 0))
 	if world == null or world.seed_value != int(w.seed) or world.stage != stage or world.main_biome != w.biome or absf(world.radius - float(w.radius)) > 0.5:
 		if _next_world and _next_world.key == [int(w.seed), str(w.biome), roundi(float(w.radius)), stage]:
@@ -365,6 +370,8 @@ func _on_welcome(raw: Variant) -> void:
 	events.clear()
 	for e: Dictionary in w.events:
 		events[int(e.id)] = e
+		_flow(e, true)
+	boosts.clear()
 	phase = Phase.PLAYING if w.alive else Phase.DEAD
 	_infos.clear()
 	_err = Vector2.ZERO
@@ -430,6 +437,7 @@ func _on_snapshot(data: PackedByteArray) -> void:
 		e.mass = Protocol.dequantize_mass(q[4])
 		e.health = q[5] / 255.0
 		e.flags = q[6]
+		e.boosts = q[8]
 	if not faceless.is_empty() and absf(snap.time - _asked) > 0.5:
 		_asked = snap.time
 		request({"r": "info", "ids": faceless.slice(0, 32)})
@@ -477,12 +485,24 @@ func _on_event(e: Dictionary) -> void:
 				events[int(e.e.id)] = e.e
 			else:
 				events.erase(int(e.e.id))
-			if e.e.type == "current":
-				world.event_flow_radius = float(e.e.r) if e.on else 0.0
-				world.event_flow = Vector2(e.e.get("fx", 0), e.e.get("fy", 0))
-				world.event_flow_pos = Vector2(e.e.x, e.e.y)
+			_flow(e.e, e.on)
+		"game":      # punteggio e classifica del minigioco vicino; il pesce d'oro intanto si sposta
+			if events.has(int(e.get("e", 0))):
+				var g: Dictionary = events[int(e.e)]
+				g["game"] = e
+				g["x"] = float(e.get("x", g.x))
+				g["y"] = float(e.get("y", g.y))
+				g["_until"] = server_time() + float(e.get("left", 0.0))
+		"boost":
+			if int(e.id) == my_id and float(e.s) > 0.0:
+				boosts[str(e.k)] = server_time() + float(e.s)
+		"above":
+			above = _clean_above(e.get("list"))
+		"team":
+			team = str(e.get("id", "")).left(16)
 		"dead":
 			phase = Phase.DEAD
+			boosts.clear()
 			_pending.clear()
 		"respawned":
 			my_id = int(e.id)
@@ -492,6 +512,24 @@ func _on_event(e: Dictionary) -> void:
 			if entities.has(my_id) and entities[my_id].stats:
 				my_stats = entities[my_id].stats
 	game_event.emit(e)
+
+
+static func _clean_above(raw: Variant) -> Array:
+	var out := []
+	for r: Variant in raw if raw is Array else []:
+		if r is Dictionary and r.get("b") is Dictionary and out.size() < 6:
+			var bp := Blueprint.sanitize(r.b)
+			out.append({"n": Blueprint.clean_name(str(r.get("n", ""))), "st": clampi(int(r.get("st", 0)), 0, Catalog.stages.size() - 1) if r.get("st") is float or r.get("st") is int else 0, "b": bp})
+	return out
+
+
+## Correnti e vortici spingono anche la previsione locale, altrimenti la creatura tremerebbe.
+func _flow(e: Dictionary, on: bool) -> void:
+	if e.get("type") in ["current", "vortex"]:
+		world.event_spin = float(e.get("spin", 0.0)) if on else 0.0
+		world.event_flow_radius = float(e.r) if on else 0.0
+		world.event_flow = Vector2(e.get("fx", 0), e.get("fy", 0))
+		world.event_flow_pos = Vector2(e.x, e.y)
 
 
 func _on_food(data: PackedByteArray) -> void:

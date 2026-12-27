@@ -1,13 +1,16 @@
 class_name CreatureEditor
 extends Control
 ## Editor delle creature. Su schermi ampi: inventario a sinistra, proprietà a destra.
-## Su schermi piccoli o touch: carosello in basso e pannello proprietà a scomparsa.
+## Finestre piccole: carosello in basso e pannello proprietà a scomparsa.
+## Con le dita: quattro schede grandi a sinistra, l'elenco a destra, la creatura in mezzo e sotto i comandi di ciò che si è scelto.
 ## Usato dal menu, dall'onboarding e, come sovrapposizione, dalla Camera Evolutiva in partita.
 
 signal closed(saved_id: String)
 signal quit                            ## metamorfosi: il giocatore preferisce lasciare la partita
 
 const CATEGORIES := ["body", "mouth", "eye", "propulsion", "defense", "attack", "sensory", "support", "deco", "colors", "pattern", "material", "diet"]
+const TOUCH_TABS := [["body", "CAT_BODY", "body", ["body"]], ["parts", "ED_TAB_PARTS", "creature", ["mouth", "eye", "propulsion", "defense", "attack", "sensory", "support", "deco"]],
+	["look", "ED_TAB_LOOK", "colors", ["colors", "pattern", "material"]], ["life", "CAT_DIET", "diet", ["diet"]]]
 const COLOR_ROLES := ["p", "s", "t", "app", "eye", "mem", "glow"]
 
 static var draft := {}                 ## bozza conservata durante la prova in sandbox
@@ -18,6 +21,7 @@ var embedded := false                  ## in partita: niente prova e chiusura ve
 var onboarding := false
 var morph := -1                        ## metamorfosi: stadio da raggiungere; non si esce finché il corpo non è adatto
 var compact := false
+var touch := false
 
 var _category := "body"
 var _filter := "all"
@@ -46,6 +50,15 @@ var _saving := false
 var _refresh_cards := false
 var _todo: Container                   ## elenco di ciò che resta da cambiare nella metamorfosi
 var _todo_key := ""
+var _inv: GlassPanel                   ## con le dita: elenco a destra, al suo posto si aprono le proprietà
+var _subs: HBoxContainer               ## con le dita: categorie della scheda scelta
+var _tab := ""
+var _tabs := {}
+var _last := {}                        ## ultima categoria vista per ogni scheda
+var _tools: HBoxContainer
+var _tools_key := ""
+var _hold := Callable()                ## tasto tenuto premuto: ripete
+var _hold_in := 0.0
 
 
 func _ready() -> void:
@@ -78,7 +91,7 @@ func _ready() -> void:
 		AudioManager.music("editor")
 		AudioManager.ambience("")
 	resized.connect(func() -> void:
-		if _is_compact() != compact:
+		if _is_compact() != compact or touch != UI.touch():
 			rebuild())
 	rebuild()
 
@@ -101,11 +114,17 @@ func _sync_account() -> void:
 
 
 func _is_compact() -> bool:
-	return size.x < 1180.0 or size.y < 640.0 or SettingsManager.uses_touch()
+	return not UI.touch() and (size.x < 1180.0 or size.y < 640.0)
 
 
 func rebuild() -> void:
 	compact = _is_compact()
+	touch = UI.touch()
+	_tab = ""
+	_tabs.clear()
+	_tools = null
+	_subs = null
+	_tools_key = ""
 	UI.clear(self)
 	_rail.clear()
 	_side_key = ""
@@ -117,7 +136,7 @@ func rebuild() -> void:
 	canvas = EditorCanvas.new(model)
 	UI.full(canvas)
 	add_child(canvas)
-	add_child(UI.full(_build_layout()))
+	add_child(UI.full(_build_layout()) if not touch else UI.inset(_build_touch()))
 	canvas.body_mode = _category == "body"
 	canvas._rebuild()
 	_show_category(_category)
@@ -163,13 +182,176 @@ func _build_layout() -> Control:
 	return m
 
 
+## Impaginazione per le dita. Tutto ciò che si preme sta ai lati, sotto i pollici; in mezzo solo la creatura.
+func _build_touch() -> Control:
+	var root := UI.vbox(UI.S2)
+	root.add_child(_build_top())
+	var middle := UI.hbox(UI.S2)
+	UI.expand(middle, true)
+	root.add_child(middle)
+	var rail_box := UI.vbox(4)
+	var group := ButtonGroup.new()
+	for t: Array in TOUCH_TABS:
+		var l := UI.label(t[1], "caption")
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var ic := UI.icon(t[2], 28, UI.TEXT)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var cell := UI.vbox(2, [ic, l])
+		cell.alignment = BoxContainer.ALIGNMENT_CENTER
+		var b := GlassButton.new()
+		b.setup("", "", "ghost")
+		b.set_content(cell, Vector4(4, 4, 4, 4), 16.0)
+		b.min_size(82, 58)
+		b.toggle_mode = true
+		b.button_group = group
+		b.accessibility_name = tr(t[1])
+		UI.expand(b, true)
+		b.pressed.connect(func() -> void: _show_category(_last.get(t[0], t[3][0])))
+		_tabs[t[0]] = b
+		rail_box.add_child(b)
+	var rail := UI.panel(UI.Glass.DEEP, 5, 20)
+	rail.add_child(rail_box)
+	middle.add_child(rail)
+	var center := UI.vbox(UI.S2)
+	UI.expand(center, true)
+	center.add_child(_build_todo() if morph >= 0 else UI.spacer())
+	_status = UI.label("", "small", UI.WARN, true)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.add_theme_color_override("font_outline_color", Color(0, 0.06, 0.09, 0.6))
+	_status.add_theme_constant_override("outline_size", 6)
+	center.add_child(_status)
+	var bar := UI.panel(UI.Glass.DEEP, 5, UI.CAPSULE)
+	_tools = UI.hbox(4)
+	_tools.alignment = BoxContainer.ALIGNMENT_CENTER
+	_tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(UI.strip(_tools))
+	center.add_child(bar)
+	middle.add_child(center)
+	_inv = UI.panel(UI.Glass.DEEP, 10, 22)
+	var list := UI.vbox(UI.S2)
+	_subs = UI.hbox(5)
+	list.add_child(UI.strip(_subs))
+	_content = UI.vbox(UI.S2)
+	UI.expand(_content, true)
+	list.add_child(_content)
+	_inv.add_child(list)
+	_side = UI.panel(UI.Glass.DEEP, 10, 22)
+	_side_box = UI.vbox(UI.S2)
+	UI.expand(_side_box)
+	var side_list := UI.vbox(UI.S2, [UI.button("BACK", "back", "normal", _toggle_side), UI.scroll(_side_box)])
+	_side.add_child(side_list)
+	for p: Control in [_inv, _side]:
+		p.custom_minimum_size.x = 324
+		middle.add_child(p)
+	_side.visible = false
+	_side_open = false
+	canvas.insets = Vector4(UI.safe.x + 116.0, UI.safe.y + (76.0 if morph < 0 else 178.0), UI.safe.z + 346.0, UI.safe.w + 92.0)
+	_ignore(root)
+	var m := UI.pad(root, UI.S2, UI.S2)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return m
+
+
+## Categorie della scheda scelta, in fila: si scorrono col dito.
+func _fill_subs(cat: String) -> void:
+	for t: Array in TOUCH_TABS:
+		if not cat in t[3]:
+			continue
+		_last[t[0]] = cat
+		_tabs[t[0]].button_pressed = true
+		if _tab != t[0]:
+			_tab = t[0]
+			_rail.clear()
+			UI.clear(_subs)
+			(_subs.get_parent() as Control).visible = t[3].size() > 1
+			if t[3].size() > 1:
+				var group := ButtonGroup.new()
+				for c: String in t[3]:
+					var b := UI.button("CAT_" + c.to_upper(), c, "normal", _show_category.bind(c))
+					b.set_padding(Vector4(12, 6, 14, 6))
+					b.toggle_mode = true
+					b.button_group = group
+					b.focus_mode = Control.FOCUS_NONE
+					_rail[c] = b
+					_subs.add_child(b)
+		if _rail.has(cat):
+			_rail[cat].button_pressed = true
+			_reveal.call_deferred(_rail[cat])
+
+
+func _reveal(b: Control) -> void:
+	if is_instance_valid(b) and b.is_inside_tree():
+		(_subs.get_parent() as ScrollContainer).ensure_control_visible(b)
+
+
+## Comandi sotto la creatura: cambiano con ciò che è scelto.
+func _update_tools() -> void:
+	if _tools == null or not is_instance_valid(_tools):
+		return
+	var key := "part%d" % model.selection.size() if not model.selection.is_empty() else ("node%d" % model.node if _category == "body" and model.node >= 0 else "none")
+	if key == _tools_key:
+		return
+	_tools_key = key
+	_hold = Callable()
+	UI.clear(_tools)
+	if key.begins_with("part"):
+		_step_tool("minus", "ED_SIZE", func() -> void: model.set_prop("sc", clampf(model.primary().sc - 0.06, 0.5, 2.0)))
+		_step_tool("plus", "ED_SIZE", func() -> void: model.set_prop("sc", clampf(model.primary().sc + 0.06, 0.5, 2.0)))
+		_step_tool("reset", "ED_ROTATION", func() -> void: model.set_prop("rot", wrapf(model.primary().rot + 9.0, -180.0, 180.0)))
+		for a: Array in [["mirror", "ED_MIRROR", model.mirror_selected], ["copy", "ED_DUPLICATE", model.duplicate_selected], ["trash", "ED_DELETE", model.remove_selected], ["settings", "ED_PROPERTIES", _toggle_side]]:
+			_tool(a[0], a[1], a[2])
+	elif key.begins_with("node"):
+		_step_tool("minus", "ED_WIDTH", func() -> void: model.set_node(model.node, "w", clampf(model.bp.body.nodes[model.node].w - 1.5, 8.0, 62.0)))
+		_step_tool("plus", "ED_WIDTH", func() -> void: model.set_node(model.node, "w", clampf(model.bp.body.nodes[model.node].w + 1.5, 8.0, 62.0)))
+		_tool("layers", "ED_ADD_NODE", func() -> void: model.add_node(model.node))
+		_tool("trash", "ED_DEL_NODE", func() -> void: model.remove_node(model.node))
+		_tool("settings", "ED_PROPERTIES", _toggle_side)
+	else:
+		var lucky := UI.button("ED_LUCKY", "random", "normal", func() -> void:
+			model.randomize_all()
+			canvas.view.celebrate())
+		_tools.add_child(lucky)
+		_tools.add_child(UI.button("ED_STATS_SHORT", "compare", "normal", _toggle_side))
+		for b: GlassButton in _tools.get_children():
+			b.set_padding(Vector4(14, 8, 16, 8))
+			b.focus_mode = Control.FOCUS_NONE
+
+
+func _tool(icon_name: String, hint: String, action: Callable) -> GlassButton:
+	var b := UI.icon_button(icon_name, tr(hint), action, 50)
+	b.focus_mode = Control.FOCUS_NONE
+	_tools.add_child(b)
+	return b
+
+
+## Tasto che ripete finché è premuto: un colpo o una corsa, poi un solo annulla.
+func _step_tool(icon_name: String, hint: String, action: Callable) -> void:
+	var b := _tool(icon_name, hint, Callable())
+	b.button_down.connect(func() -> void:
+		action.call()
+		_hold = action
+		_hold_in = 0.38)
+	b.button_up.connect(func() -> void:
+		_hold = Callable()
+		model.end_group())
+
+
+func _process(delta: float) -> void:
+	if not _hold.is_valid():
+		return
+	_hold_in -= delta
+	if _hold_in <= 0.0:
+		_hold_in = 0.06
+		_hold.call()
+
+
 # --- metamorfosi ------------------------------------------------------------------------
 
 ## Riquadro in alto: che cosa il nuovo stadio non ammette più e che cosa pretende. Ogni voce si risolve con un tocco.
 func _build_todo() -> Control:
 	var box := UI.vbox(0)
-	UI.expand(box)
-	var p := UI.panel(UI.Glass.DEEP, UI.S3 if compact else UI.S4)
+	UI.expand(box, true)
+	var p := UI.panel(UI.Glass.DEEP, UI.S3 if compact or touch else UI.S4)
 	_todo = UI.vbox(UI.S2)
 	p.add_child(_todo)
 	box.add_child(p)
@@ -193,26 +375,26 @@ func _update_todo() -> void:
 	UI.clear(_todo)
 	var name_ := tr("STAGE_" + str(Catalog.stage(morph).id).to_upper())
 	var ready := wrong.is_empty() and lacks.is_empty()
-	var head := UI.hbox(UI.S3, [UI.icon("check" if ready else "evolution", 26, UI.ACCENT if ready else UI.WARN), UI.expand(UI.label(tr("MORPH_READY" if ready else "MORPH_TITLE") % name_, "body" if compact else "heading"))])
+	var head := UI.hbox(UI.S3, [UI.icon("check" if ready else "evolution", 26, UI.ACCENT if ready else UI.WARN), UI.expand(UI.label(tr("MORPH_READY" if ready else "MORPH_TITLE") % name_ if not touch or ready else name_, "body" if compact or touch else "heading"))])
 	if not ready:
-		head.add_child(UI.button("MORPH_SUGGEST_SHORT" if compact else "MORPH_SUGGEST", "random", "primary", func() -> void:
+		head.add_child(UI.button("MORPH_SUGGEST_SHORT" if compact or touch else "MORPH_SUGGEST", "random", "primary", func() -> void:
 			model.suggest()
 			AudioManager.sfx("evolve", -6.0)
 			canvas.view.celebrate()))
 	_todo.add_child(head)
 	if ready:
-		if not compact:
+		if not compact and not touch:
 			_todo.add_child(UI.label("MORPH_READY_D", "small", UI.MUTED, true))
 		return
-	if not compact:
+	if not compact and not touch:
 		_todo.add_child(UI.label("MORPH_TEXT", "small", UI.MUTED, true))
-	var chips := UI.flow(6)
+	var chips: Container = UI.flow(6) if not touch else UI.hbox(6)
 	for id: String in wrong:
 		var title := tr("MATERIAL_" + str(model.bp.material.id).to_upper()) if id == "material" else tr(Catalog.part(id).title_key())
 		chips.add_child(_todo_chip("close", title + ("" if int(wrong[id]) < 2 else " ×%d" % int(wrong[id])), UI.WARN, tr("MORPH_SWAP_HINT"), model.swap_out.bind(id)))
 	for need: String in lacks:
 		chips.add_child(_todo_chip("plus", tr("NEED_" + need.to_upper()), UI.ACCENT_2, tr("MORPH_GROW_HINT"), model.grow.bind(need)))
-	_todo.add_child(chips)
+	_todo.add_child(chips if not touch else UI.strip(chips))
 
 
 func _todo_chip(icon_name: String, text: String, color: Color, hint: String, action: Callable) -> Control:
@@ -235,25 +417,27 @@ func _ignore(node: Node) -> void:
 
 
 func _build_top() -> Control:
-	var bar := UI.hbox(UI.S2 if compact else UI.S3)
+	var small := compact or touch
+	var bar := UI.hbox(UI.S2 if small else UI.S3)
 	bar.add_child(UI.icon_button("back", tr("BACK"), _leave))
 	_name = UI.field(tr("ED_NAME"))
 	_name.text = model.bp.name
 	_name.max_length = 20
-	_name.custom_minimum_size.x = 150 if compact else 210
+	_name.custom_minimum_size.x = (150 if compact else 210) if not touch else 118
 	_name.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_name.text_changed.connect(func(t: String) -> void: model.edit(func() -> void: model.bp.name = t, "name", true))
 	_name.focus_exited.connect(func() -> void: _name.text = model.bp.name)
 	bar.add_child(_name)
 	bar.add_child(UI.spacer())
 	var info := UI.panel(UI.Glass.DEEP, 0, UI.CAPSULE)
-	info.set_padding(Vector4(20, 7, 22, 7))
+	info.set_padding(Vector4(20, 7, 22, 7) if not touch else Vector4(14, 5, 14, 5))
 	_dna = UI.label("", "body", UI.DNA)
 	_cost = UI.label("", "small", UI.MUTED)
 	_cx_label = UI.label("", "small", UI.TEXT)
 	_cx_meter = Meter.make(0, UI.ACCENT, 8)
-	_cx_meter.custom_minimum_size.x = 70 if compact else 120
-	info.add_child(UI.hbox(UI.S3, [UI.icon("dna", 22, UI.DNA), _dna, _cost, UI.gap(4), UI.icon("layers", 20, UI.MUTED), _cx_meter, _cx_label]))
+	_cx_meter.custom_minimum_size.x = (70 if compact else 120) if not touch else 44
+	_cx_meter.visible = not touch
+	info.add_child(UI.hbox(UI.S3 if not touch else 7, [UI.icon("dna", 22, UI.DNA), _dna, _cost, UI.gap(4), UI.icon("layers", 20, UI.MUTED), _cx_meter, _cx_label]))
 	info.tooltip_text = tr("ED_COMPLEXITY_HINT")
 	bar.add_child(info)
 	bar.add_child(UI.spacer())
@@ -261,6 +445,11 @@ func _build_top() -> Control:
 	_redo = UI.icon_button("redo", tr("ED_REDO") + " (Ctrl+Y)", model.redo)
 	bar.add_child(_undo)
 	bar.add_child(_redo)
+	if touch:
+		bar.add_child(UI.icon_button("menu", tr("ED_ACTIONS"), _actions_menu))
+		_confirm = UI.button("ED_CONFIRM_SHORT", "check", "primary", _save.bind(true))
+		bar.add_child(_confirm)
+		return bar
 	var snap := UI.icon_button("snap", tr("ED_SNAP"))
 	snap.toggle_mode = true
 	snap.button_pressed = model.snap
@@ -344,12 +533,27 @@ func _build_sheet() -> Control:
 func _toggle_side() -> void:
 	_side_open = not _side_open
 	_side.visible = _side_open
+	if touch:
+		_inv.visible = not _side_open
 	if _side_open:
 		_side_key = ""
 		_update_side()
 
 
 func _actions_menu() -> void:
+	if touch:
+		var g := UI.grid(3, UI.S3)
+		var frame := [null]
+		var items := [["ED_LUCKY", "random", model.randomize_all], ["ED_RESET", "reset", model.reset], ["ED_FIT", "fit", canvas.reset_view]]
+		if not embedded and not onboarding:
+			items.append_array([["ED_TEST", "test", _test], ["ED_SAVE", "save", _save.bind(false)]])
+		items.append(["ED_SNAP_ON" if not model.snap else "ED_SNAP_OFF", "snap", func() -> void: model.snap = not model.snap])
+		for a: Array in items:
+			g.add_child(WorldPanels.tile(a[0], a[1], func() -> void:
+				SceneManager.close(frame[0])
+				(a[2] as Callable).call()))
+		frame[0] = SceneManager.modal(UI.vbox(UI.S3, [UI.label("ED_ACTIONS", "heading"), g]), 480)
+		return
 	var v := UI.vbox(UI.S3, [UI.label("ED_ACTIONS", "heading")])
 	var root := [null]
 	for a: Array in [["ED_RANDOM", "random", func() -> void: model.randomize_all()], ["ED_RESET", "reset", model.reset], ["ED_TEST", "test", _test], ["ED_SAVE", "save", _save.bind(false)]]:
@@ -367,11 +571,15 @@ func _actions_menu() -> void:
 func _show_category(cat: String) -> void:
 	_category = cat
 	_query = ""
+	if touch:
+		_fill_subs(cat)
+		if _side_open:
+			_toggle_side()
 	if _rail.has(cat):
 		_rail[cat].button_pressed = true
 	canvas.body_mode = cat == "body"
 	UI.clear(_content)
-	if not compact:
+	if not compact and not touch:
 		_content.add_child(UI.label("CAT_" + cat.to_upper(), "heading"))
 	match cat:
 		"body": _body_page()
@@ -382,6 +590,7 @@ func _show_category(cat: String) -> void:
 		_: _parts_page(cat)
 	_side_key = ""
 	_update_side()
+	_update_tools()
 
 
 func _page_box() -> Container:
@@ -400,6 +609,11 @@ func _page_box() -> Container:
 
 
 func _parts_page(cat: String) -> void:
+	if touch:      # niente ricerca né filtri: prima ciò che si ha, poi ciò che si può comprare
+		_filter = "all"
+		_cards = _page_box()
+		_fill_parts(cat)
+		return
 	var search := UI.field(tr("SEARCH"))
 	search.text_changed.connect(func(t: String) -> void:
 		_query = t.to_lower()
@@ -419,7 +633,12 @@ func _parts_page(cat: String) -> void:
 
 func _fill_parts(cat: String) -> void:
 	UI.clear(_cards)
-	for def in Catalog.parts_in(cat):
+	var list := Catalog.parts_in(cat)
+	if touch:
+		var rank := func(d: PartDef) -> int: return 0 if model.owned.has(d.id) else (1 if d.level <= model.level else 2)
+		list = list.duplicate()
+		list.sort_custom(func(a: PartDef, b: PartDef) -> bool: return [rank.call(a), a.level, a.cost] < [rank.call(b), b.level, b.cost])
+	for def in list:
 		var has: bool = model.owned.has(def.id)
 		if not def.fits(model.era()):
 			continue
@@ -432,22 +651,26 @@ func _fill_parts(cat: String) -> void:
 		_cards.add_child(UI.label("ED_NO_RESULTS", "small", UI.MUTED))
 
 
+func _card_w() -> float:
+	return 98.0 if not touch else 91.0
+
+
 func _part_card(def: PartDef, has: bool) -> Control:
 	var locked := def.level > model.level
 	var v := UI.vbox(3)
-	var thumb := PartThumb.part(def.id, Blueprint.palette_colors("lagoon"), Vector2(88, 58))
+	var thumb := PartThumb.part(def.id, Blueprint.palette_colors("lagoon"), Vector2(88 if not touch else 78, 58))
 	v.add_child(thumb)
 	var title := UI.label(def.title_key(), "caption")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	title.custom_minimum_size.x = 84
+	title.custom_minimum_size.x = 84 if not touch else 76
 	v.add_child(title)
 	v.add_child(_price_row(has, locked, def.cost, def.level))
 	var b := EditorCard.new()
 	b.part_id = "" if locked else def.id
 	b.setup("")
 	b.set_content(v, Vector4(6, 6, 6, 7))
-	b.min_size(98)
+	b.min_size(_card_w())
 	b.tooltip_text = _part_tooltip(def)
 	b.pressed.connect(func() -> void:
 		if locked:
@@ -481,7 +704,8 @@ func _price_row(has: bool, locked: bool, cost: int, lvl: int) -> Control:
 		row.add_child(UI.label(tr("LEVEL_SHORT") % lvl, "caption", UI.WARN))
 	elif has:
 		row.add_child(UI.icon("check", 14, UI.ACCENT))
-		row.add_child(UI.label("OWNED", "caption", UI.ACCENT))
+		if not touch:
+			row.add_child(UI.label("OWNED", "caption", UI.ACCENT))
 	else:
 		row.add_child(UI.icon("dna", 14, UI.DNA))
 		row.add_child(UI.label(str(cost), "caption", UI.DNA if cost <= model.dna else UI.bad()))
@@ -522,6 +746,8 @@ func _slider_row(text: String, s: GlassSlider, changed: Callable, format: Callab
 	var l := UI.label(text, "small", UI.MUTED)
 	l.custom_minimum_size.x = 96.0 * float(SettingsManager.read("text_scale"))
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if touch:      # nome e valore sopra, il cursore largo quanto il pannello
+		return UI.vbox(-8, [UI.hbox(8, [UI.expand(l), value]), s])
 	return UI.hbox(8, [l, s, value])
 
 
@@ -531,12 +757,12 @@ func _body_page() -> void:
 		var bp := model.bp.duplicate(true)
 		bp.parts = []
 		bp.body.nodes = EditorModel.SHAPES[id].map(func(r: Array) -> Dictionary: return {"g": float(r[1]), "w": float(r[0]), "y": 0.0, "a": 0.0})
-		var v := UI.vbox(3, [CreatureDisplay.make(Blueprint.sanitize(bp), Vector2(88, 56), false), UI.label("BPSHAPE_" + id.to_upper(), "caption")])
+		var v := UI.vbox(3, [CreatureDisplay.make(Blueprint.sanitize(bp), Vector2(88 if not touch else 78, 56), false), UI.label("BPSHAPE_" + id.to_upper(), "caption")])
 		(v.get_child(1) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var b := GlassButton.new()
 		b.setup("")
 		b.set_content(v, Vector4(6, 6, 6, 7))
-		b.min_size(98)
+		b.min_size(_card_w())
 		b.pressed.connect(func() -> void: model.apply_shape(id))
 		box.add_child(b)
 	if not compact:
@@ -613,7 +839,7 @@ func _palette_button(title: String, colors: Dictionary) -> Control:
 	var b := GlassButton.new()
 	b.setup("")
 	b.set_content(UI.vbox(4, [strip, UI.label(title, "caption")]), Vector4(9, 8, 9, 6), 12)
-	b.min_size(142)
+	b.min_size(142 if not touch else 138)
 	b.pressed.connect(func() -> void:
 		model.set_palette(colors)
 		_show_category("colors"))
@@ -628,7 +854,9 @@ func _item_card(item: String, title: String, preview: Control, on: bool, action:
 	var b := GlassButton.new()
 	b.setup("", "", "primary" if on else "normal")
 	b.set_content(v, Vector4(6, 6, 6, 7))
-	b.min_size(98)
+	b.min_size(_card_w())
+	if touch:
+		preview.custom_minimum_size.x = 78
 	b.pressed.connect(func() -> void:
 		if locked:
 			_locked(item)
@@ -642,6 +870,7 @@ func _pattern_page() -> void:
 	var box := _page_box()
 	for id: String in Catalog.patterns:
 		box.add_child(_item_card("pattern:" + id, "PATTERN_" + id.to_upper(), PartThumb.skin(model.bp, id, Blueprint.MATERIALS[model.era()]), model.bp.pattern.id == id, func() -> void: model.set_look("pattern", "id", id)))
+	_tune_button()
 
 
 func _material_page() -> void:
@@ -650,6 +879,13 @@ func _material_page() -> void:
 		if not Blueprint.material_fits(id, model.era()):
 			continue
 		box.add_child(_item_card("material:" + id, "MATERIAL_" + id.to_upper(), PartThumb.skin(model.bp, model.bp.pattern.id, id), model.bp.material.id == id, func() -> void: model.set_look("material", "id", id)))
+	_tune_button()
+
+
+## Con le dita i cursori di motivo e materiale stanno dietro un tasto, per lasciare spazio alle schede.
+func _tune_button() -> void:
+	if touch:
+		_content.add_child(UI.button("ED_TUNE", "settings", "normal", _toggle_side))
 
 
 func _diet_page() -> void:
@@ -734,7 +970,8 @@ func _part_props() -> void:
 	var tools := UI.hbox(6)
 	for a: Array in [["copy", "ED_DUPLICATE", model.duplicate_selected], ["mirror", "ED_MIRROR", model.mirror_selected], ["trash", "ED_DELETE", model.remove_selected], ["close", "ED_DESELECT", func() -> void: model.select(-1)]]:
 		tools.add_child(UI.icon_button(a[1 - 1], tr(a[1]), a[2], 44))
-	_side_box.add_child(tools)
+	if not touch:      # con le dita sono già sotto la creatura
+		_side_box.add_child(tools)
 	if not many:
 		var fx := UI.flow(6)
 		for e: Array in effects(def):
@@ -753,7 +990,7 @@ func _part_props() -> void:
 	for b in sym.get_children():
 		(b as GlassButton).set_padding(Vector4(9, 5, 9, 5))
 	sym.selected.connect(func(v: int) -> void: model.set_prop("sym", v))
-	_side_box.add_child(sym)
+	_side_box.add_child(sym if not touch else UI.strip(sym))
 	var x := func(v: float) -> String: return "%.2f" % v
 	var deg := func(v: float) -> String: return "%d°" % roundi(v)
 	if int(p.sym) >= 2:
@@ -769,7 +1006,7 @@ func _part_props() -> void:
 	_side_box.add_child(UI.label("ED_DEPTH", "small", UI.MUTED))
 	var z := Segmented.new([[-1, "ED_BEHIND"], [0, "ED_AUTO"], [1, "ED_FRONT"]], int(p.z), true)
 	z.selected.connect(func(v: int) -> void: model.set_prop("z", v))
-	_side_box.add_child(z)
+	_side_box.add_child(z if not touch else UI.strip(z))
 	var toggle := GlassToggle.new()
 	toggle.button_pressed = p.col != ""
 	toggle.toggled.connect(func(on: bool) -> void:
@@ -797,7 +1034,8 @@ func _body_props() -> void:
 	var row := UI.hbox(6)
 	row.add_child(UI.button("ED_ADD_NODE", "plus", "normal", func() -> void: model.add_node(model.node if model.node >= 0 else nodes.size() - 2)))
 	row.add_child(UI.icon_button("trash", tr("ED_DEL_NODE"), func() -> void: model.remove_node(model.node)))
-	_side_box.add_child(row)
+	if not touch:
+		_side_box.add_child(row)
 	var i := model.node
 	if i < 0 or i >= nodes.size():
 		_side_box.add_child(UI.label("ED_NODE_HINT", "small", UI.MUTED, true))
@@ -828,7 +1066,7 @@ func _material_props() -> void:
 	_side_box.add_child(UI.label("MAT_GRAD", "small", UI.MUTED))
 	var g := Segmented.new([[0, "GRAD_NONE"], [1, "GRAD_LONG"], [2, "GRAD_RADIAL"]], int(model.bp.material.grad), true)
 	g.selected.connect(func(v: int) -> void: model.set_look("material", "grad", v))
-	_side_box.add_child(g)
+	_side_box.add_child(g if not touch else UI.strip(g))
 	for row: Array in [["MAT_AMT", "amt", 0.0, 1.0], ["ED_ALPHA", "alpha", 0.55, 1.0], ["MAT_IRI", "iri", 0.0, 1.0], ["MAT_GLOSS", "gloss", 0.0, 1.0], ["ED_GLOW", "glow", 0.0, 1.0]]:
 		_side_box.add_child(_slider_row(row[0], GlassSlider.make(row[2], row[3], model.bp.material[row[1]]), func(v: float) -> void: model.set_look("material", row[1], v)))
 	_side_box.add_child(UI.separator())
@@ -837,6 +1075,9 @@ func _material_props() -> void:
 # --- aggiornamenti ---------------------------------------------------------------------------------
 
 func _on_selection() -> void:
+	_update_tools()
+	if touch and _side_open and model.selection.is_empty() and not _category in ["body", "pattern", "material"]:
+		_toggle_side()
 	if not model.selection.is_empty():
 		canvas.body_mode = false
 		var cat := Catalog.part(model.primary().id).category
@@ -853,6 +1094,9 @@ func _on_model() -> void:
 	var cost := model.cost()
 	_dna.text = LocalizationManager.number(model.dna)
 	_cost.text = tr("ED_COST") % LocalizationManager.number(cost) if cost > 0 else tr("ED_NO_COST")
+	if touch:
+		_cost.text = "−" + LocalizationManager.number(cost) if cost > 0 else ""
+		_cx_label.add_theme_color_override("font_color", UI.bad() if model.problem() == "ERR_BP_COMPLEXITY" else UI.TEXT)
 	_cost.add_theme_color_override("font_color", UI.bad() if cost > model.dna else UI.muted())
 	var used := Blueprint.complexity(model.bp)
 	var limit := Progression.complexity_limit(model.level)
@@ -862,12 +1106,13 @@ func _on_model() -> void:
 	_cx_meter.queue_redraw()
 	var problem := model.problem()
 	if _status and is_instance_valid(_status):
-		_status.text = problem
+		_status.text = problem if morph < 0 or not touch or problem != "ERR_BP_ERA" else ""      # lo dice già il riquadro in alto
 	_confirm.disabled = (problem != "" and not _for_sale(problem)) or _saving
 	_confirm.tooltip_text = tr(problem) if problem != "" else ""
 	if not _name.has_focus() and _name.text != model.bp.name:
 		_name.text = model.bp.name
 	_update_todo()
+	_update_tools()
 	if _refresh_cards:
 		_refresh_cards = false
 		_show_category(_category)

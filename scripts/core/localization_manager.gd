@@ -56,6 +56,8 @@ func choose(code: String) -> void:
 
 ## Numero con separatore delle migliaia secondo la lingua.
 static func number(value: float) -> String:
+	if absf(value) >= 1e8:      # oltre i cento milioni si abbrevia: 128,4 mln, 3,21 mld
+		return short(value)
 	var digits := str(absi(roundi(value)))
 	var out := ""
 	for i in digits.length():
@@ -63,6 +65,21 @@ static func number(value: float) -> String:
 			out += "." if TranslationServer.get_locale().begins_with("it") else ","
 		out += digits[i]
 	return ("-" if value <= -0.5 else "") + out
+
+
+## Forma breve, senza limite: la crescita non si ferma e i numeri nemmeno.
+static func short(value: float) -> String:
+	var it := TranslationServer.get_locale().begins_with("it")
+	var names: Array = ["mln", "mld", "bln", "bld", "trl"] if it else ["M", "B", "T", "Qa", "Qi"]
+	var v := absf(value) / 1e6
+	var i := 0
+	while v >= 1000.0 and i < names.size() - 1:
+		v /= 1000.0
+		i += 1
+	var text := ("%.2f" if v < 10.0 else ("%.1f" if v < 100.0 else "%.0f")) % (floorf(v * 100.0) / 100.0)
+	if it:
+		text = text.replace(".", ",")
+	return ("-" if value < 0.0 else "") + text + (" " if it else "") + str(names[i])
 
 
 static func duration(seconds: float) -> String:

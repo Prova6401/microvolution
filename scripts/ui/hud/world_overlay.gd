@@ -6,8 +6,13 @@ var client: GameClient
 var layer: CreatureLayer
 var to_screen: Callable
 var guides: Array[Dictionary] = []      ## {p, icon, color, text, always} indicatori di direzione
+var giants: DistantGiants               ## sagome sullo sfondo: chi è un giocatore vero porta il nome
 var _floats: Array[Dictionary] = []
+var _clock := 0.0
 var _pings: Array[Dictionary] = []
+
+
+static var _pill := UI.box(Color.WHITE, 4)
 
 
 func _init() -> void:
@@ -39,6 +44,7 @@ func pings() -> Array[Dictionary]:
 
 
 func _process(delta: float) -> void:
+	_clock += delta
 	for i in range(_floats.size() - 1, -1, -1):
 		_floats[i].a += delta
 		if _floats[i].a > 1.1:
@@ -53,6 +59,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if client == null or client.world == null:
 		return
+	_giant_names()
+	_auras()
 	_names()
 	for p in _pings:
 		_marker(p.p, ping_icon(p.k), ping_color(p.k), "%s · %s" % [p.from, tr("PING_" + p.k.to_upper())], 1.0 - smoothstep(8.0, 9.0, p.a), true)
@@ -65,6 +73,71 @@ func _draw() -> void:
 		var w := font.get_string_size(f.t, HORIZONTAL_ALIGNMENT_LEFT, -1, f.s).x
 		draw_string_outline(font, at - Vector2(w * 0.5, 0), f.t, HORIZONTAL_ALIGNMENT_LEFT, -1, f.s, 5, Color(0, 0.05, 0.08, 0.7 * (1.0 - u * u)))
 		draw_string(font, at - Vector2(w * 0.5, 0), f.t, HORIZONTAL_ALIGNMENT_LEFT, -1, f.s, Color(f.c, 1.0 - u * u))
+
+
+## Chi è negli stadi successivi: nome tenue sotto la sua sagoma lontana.
+func _giant_names() -> void:
+	if giants == null or not SettingsManager.read("show_names"):
+		return
+	var font := UI.font("medium")
+	var fs := UI.text_size("small")
+	for g in giants.list:
+		if g.name == "" or not g.view.visible:
+			continue
+		var at: Vector2 = giants.position + g.pos * giants.scale.x + Vector2(0, g.share * size.x * 0.16 + 14.0)
+		var w := font.get_string_size(g.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_circle(at + Vector2(-w * 0.5 - 11.0, -5.0), 4.0, Color(UI.HUMAN, 0.6))
+		draw_string(font, at - Vector2(w * 0.5, 0), g.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(UI.TEXT, 0.5))
+
+
+## Potenziamenti visibili a tutti: campo della calamita, bolla dello scudo, scintille dei punti doppi; e l'alone del pesce d'oro.
+func _auras() -> void:
+	var zoom: float = (to_screen.call(Vector2(1, 0)) - to_screen.call(Vector2.ZERO)).x
+	for id: int in layer.bodies:
+		var b: CreatureLayer.Body = layer.bodies[id]
+		var bits := b.entity.boosts
+		if bits == 0 or not b.on_screen or b.entity.health <= 0.0:
+			continue
+		var c: Vector2 = to_screen.call(b.entity.pos)
+		var r := maxf(b.radius * zoom, 9.0)
+		if bits & 1:
+			var tint := BoostRow.color("magnet")
+			for i in 3:
+				var u := fmod(_clock * 0.9 + i / 3.0, 1.0)
+				draw_arc(c, r * lerpf(3.6, 1.3, u), 0, TAU, 48, Color(tint, 0.42 * sin(u * PI)), 2.0, true)
+		if bits & 2:
+			for i in 5:
+				var p := c + Vector2.from_angle(_clock * 1.7 + TAU * i / 5.0) * r * (1.55 + 0.12 * sin(_clock * 5.0 + i))
+				_spark(p, 4.5 + 1.5 * sin(_clock * 7.0 + i * 2.0), Color(BoostRow.color("double"), 0.9))
+		if bits & 4:
+			var back := -Vector2.from_angle(b.entity.angle)
+			for i in 3:
+				var side := back.orthogonal() * r * 0.45 * (i - 1)
+				var from := c + back * r * 1.2 + side
+				draw_line(from, from + back * r * (0.9 + 0.35 * sin(_clock * 17.0 + i)), Color(BoostRow.color("turbo"), 0.55), 2.5, true)
+		if bits & 8:
+			var tint := BoostRow.color("shield")
+			draw_circle(c, r * 1.6, Color(tint, 0.13))
+			draw_arc(c, r * 1.6, 0, TAU, 56, Color(tint, 0.75 + 0.2 * sin(_clock * 6.0)), 2.6, true)
+			draw_arc(c, r * 1.48, -2.5, -1.1, 20, Color(1, 1, 1, 0.45), 2.0, true)
+		if bits & SimCreature.MARK_GOLD:
+			var gold := Color("ffd34d")
+			draw_circle(c, r * (2.1 + 0.15 * sin(_clock * 4.0)), Color(gold, 0.16))
+			draw_arc(c, r * 1.9, 0, TAU, 48, Color(gold, 0.6), 2.0, true)
+			for i in 6:
+				_spark(c + Vector2.from_angle(-_clock * 1.3 + TAU * i / 6.0) * r * 1.9, 5.0 + 2.0 * sin(_clock * 6.0 + i), Color(gold, 0.95))
+		if bits & SimCreature.MARK_RIVAL:      # cresce insieme a te: è la concorrenza da tenere d'occhio
+			draw_texture_rect(UI.icon_texture("crown"), Rect2(c - Vector2(9, r * 1.35 + 40.0), Vector2(18, 18)), false, Color(UI.WARN, 0.9 * b.fade))
+
+
+func _spark(p: Vector2, r: float, color: Color) -> void:
+	var k := r * 0.3
+	draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(k, -k), p + Vector2(r, 0), p + Vector2(k, k), p + Vector2(0, r), p + Vector2(-k, k), p + Vector2(-r, 0), p + Vector2(-k, -k)]), color)
+
+
+func _bar(c: Color) -> StyleBoxFlat:
+	_pill.bg_color = c
+	return _pill
 
 
 func _names() -> void:
@@ -90,8 +163,8 @@ func _names() -> void:
 			tag = true
 		if e.health < 0.97:
 			var w := clampf(r * 2.0, 40.0, 130.0)
-			draw_rect(Rect2(at.x - w * 0.5, at.y - 3, w, 5), Color(0, 0.06, 0.09, 0.65 * a))
-			draw_rect(Rect2(at.x - w * 0.5, at.y - 3, w * e.health, 5), Color(UI.good() if e.health > 0.35 else UI.bad(), 0.9 * a))
+			draw_style_box(_bar(Color(0, 0.05, 0.08, 0.6 * a)), Rect2(at.x - w * 0.5 - 1.5, at.y - 4.5, w + 3.0, 8))
+			draw_style_box(_bar(Color(UI.good() if e.health > 0.35 else UI.bad(), 0.95 * a)), Rect2(at.x - w * 0.5, at.y - 3, maxf(w * e.health, 5.0), 5))
 			at.y -= 11.0
 		if tag:
 			var c := UI.TEXT
@@ -102,6 +175,10 @@ func _names() -> void:
 			elif b.mass < client.my_mass * 0.6:
 				c = UI.good()
 			var text := e.name if e.kind != SimCreature.Kind.BOSS else tr("BOSS_NAME")
+			if e.kind == SimCreature.Kind.PLAYER:
+				var half_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5
+				draw_circle(at - Vector2(half_w + 9.0, 4.5), 4.5, Color(1, 1, 1, 0.9 * a))
+				draw_circle(at - Vector2(half_w + 9.0, 4.5), 3.4, Color(UI.HUMAN, a))
 			var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			draw_string_outline(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0.05, 0.08, 0.6 * a))
 			draw_string(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(c, 0.92 * a))
@@ -110,20 +187,23 @@ func _names() -> void:
 ## Icona sul posto se visibile, altrimenti freccia lungo il bordo dello schermo.
 func _marker(p: Vector2, icon_name: String, color: Color, text: String, alpha: float, on_spot: bool) -> void:
 	var s: Vector2 = to_screen.call(p)
-	var area := Rect2(Vector2(70, 90), size - Vector2(140, 210))
+	var area := Rect2(Vector2(70, 90), size - Vector2(140, 210)) if not UI.touch() else Rect2(Vector2(46, 84) + Vector2(UI.safe.x, UI.safe.y), size - Vector2(92 + UI.safe.x + UI.safe.z, 150 + UI.safe.y + UI.safe.w))
 	var tex := UI.icon_texture(icon_name)
 	var inside := area.has_point(s)
 	if inside and not on_spot:
 		return
 	var at := s - Vector2(0, 44) if inside else _clamp_to(area, s)
-	draw_circle(at, 19.0, Color(0.01, 0.09, 0.13, 0.78 * alpha))
-	draw_arc(at, 19.0, 0, TAU, 32, Color(color, 0.95 * alpha), 2.0, true)
-	draw_texture_rect(tex, Rect2(at - Vector2(11, 11), Vector2(22, 22)), false, Color(color, alpha))
+	if UI.touch() and not inside:      # con le dita i bordi sono occupati dai comandi: la freccia gira attorno alla creatura
+		var mid := size * 0.5
+		at = mid + (s - mid).normalized() * minf(size.x, size.y) * 0.34
 	var dir := (s - at).normalized()
-	if dir != Vector2.ZERO:
-		var tip := at + dir * 29.0
-		var side := dir.orthogonal() * 6.0
-		draw_colored_polygon(PackedVector2Array([tip, at + dir * 21.0 + side, at + dir * 21.0 - side]), Color(color, 0.95 * alpha))
+	draw_circle(at + Vector2(0, 2.5), 19.5, Color(0, 0.04, 0.07, 0.4 * alpha), true, -1.0, true)
+	if dir != Vector2.ZERO:      # goccia: il corpo tondo e la punta verso la meta
+		var side := dir.orthogonal() * 13.0
+		draw_colored_polygon(PackedVector2Array([at + dir * 33.0, at + dir * 11.0 + side, at + dir * 11.0 - side]), Color(color, alpha))
+	draw_circle(at, 18.5, Color(color, alpha), true, -1.0, true)
+	draw_arc(at, 15.5, -2.5, -0.9, 20, Color(1, 1, 1, 0.55 * alpha), 2.0, true)
+	draw_texture_rect(tex, Rect2(at - Vector2(12, 12), Vector2(24, 24)), false, Color(UI.INK, alpha))
 	if text != "":
 		var font := UI.font("medium")
 		var fs := UI.text_size("caption")

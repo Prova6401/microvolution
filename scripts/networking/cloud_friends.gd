@@ -40,6 +40,12 @@ func watch() -> void:
 	_due = minf(_due, _now() + WATCH_S)
 
 
+## Ho detto di sì in partita: l'amicizia si completa sull'altro dispositivo, qui la si vede appena succede.
+func expect() -> void:
+	_watch_until = Time.get_ticks_msec() + 15000
+	_due = minf(_due, _now() + 2.0)
+
+
 func _now() -> float:
 	return Time.get_ticks_msec() * 0.001
 

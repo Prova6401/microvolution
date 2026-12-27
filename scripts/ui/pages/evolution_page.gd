@@ -10,7 +10,7 @@ var _detail: VBoxContainer
 
 func build() -> void:
 	var search := UI.field(tr("SEARCH"))
-	search.custom_minimum_size.x = 200
+	search.custom_minimum_size.x = 200 if not UI.touch() else 150
 	var filter := Segmented.new([["all", "FILTER_ALL"], ["owned", "FILTER_OWNED"], ["afford", "FILTER_AFFORD"]], "all", true)
 	header("NAV_EVOLUTION", [filter, search])
 	var line := UI.hbox(UI.S4)
@@ -51,11 +51,13 @@ func _show_detail() -> void:
 	var info := Catalog.item_info(selected)
 	var has := AccountManager.owned().has(selected)
 	var is_part := not selected.begins_with("spec:")
-	_detail.add_child(UI.label(EvolutionTree.title(selected), "heading", UI.TEXT, true))
+	_detail.add_child(UI.label(EvolutionTree.title(selected), "heading" if not UI.touch() else "body", UI.TEXT, true))
+	if UI.touch():
+		_price(info, has)      # prezzo e sblocco subito sotto il nome, senza scorrere
 	if is_part:
 		var def := Catalog.part(selected)
 		var colors: Dictionary = AccountManager.active_creature().get("blueprint", {}).get("colors", Blueprint.palette_colors("lagoon"))
-		_detail.add_child(PartThumb.part(selected, colors, Vector2(260, 170)))
+		_detail.add_child(PartThumb.part(selected, colors, Vector2(260, 170) if not UI.touch() else Vector2(200, 92)))
 		_detail.add_child(UI.label("CAT_" + def.category.to_upper(), "small", UI.MUTED))
 		var fx := UI.flow(6)
 		for e: Array in CreatureEditor.effects(def):
@@ -73,12 +75,17 @@ func _show_detail() -> void:
 			_detail.add_child(UI.label("ED_COSMETIC", "small", UI.MUTED, true))
 	else:
 		_detail.add_child(UI.label(EvolutionTree.title(selected) + "_D", "body", UI.MUTED, true))
-	_detail.add_child(UI.separator())
+	if not UI.touch():
+		_detail.add_child(UI.separator())
+		_price(info, has)
+
+
+func _price(info: Dictionary, has: bool) -> void:
 	if has:
 		_detail.add_child(UI.chip("OWNED", "check"))
 		_detail.add_child(UI.button("ED_USE", "pencil", "normal", func() -> void: SceneManager.go("editor", {"blueprint": AccountManager.active_creature().blueprint, "baseline": AccountManager.active_creature().blueprint})))
 		return
-	_detail.add_child(UI.hbox(UI.S2, [UI.expand(UI.label("ED_UNLOCK", "body", UI.MUTED)), MenuPage.dna_label(int(info.cost))]))
+	_detail.add_child(UI.hbox(UI.S2, [UI.expand(UI.label("ED_UNLOCK", "body", UI.MUTED) if not UI.touch() else UI.gap(1)), MenuPage.dna_label(int(info.cost))]))
 	var locked := int(info.level) > AccountManager.level()
 	var buy := UI.button(tr("ED_LOCKED") % int(info.level) if locked else "ED_UNLOCK", "lock" if locked else "dna", "primary", func() -> void:
 		if Store.propose(int(info.cost) - AccountManager.dna(), int(info.level) - AccountManager.level()):

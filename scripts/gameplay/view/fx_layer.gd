@@ -39,9 +39,9 @@ func burst(p: Vector2, count: int, color: Color, speed: float, size: float, life
 
 
 ## Il cibo mangiato viene risucchiato verso la bocca di chi lo ha preso.
-func swallow(p: Vector2, color: Color, size: float, target: Callable) -> void:
+func swallow(p: Vector2, color: Color, size: float, target: Callable, life: float = 0.22) -> void:
 	if _p.size() < MAX:
-		_p.append({"p": p, "v": Vector2.ZERO, "s": size, "l": 0.22, "a": 0.0, "c": color, "k": GLOW, "t": target})
+		_p.append({"p": p, "v": Vector2.ZERO, "s": size, "l": life, "a": 0.0, "c": color, "k": GLOW, "t": target})
 
 
 func ring(p: Vector2, r0: float, r1: float, color: Color, life: float = 0.5, width: float = 4.0) -> void:

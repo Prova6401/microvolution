@@ -13,6 +13,11 @@ var _args := {}
 var _bg := WaterBackground.new()
 var _space := Node2D.new()
 var _decor: WorldDecor
+var _giants := DistantGiants.new()      ## chi è più avanti di stadio, solo sullo sfondo
+var _asks := AskCard.new()              ## richieste di amicizia o party ricevute
+var _asked := {}                        ## richieste mandate: "tipo:nome" -> istante
+var _people_key := ""
+var _panel_box: GlassPanel
 var _food: FoodView
 var _fx: FxLayer
 var _zones := {}                        ## id evento -> MeshInstance2D
@@ -64,6 +69,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bg.drift = 0.0
 	add_child(_bg)
+	add_child(_giants)
 	add_child(_space)
 	_dark.material = ShaderMaterial.new()
 	_dark.material.shader = preload("res://assets/shaders/darkness.gdshader")
@@ -183,7 +189,7 @@ func _ended(reason: String) -> void:
 	for way: String in ["friends", "play"]:
 		if reason == "ERR_HOST_LEFT" and _args.has(way) and _ready_world:
 			var next: Dictionary = _args[way].duplicate()
-			for old: String in ["carry", "roster", "near", "heir", "mass", "creature", "strict"]:
+			for old: String in ["carry", "roster", "near", "heir", "mass", "creature", "strict", "team"]:
 				next.erase(old)
 			next.merge(_carry, true)
 			if not NetworkManager.heir.is_empty():
@@ -227,6 +233,8 @@ func _build() -> void:
 	_food = FoodView.new()
 	_space.add_child(_food)
 	creatures.setup(client)
+	controls.layer = creatures
+	_giants.client = client
 	_space.add_child(creatures)
 	_fx = FxLayer.new()
 	_space.add_child(_fx)
@@ -234,6 +242,7 @@ func _build() -> void:
 	overlay.client = client
 	overlay.layer = creatures
 	overlay.to_screen = to_screen
+	overlay.giants = _giants
 	add_child(overlay)
 	var touch := SettingsManager.uses_touch()
 	_touch = TouchControls.new()
@@ -242,18 +251,15 @@ func _build() -> void:
 	_touch.acted.connect(_act)
 	add_child(_touch)
 	controls.touch = _touch
+	_touch.blocked = _covered
 	_hud = GameHud.new()
 	_hud.action.connect(_act)
 	add_child(_hud)
 	add_child(_surge)
 	move_child(_surge, _hud.get_index())
 	_hud.setup(client, creatures, overlay, touch)
-	_hud.abilities.used.connect(func(i: int) -> void:
-		if i < 0:
-			client.attack()
-		else:
-			client.ability(i))
-	if client.mode == "sandbox":
+	_hook_abilities()
+	if client.mode == "sandbox" and not UI.touch():
 		_sandbox_box = WorldPanels.sandbox(client)
 		_hud.add_child(_sandbox_box)
 		_sandbox_box.position = Vector2(20, 218)
@@ -273,6 +279,10 @@ func _build() -> void:
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_notice.visible = false
 	add_child(_notice)
+	add_child(_asks)
+	_asks.answered.connect(_reply)
+	client.board_changed.connect(func(_b: Dictionary) -> void: _refresh_people())
+	client.party_changed.connect(func(_l: Array) -> void: _refresh_people())
 
 	for id: int in client.food_pos:
 		_food.add(id, client.food_pos[id], client.food_type[id])
@@ -296,6 +306,19 @@ func _build() -> void:
 		_tutorial = Tutorial.new()
 		add_child(_tutorial)
 		_tutorial.setup(self, _hud.center)
+
+
+func _hook_abilities() -> void:
+	_hud.abilities.used.connect(func(i: int) -> void:
+		if i < 0:
+			client.attack()
+		else:
+			client.ability(i))
+
+
+## Punto occupato da un pulsante o da un avviso: lì il dito non muove la creatura.
+func _covered(p: Vector2) -> bool:
+	return _hud.covers(p) or _asks.covers(p) or (_tutorial != null and is_instance_valid(_tutorial) and _tutorial.covers(p))
 
 
 ## Fondale, mappa ed eventi del mondo corrente. Richiamata a ogni cambio di stadio.
@@ -432,7 +455,7 @@ func _target_zoom() -> float:
 
 ## Tutto ciò che serve per continuare la stessa vita con un altro host: mondo, corpo, posizione e stato.
 func _remember(alive: bool) -> void:
-	_carry = {"seed": client.world.seed_value, "biome": client.world.main_biome, "coop": NetworkManager.server_info.get("coop", true), "code": NetworkManager.server_info.code, "stage": client.stage, "mass": client.my_mass if alive else -1.0}
+	_carry = {"seed": client.world.seed_value, "biome": client.world.main_biome, "coop": NetworkManager.server_info.get("coop", true), "code": NetworkManager.server_info.code, "stage": client.stage, "mass": client.my_mass if alive else -1.0, "team": client.team}
 	_look_timer -= get_process_delta_time()
 	if _look_timer <= 0.0:
 		_look_timer = 0.5
@@ -491,6 +514,10 @@ func _process(delta: float) -> void:
 	_bg.cam = cam
 	_bg.zoom = _zoom
 	var half := size * 0.5 / _zoom
+	_giants.position = size * 0.5 - cam * _zoom * DistantGiants.PARALLAX
+	_giants.scale = _space.scale
+	_giants.update(delta, cam, half)
+	_food.set_grow(clampf(0.4 / _zoom, 1.0, 3.2))
 	if _swell >= 0.0:
 		_update_swell(delta, me)
 	else:
@@ -558,19 +585,42 @@ func _slow(alive: bool, time: float) -> void:
 	if panel_id != "":
 		_hud.prompt("")
 	elif _docked:
-		_hud.prompt(tr("PROMPT_DOCKED"), _key("interact"))
+		_hud.prompt(tr("PROMPT_DOCKED_T" if _hud.touch else "PROMPT_DOCKED"), _key("interact"))
 	elif _dock_start >= 0.0:
-		_hud.prompt(tr("PROMPT_DOCKING") % roundi(progress * 100.0))
+		_hud.prompt(tr("PROMPT_DOCKING_T" if _hud.touch else "PROMPT_DOCKING") % roundi(progress * 100.0))
 	elif ch >= 0:
-		_hud.prompt(tr("PROMPT_CHAMBER"), _key("interact"))
+		_hud.prompt(tr("PROMPT_CHAMBER_T" if _hud.touch else "PROMPT_CHAMBER"), _key("interact"))
 	else:
 		_hud.prompt("")
 	if _waypoint != Vector2.INF and _waypoint.distance_to(client.render_pos) < 220.0 * client.world.view:
 		_set_waypoint(Vector2.INF)
+	_guide_event()
+
+
+## Dove andare per l'evento mostrato in alto: prossimo anello, pesce d'oro o centro dell'area.
+func _guide_event() -> void:
+	overlay.guides = overlay.guides.filter(func(g: Dictionary) -> bool: return not g.get("event", false))
+	var e := _hud.current_event()
+	if e.is_empty():
+		return
+	var p := Vector2(e.x, e.y)
+	var tight := false
+	if _zones.get(int(e.id)) is RingCourse:
+		p = (_zones[int(e.id)] as RingCourse).next()
+		tight = true
+	elif e.type == "golden":
+		tight = true
+		for id: int in client.entities:
+			if client.entities[id].boosts & SimCreature.MARK_GOLD:
+				p = client.entities[id].pos
+	var far := p.distance_to(client.render_pos) if p != Vector2.INF else INF
+	if far > client.world.view_half(client.my_mass) * 7.0 or (not tight and far < float(e.r)):
+		return
+	overlay.guides.append({"p": p, "icon": GameHud.GAME_ICONS.get(str(e.type), "star"), "color": UI.WARN, "text": "", "always": false, "event": true})
 
 
 func _key(action: String) -> String:
-	return "" if controls.device == "touch" else SettingsManager.key_label(action, controls.device == "pad")
+	return "" if controls.device == "touch" or UI.touch() else SettingsManager.key_label(action, controls.device == "pad")
 
 
 func _on_device(device: String) -> void:
@@ -578,8 +628,9 @@ func _on_device(device: String) -> void:
 		return
 	_hud.set_pad(device == "pad")
 	var touch := SettingsManager.uses_touch() or device == "touch"
-	_touch.visible = touch
-	_hud.set_touch(touch and device != "pad")
+	_touch.visible = touch and device != "pad" and panel_id == ""
+	if _hud.set_touch(touch and device != "pad"):
+		_hook_abilities()
 
 
 # --- azioni --------------------------------------------------------------------------------
@@ -595,6 +646,10 @@ func _act(id: String) -> void:
 		_debug.size = _debug.custom_minimum_size
 		return
 	if _touch.editing:
+		return
+	if id in ["accept", "decline"]:
+		if _asks.open():
+			_asks.reply(id == "accept")
 		return
 	if id == "wheel":
 		if client.party.size() > 1 and panel_id == "" and client.phase == GameClient.Phase.PLAYING:
@@ -652,11 +707,14 @@ func _set_waypoint(p: Vector2) -> void:
 
 func open_panel(id: String) -> void:
 	match id:
-		"pause": _open("pause", WorldPanels.pause(self), 420)
+		"pause": _open("pause", WorldPanels.pause(self), 420 if not UI.touch() else 640)
 		"settings": _open("settings", WorldPanels.page("res://scripts/ui/pages/settings_page.gd", close_panel), 1160, true, 0.9)
 		"missions": _open("missions", WorldPanels.page("res://scripts/ui/pages/missions_page.gd", close_panel), 1160, true, 0.9)
-		"map": _open("map", WorldPanels.map(client, creatures, overlay, _waypoint, _pick_on_map, close_panel), 900, true, 0.94)
-		"party": _open("party", WorldPanels.social(client, close_panel), 640)
+		"map": _open("map", WorldPanels.map(client, creatures, overlay, _waypoint, _pick_on_map, close_panel), 900 if not UI.touch() else 1400, true, 0.94)
+		"party":
+			_people_key = _people()
+			_open("party", WorldPanels.social(self, close_panel), 700)
+		"tools": _open("tools", UI.scroll(WorldPanels.sandbox(client)), 420, true, 0.9)
 
 
 func _pick_on_map(p: Vector2) -> void:
@@ -683,15 +741,19 @@ func _open(id: String, content: Control, width: float, dismissable: bool = true,
 			if e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION:
 				close_panel())
 	var center := CenterContainer.new()
-	UI.full(center)
+	UI.inset(center)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel_root.add_child(center)
-	var p := UI.panel(UI.Glass.DEEP, UI.S5)
-	p.custom_minimum_size = Vector2(minf(width, size.x - 32.0), size.y * height)
+	var touch := UI.touch()
+	var room := size - Vector2(UI.safe.x + UI.safe.z, UI.safe.y + UI.safe.w)
+	var p := UI.panel(UI.Glass.DEEP if not touch else UI.Glass.SOLID, UI.S5 if not touch else UI.S4)
+	p.custom_minimum_size = Vector2(minf(width, room.x - (32.0 if not touch else 16.0)), room.y * height if not touch or height == 0.0 else room.y - 16.0)
 	p.add_child(content)
+	_panel_box = p
 	center.add_child(p)
 	add_child(_panel_root)
-	_hud_visible(id in ["pause", "party", "error"])
+	_hud_visible(id in ["pause", "party", "error"] and not touch)
+	move_child(_asks, -1)      # una richiesta si può accettare anche con una finestra aperta
 	UI.appear(p)
 	AudioManager.ui("open")
 	SceneManager._focus_first.call_deferred(content.get_instance_id())
@@ -721,7 +783,91 @@ func _hud_visible(on: bool) -> void:
 	if _hud:
 		_hud.visible = on
 		overlay.visible = on
-		_touch.visible = on and (SettingsManager.uses_touch() or controls.device == "touch")
+		_touch.visible = on and controls.device != "pad" and (SettingsManager.uses_touch() or controls.device == "touch")
+
+
+# --- giocatori in partita -------------------------------------------------------------------
+
+func _people() -> String:
+	var key := client.team
+	for r: Dictionary in client.people() + client.party:
+		key += "|%s.%s" % [r.get("i", r.get("id", 0)), r.n]
+	for k: String in _asked:
+		key += k if asked_key(k) else ""
+	return key
+
+
+## La finestra dei giocatori si aggiorna quando entra o esce qualcuno, o quando cambia una richiesta.
+func _refresh_people() -> void:
+	if panel_id != "party" or not is_instance_valid(_panel_box):
+		return
+	var key := _people()
+	if key != _people_key:
+		_people_key = key
+		UI.clear(_panel_box)
+		_panel_box.add_child(WorldPanels.social(self, close_panel))
+
+
+func asked_key(key: String) -> bool:
+	return Time.get_ticks_msec() - int(_asked.get(key, -100000)) < 30000
+
+
+func asked(kind: String, r: Dictionary) -> bool:
+	return asked_key("%s:%s" % [kind, r.n])
+
+
+## Chiede l'amicizia o il party a un giocatore: gli arriva un avviso a cui può rispondere senza fermarsi.
+func ask(kind: String, r: Dictionary) -> void:
+	var net := AccountManager.friends
+	if kind == "friend" and not net.usable():
+		SceneManager.toast(tr("ASK_NEEDS_ACCOUNT"), "friends", UI.WARN)
+		return
+	_asked["%s:%s" % [kind, r.n]] = Time.get_ticks_msec()
+	client.request({"r": "ask", "k": kind, "id": int(r.i), "st": int(r.get("st", client.stage)), "code": net.code if kind == "friend" else ""})
+	SceneManager.toast(tr("ASK_SENT") % Blueprint.clean_name(str(r.n)), "check")
+	_refresh_people()
+
+
+func _reply(a: Dictionary, yes: bool) -> void:
+	var net := AccountManager.friends
+	var why := ""
+	if yes and a.k == "friend":
+		if not net.usable():
+			yes = false
+			why = "account"
+			SceneManager.toast(tr("ASK_NEEDS_ACCOUNT"), "friends", UI.WARN)
+		else:
+			var res := await net.add(str(a.code))
+			yes = SceneManager.check(res)
+			why = "" if yes else "failed"
+			if yes:
+				SceneManager.toast(tr("ASK_FRIEND_YES") % a.n, "check")
+	if yes and a.k == "friend":
+		net.expect()
+	if client:
+		client.request({"r": "answer", "k": a.k, "id": int(a.id), "n": a.n, "yes": yes, "why": why, "code": net.code if yes and a.k == "friend" else ""})
+
+
+## Risposta a una mia richiesta.
+func _answered(e: Dictionary) -> void:
+	var who := Blueprint.clean_name(str(e.get("n", "")))
+	var kind := str(e.get("k", ""))
+	_asked.erase("%s:%s" % [kind, who])
+	if e.get("yes", false):
+		if kind == "friend":
+			var res := await AccountManager.friends.add(str(e.get("code", "")))
+			if not SceneManager.check(res):
+				return
+		SceneManager.toast(tr("ASK_FRIEND_DONE" if kind == "friend" else "ASK_PARTY_DONE") % who, "check")
+		AudioManager.ui("confirm")
+	else:
+		var why := str(e.get("why", ""))
+		SceneManager.toast(tr({"wait": "ASK_NO_WAIT", "already": "ASK_NO_ALREADY", "full": "ASK_NO_FULL", "account": "ASK_NO_ACCOUNT", "failed": "ASK_NO_FAILED"}.get(why, "ASK_NO")) % who, "info", UI.MUTED)
+	_refresh_people()
+
+
+func leave_party() -> void:
+	client.request({"r": "party_leave"})
 
 
 ## Offline la pausa ferma davvero la simulazione; online il mondo continua. Chi ospita ed è da solo
@@ -830,6 +976,7 @@ func _world_visible(on: bool) -> void:
 	_space.visible = on
 	_bg.visible = on
 	_decor.far.visible = on
+	_giants.visible = on
 
 
 func respawn(with_party: bool) -> void:
@@ -862,8 +1009,11 @@ func _on_food_removed(id: int, eater: int) -> void:
 	b.view.open_mouth()
 	var c := _food.color_of(type)
 	var def: Dictionary = Catalog.foods[Catalog.food_ids[type]]
+	var gap := maxf(p.distance_to(b.entity.pos) - b.radius, 0.0) * _zoom      # con la calamita il cibo arriva da lontano
 	_fx.swallow(p, c, float(def.radius) * 1.5, func() -> Vector2:
-		return b.entity.pos + Vector2.from_angle(b.entity.angle) * b.radius * 0.9)
+		return b.entity.pos + Vector2.from_angle(b.entity.angle) * b.radius * 0.9, clampf(0.22 + gap / 700.0, 0.22, 0.6))
+	if def.kind == "boost":
+		return      # il suo effetto lo racconta l'evento «boost»
 	if eater == client.my_id:
 		_life.food += 1
 		AudioManager.sfx("eat_rare" if def.rare else "eat", -3.0 if def.rare else -9.0, 1.0 if def.rare else randf_range(0.85, 1.2))
@@ -923,7 +1073,7 @@ func _on_event(e: Dictionary) -> void:
 			if int(e.id) == client.my_id:
 				AudioManager.sfx("tier")
 				controls.vibrate(0.4, 0.2)
-				_hud.banner(tr("TIER_" + Progression.tier_id(int(e.tier)).to_upper()), tr("BANNER_TIER"), UI.ACCENT_2)
+				_hud.banner(Progression.tier_name(int(e.tier)), tr("BANNER_TIER"), UI.ACCENT_2)
 		"ascend_begin":
 			if int(e.id) == client.my_id:
 				_begin_swell(float(e.s))
@@ -939,14 +1089,29 @@ func _on_event(e: Dictionary) -> void:
 		"event":
 			if e.on:
 				_add_zone(e.e)
-				AudioManager.sfx("event", -4.0)
-				_hud.banner(tr("EVENT_" + str(e.e.type).to_upper()), tr("EVENT_%s_D" % str(e.e.type).to_upper()), UI.WARN)
+				if Vector2(e.e.x, e.e.y).distance_to(client.render_pos) < client.world.view_half(client.my_mass) * 7.0:      # quelli degli altri, lontani, restano sulla mappa
+					AudioManager.sfx("event", -4.0)
+					_hud.banner(tr("EVENT_" + str(e.e.type).to_upper()), tr("EVENT_%s_D" % str(e.e.type).to_upper()), UI.WARN)
 			elif _zones.has(int(e.e.id)):
 				var z: Node2D = _zones[int(e.e.id)]
 				_zones.erase(int(e.e.id))
 				var tw := z.create_tween()
 				tw.tween_property(z, "modulate:a", 0.0, 0.8)
 				tw.tween_callback(z.queue_free)
+		"boost": _on_boost(e)
+		"ring":
+			AudioManager.sfx("ring", -2.0, 1.0 + 0.05 * int(e.n))
+			controls.vibrate(0.3, 0.06)
+			var at := Vector2(e.x, e.y)
+			_fx.ring(at, client.my_stats.radius(client.my_mass) if client.my_stats else 30.0, 260.0 / maxf(_zoom, 0.05) * 0.6, Color(UI.WARN, 0.9), 0.6, 5.0 / maxf(_zoom, 0.05))
+			overlay.float_text(at, "%d / %d" % [int(e.n), int(e.of)], UI.WARN, 26)
+		"prize": _on_prize(e)
+		"ask":
+			if str(e.get("k", "")) in ["friend", "party"]:
+				_asks.push({"k": str(e.k), "id": int(e.get("id", 0)), "n": Blueprint.clean_name(str(e.get("n", ""))), "code": str(e.get("code", "")).left(12)})
+				controls.vibrate(0.4, 0.15)
+		"answer": _answered(e)
+		"team": _refresh_people()
 		"dock_begin":
 			_dock_start = client.server_time()
 			AudioManager.sfx("dock")
@@ -1082,6 +1247,10 @@ func _on_fx(e: Dictionary) -> void:
 				overlay.float_text(p, str(int(e.v)), UI.TEXT, 20)
 			else:
 				AudioManager.at("hit", s, -10.0)
+		"block":
+			_fx.ring(p, 6.0, (b.radius if b else 20.0) * 1.5, Color(BoostRow.color("shield"), 0.9), 0.35, 5.0)
+			if mine or int(e.get("a", 0)) == client.my_id:
+				AudioManager.sfx("ab_fortify", -6.0, 1.3)
 		"jet":
 			var back := -Vector2.from_angle(b.entity.angle) if b else Vector2.LEFT
 			_fx.burst(p + back * float(e.r), 18, Color(0.8, 1.0, 1.0, 0.8), 70.0, 7.0, 0.9, FxLayer.BUBBLE, back * 240.0)
@@ -1110,6 +1279,53 @@ func _on_fx(e: Dictionary) -> void:
 			AudioManager.at("ab_" + str(e.k), s, -6.0)
 
 
+## Potenziamento preso da qualcuno in vista; se sono io, si spiega anche che cosa fa.
+func _on_boost(e: Dictionary) -> void:
+	var kind := str(e.k)
+	if not BoostRow.ICONS.has(kind):
+		return
+	var p := Vector2(e.x, e.y)
+	var mine := int(e.id) == client.my_id
+	var c := BoostRow.color(kind)
+	var b := creatures.body(int(e.id))
+	var r := b.radius if b else 20.0
+	var reach := float(e.r) if kind in ["wave", "feast", "magnet"] else r * 5.0
+	_fx.ring(p, r, reach, Color(c, 0.95), 0.75, maxf(6.0, r * 0.2))
+	if kind == "wave":
+		_fx.ring(p, r * 0.6, reach * 0.75, Color(1, 1, 1, 0.6), 0.6, maxf(4.0, r * 0.12))
+	_fx.burst(p, 22, c.lightened(0.3), r * 7.0, maxf(7.0, r * 0.22), 0.9)
+	if mine:
+		AudioManager.sfx("boost", -2.0)
+		controls.vibrate(0.4, 0.1)
+		_hud.count("boosts_taken")
+		_hud.banner(tr("FOOD_" + kind.to_upper()), tr("BOOST_%s_D" % kind.to_upper()), c, 1.6)
+		if kind == "wave":
+			_shake = maxf(_shake, 0.35)
+
+
+func _on_prize(e: Dictionary) -> void:
+	var place := int(e.place)
+	AudioManager.sfx("win" if place == 1 else "level", -1.0)
+	controls.vibrate(0.6, 0.25)
+	var gains := PackedStringArray(["+%s" % LocalizationManager.number(float(e.m))])
+	if int(e.dna) > 0:
+		gains.append("+%d DNA" % int(e.dna))
+	if int(e.xp) > 0:
+		gains.append("+%d XP" % int(e.xp))
+	var alone: bool = str(e.k) in ["golden", "siege"]
+	_hud.banner(tr("PRIZE_WIN") if place == 1 or alone else tr("PRIZE_PLACE") % place, "  ·  ".join(gains), UI.WARN, 3.4)
+	overlay.float_text(client.render_pos, gains[0], UI.WARN, 28)
+	if place == 1:
+		_hud.count("games_won")
+	if str(e.k) == "golden":
+		_hud.count("golden_caught")
+	var b := creatures.body(client.my_id)
+	var r := b.radius if b else 20.0
+	for c: Color in [UI.WARN, UI.ACCENT, UI.ACCENT_2]:
+		_fx.burst(client.render_pos, 16, c, r * 9.0, maxf(8.0, r * 0.25), 1.4)
+	_fx.ring(client.render_pos, r, r * 7.0, Color(UI.WARN, 0.9), 0.9, maxf(6.0, r * 0.2))
+
+
 func _set_biome(id: String, fresh: bool) -> void:
 	if id == _biome:
 		return
@@ -1120,11 +1336,23 @@ func _set_biome(id: String, fresh: bool) -> void:
 		_hud.banner(tr("BIOME_" + id.to_upper()), tr("BIOME_FRESH") if fresh else tr("BIOME_%s_D" % id.to_upper()), Color(Catalog.biomes[id].accent))
 
 
+## Aspetto dell'area di un evento. Gli anelli hanno un disegno proprio; il pesce d'oro si vede da sé.
 func _add_zone(e: Dictionary) -> void:
+	var type := str(e.type)
+	if not Catalog.events.types.has(type):
+		return
+	if type == "rings":
+		var course := RingCourse.new(e)
+		_decor.add_child(course)
+		_zones[int(e.id)] = course
+		return
+	if type == "golden":
+		return
 	var z := WorldDecor.patch(preload("res://assets/shaders/zone.gdshader"), Vector2(e.x, e.y), float(e.r))
-	var mode: int = {"current": 3, "murk": 2, "eruption": 1}.get(e.type, 0)
+	var mode: int = {"current": 3, "murk": 2, "eruption": 1, "vortex": 4, "king": 5, "frenzy": 5, "siege": 5}.get(type, 0)
 	z.material.set_shader_parameter("mode", mode)
-	z.material.set_shader_parameter("dir", Vector2(e.get("fx", 1.0), e.get("fy", 0.0)))
-	z.material.set_shader_parameter("col", {"murk": Color(0.12, 0.13, 0.1), "current": Color(0.75, 1.0, 1.0), "predator": UI.DANGER, "rare": UI.ACCENT_2, "shoal": Color("a9f5e6"), "glow": Color("c9a2ff"), "eruption": Color(0.3, 0.4, 0.2)}.get(e.type, UI.DNA))
+	z.material.set_shader_parameter("dir", Vector2(e.get("fx", 1.0), e.get("fy", 0.0)) if type != "vortex" else Vector2(signf(float(e.get("spin", 1.0))), 0.0))
+	z.material.set_shader_parameter("col", {"murk": Color(0.12, 0.13, 0.1), "current": Color(0.75, 1.0, 1.0), "predator": UI.DANGER, "rare": UI.ACCENT_2, "shoal": Color("a9f5e6"), "glow": Color("c9a2ff"), "eruption": Color(0.3, 0.4, 0.2),
+		"magnets": Color("ff6f91"), "gifts": UI.ACCENT, "goldrush": Color("ffd34d"), "whalefall": Color("d8a080"), "vortex": Color("a8dcff"), "king": Color("ffd34d"), "frenzy": UI.WARN, "siege": UI.DANGER}.get(type, UI.DNA))
 	_decor.add_child(z)
 	_zones[int(e.id)] = z

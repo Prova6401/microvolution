@@ -9,6 +9,10 @@
 "symbiosis":    {"stat":"party_s","goal":3600,"dna":400,"xp":700},
 "seafarer":     {"stat":"max_mass","mode":"max","goal":500,"dna":400,"xp":700},
 "leviathan":    {"stat":"max_mass","mode":"max","goal":100000,"dna":4000,"xp":10000},
+"millionaire":  {"stat":"max_mass","mode":"max","goal":1000000,"dna":5000,"xp":12000},
+"billion":      {"stat":"max_mass","mode":"max","goal":1000000000,"dna":15000,"xp":40000},
+"champion":     {"stat":"games_won","goal":50,"dna":900,"xp":1600},
+"collect_boost":{"stat":"boosts_taken","goal":200,"dna":400,"xp":700},
 "gourmand":     {"stat":"swallowed","goal":500,"dna":400,"xp":700},
 "architect":    {"stat":"species_created","goal":10,"dna":300,"xp":400},
 "collector":    {"stat":"parts_unlocked","goal":40,"dna":1000,"xp":1500}

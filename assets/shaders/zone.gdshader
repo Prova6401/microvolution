@@ -1,6 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded;
-// Aree circolari: sorgenti termiche, eventi, nubi. mode 0 evento, 1 sorgente, 2 nube, 3 corrente.
+// Aree circolari: sorgenti termiche, eventi, nubi. mode 0 evento, 1 sorgente, 2 nube, 3 corrente, 4 vortice, 5 gioco.
 uniform int mode = 0;
 uniform vec4 col : source_color = vec4(0.5, 1.0, 0.7, 1.0);
 uniform vec2 dir = vec2(1.0, 0.0);
@@ -26,6 +26,17 @@ void fragment() {
 		float n = fbm(p * 3.0 + vec2(t * 0.2, -t * 0.15));
 		a = smoothstep(1.0, 0.35, r + (n - 0.5) * 0.6) * (0.35 + 0.55 * n);
 		c = mix(c * 0.5, c, n);
+	} else if (mode == 4) {             // vortice: bracci che girano nel verso di dir.x e si stringono al centro
+		float an = atan(p.y, p.x) * sign(dir.x);
+		float arm = 0.5 + 0.5 * sin(an * 3.0 - log(r + 0.05) * 5.0 - t * 3.2);
+		float n = noise(vec2(an * 5.0 - t * 2.6, r * 14.0));
+		a = (smoothstep(0.55, 1.0, arm) * 0.34 + smoothstep(0.6, 0.95, n) * 0.35) * smoothstep(1.0, 0.55, r) * smoothstep(0.02, 0.16, r);
+		c = mix(c, vec3(0.0, 0.1, 0.16), smoothstep(0.22, 0.0, r));
+		a = max(a, 0.5 * smoothstep(0.16, 0.0, r));
+	} else if (mode == 5) {             // area di gioco: bordo doppio che pulsa e onde verso il centro
+		float ring = smoothstep(0.02, 0.0, abs(r - 0.96)) + 0.5 * smoothstep(0.012, 0.0, abs(r - 0.9));
+		float waves = smoothstep(0.06, 0.0, abs(fract(r * 2.0 + t * 0.35) - 0.5)) * smoothstep(0.2, 0.9, r);
+		a = (ring * (0.65 + 0.35 * sin(t * 4.0)) + waves * 0.16 + 0.07) * step(r, 0.985);
 	} else {
 		vec2 d = normalize(dir);
 		vec2 q = vec2(dot(p, d), dot(p, vec2(-d.y, d.x)));

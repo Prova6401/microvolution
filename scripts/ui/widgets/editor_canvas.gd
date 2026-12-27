@@ -3,7 +3,7 @@ extends Control
 ## Area di modifica: creatura viva al centro, maniglie per corpo e parti, zoom e panoramica.
 ## Mouse, tocco (pizzico per lo zoom), tastiera e controller.
 
-const HANDLE := 11.0
+static var HANDLE := 11.0              ## raggio delle maniglie: più grandi per le dita
 
 var model: EditorModel
 var body_mode := false
@@ -30,6 +30,7 @@ var _t := 0.0
 
 func _init(m: EditorModel) -> void:
 	model = m
+	HANDLE = 15.0 if UI.touch() else 11.0
 	focus_mode = Control.FOCUS_ALL
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
@@ -56,7 +57,8 @@ func _fit() -> void:
 	if model.shape == null or size.x < 10.0:
 		return
 	var free := size - Vector2(insets.x + insets.z, insets.y + insets.w)
-	_base = clampf(minf(free.x / (model.shape.length + 130.0), free.y / (model.shape.max_width * 2.0 + 130.0)), 1.2, 7.0)
+	var air := 130.0 if not UI.touch() else 90.0
+	_base = clampf(minf(free.x / (model.shape.length + air), free.y / (model.shape.max_width * 2.0 + air)), 1.2, 7.0)
 
 
 func reset_view() -> void:
@@ -171,6 +173,8 @@ func _gizmo() -> Dictionary:
 	var a := to_screen(model.shape.point_at(inst.t, inst.s))
 	var r := clampf(extent(inst).x * scale_now(), 46.0, 170.0) + 16.0
 	var dir := model.shape.dir_at(inst.t, inst.s).rotated(inst.rot)
+	if UI.touch():
+		r = clampf(r, 74.0, 120.0)      # le due maniglie devono restare lontane dal dito che sposta la parte
 	return {"c": a, "r": r, "rot": a + dir * r, "scale": a + dir.rotated(PI * 0.5 * inst.flip) * r, "inst": inst}
 
 
@@ -204,7 +208,7 @@ func _gui_input(e: InputEvent) -> void:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
-		if e.pressed and get_global_rect().has_point(e.position):
+		if e.pressed and _free_area().has_point(e.position):
 			_fingers[e.index] = e.position
 		else:
 			_fingers.erase(e.index)
@@ -225,13 +229,20 @@ func _input(e: InputEvent) -> void:
 			pan += e.relative * 0.5
 
 
+## Parte dello schermo non coperta dai pannelli.
+func _free_area() -> Rect2:
+	return Rect2(Vector2(insets.x, insets.y) * 0.9, size - Vector2(insets.x + insets.z, insets.y + insets.w) * 0.9)
+
+
 func _press(p: Vector2, additive: bool) -> void:
 	_drag_from = p
-	var reach := HANDLE * (2.2 if SettingsManager.uses_touch() else 1.5)
+	var reach := HANDLE * (1.9 if UI.touch() else 1.5)
 	if body_mode:
 		var best := reach
 		for i in model.shape.node_pos.size():
 			for h: Array in _node_handles(i):
+				if h[0] != "node" and not _wide(i):
+					continue
 				var d := p.distance_to(h[1])
 				if d < best:
 					best = d
@@ -317,6 +328,11 @@ func _release() -> void:
 	model.end_group()
 
 
+## Con le dita le maniglie della larghezza compaiono solo sul segmento scelto: meno affollamento, meno errori.
+func _wide(i: int) -> bool:
+	return not UI.touch() or model.node == i
+
+
 func _node_handles(i: int) -> Array:
 	var n: Dictionary = model.bp.body.nodes[i]
 	var c := model.shape.node_pos[i]
@@ -360,15 +376,20 @@ func _draw_overlay() -> void:
 	o.draw_dashed_line(to_screen(Vector2(model.shape.length * 0.5 + 40.0, 0)), to_screen(Vector2(-model.shape.length * 0.5 - 40.0, 0)), line, 1.5, 9.0)
 	if body_mode:
 		var prev := Vector2.INF
+		var near := HANDLE
+		for i in range(1, model.shape.node_pos.size()):      # segmenti fitti: maniglie più piccole, mai accavallate
+			near = minf(near, model.shape.node_pos[i].distance_to(model.shape.node_pos[i - 1]) * s * 0.44)
+		near = maxf(near, 6.0)
 		for i in model.shape.node_pos.size():
 			var hs := _node_handles(i)
 			var on := model.node == i
-			o.draw_line(hs[1][1], hs[2][1], Color(UI.ACCENT, 0.6 if on else 0.28), 2.0, true)
+			if _wide(i):
+				o.draw_line(hs[1][1], hs[2][1], Color(UI.ACCENT, 0.6 if on else 0.28), 2.0, true)
 			if prev != Vector2.INF:
 				o.draw_line(prev, hs[0][1], Color(UI.TEXT, 0.35), 2.0, true)
 			prev = hs[0][1]
-			for k in 3:
-				_knob(o, hs[k][1], HANDLE if k == 0 else HANDLE * 0.78, UI.ACCENT if on else UI.TEXT, k == 0)
+			for k in (3 if _wide(i) else 1):
+				_knob(o, hs[k][1], near if k == 0 else HANDLE * 0.78, UI.ACCENT if on else UI.TEXT, k == 0)
 		return
 	for inst in _insts:
 		if model.flagged(inst.index) and inst.index != _hover and not model.selection.has(inst.index):

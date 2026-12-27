@@ -401,6 +401,11 @@ func _request(s: Session, msg: Dictionary) -> void:
 				for o: Session in sessions.values():
 					if o.party == s.party and o.stage == s.stage:
 						_event(o, {"t": "ping", "k": kind, "x": p.x, "y": p.y, "from": s.display, "id": c.id if c else 0})
+		"ask": _ask(s, msg)
+		"answer": _answer(s, msg)
+		"party_leave":
+			if s.party.begins_with("t"):
+				_set_party(s, "")
 		"report":
 			for o: Session in sessions.values():
 				if o != s and o.stage == s.stage and o.creature and o.creature.id == roundi(_num(msg, "id", 0)) and not s.reported.has(o.account) and s.reported.size() < 5:
@@ -438,7 +443,7 @@ func _dev(s: Session, msg: Dictionary) -> void:
 	var sim := _sim(s)
 	var ahead := c.pos() + Vector2.from_angle(c.motion.angle) * (c.radius() + 260.0)
 	match str(msg.get("cmd", "")):
-		"mass": c.mass = clampf(_num(msg, "v", 10) / sim.world.scale, 1.0, 5000.0)
+		"mass": c.mass = clampf(_num(msg, "v", 10) / sim.world.scale, 1.0, 1e9)
 		"stage":
 			var next := clampi(roundi(_num(msg, "v", 1)), 0, Catalog.stages.size() - 1)
 			if next != s.stage and c.alive and not c.docked:
@@ -679,7 +684,7 @@ func _dispatch_events(sim: SimWorld) -> void:
 				for o: Session in here:
 					if o.creature and (o.creature.pos().distance_to(e.p) < sim.world.view_half(o.creature.mass) * 1.4 or o == s):
 						_batch(batches, o, {"t": "death", "id": e.id, "x": roundi(e.p.x), "y": roundi(e.p.y), "by": e.by, "s": 1 if e.cause == "swallow" else 0, "m": roundi(float(e.get("m", 0.0)) * sim.world.scale)})
-			"fx", "evolve", "tier":
+			"fx", "evolve", "tier", "boost":
 				var data: Dictionary = e.duplicate()
 				data["x"] = roundi(e.p.x)
 				data["y"] = roundi(e.p.y)
@@ -734,7 +739,7 @@ func _on_player_death(s: Session, e: Dictionary) -> void:
 	var l := c.life
 	var sim := _sim(s)
 	_event(s, {"t": "dead", "killer": e.killer, "cause": e.cause, "time": sim.time - c.born, "max_mass": l.max_mass, "xp": roundi(l.xp), "dna": roundi(l.dna),
-		"kills": l.kills, "food": l.food, "biomes": l.biomes, "events": l.events, "party_xp": roundi(l.party_xp), "rank": sim.rank_of(c), "volatile": not bridge.persistent()})
+		"kills": l.kills, "food": l.food, "biomes": l.biomes, "events": l.events, "party_xp": roundi(l.party_xp), "rank": _place(s), "volatile": not bridge.persistent()})
 
 
 func _self_state(s: Session) -> Array:
@@ -865,19 +870,14 @@ func _line_up() -> void:
 
 func _housekeeping() -> void:
 	if stats.ticks % 20 == 0:
-		var boards := {}
-		var who := []      # tutte le persone, anche in un altro stadio: tra giocatori si vuole sapere chi c'è
 		if config.get("mode", "") == "friends":
-			for s: Session in sessions.values():
-				if s.creature:
-					who.append({"i": s.creature.id, "n": s.display, "m": roundi(_sim(s).shown(s.creature)), "st": s.stage})
 			_line_up()
-		for stage: int in sims:
-			var w: SimWorld = sims[stage]
-			boards[stage] = Protocol.pack_json(Protocol.BOARD, {"top": w.leaderboard(), "n": w.players, "bots": w.creatures.size() - w.players, "who": who})
+		var board := _board()
 		for s: Session in sessions.values():
 			if s.phase == Session.Phase.PLAYING or s.phase == Session.Phase.DEAD:
-				transport.send(s.peer, boards[s.stage], true)
+				board["me"] = _place(s)
+				transport.send(s.peer, Protocol.pack_json(Protocol.BOARD, board), true)
+				_show_above(s)
 			if _clock - s.last_recv > Catalog.num("net/timeout_s"):
 				transport.kick(s.peer)
 				_drop(s)
@@ -896,6 +896,133 @@ func _housekeeping() -> void:
 			_grace.remove_at(i)
 			_end_session(s)
 			log_line.emit("uscita account=%s" % s.account)
+
+
+## Classifica unica: chi è in un altro stadio conta come gli altri, a punti mostrati. Insieme viaggiano le persone presenti,
+## con la posizione: sulla mappa si vedono sempre.
+func _board() -> Dictionary:
+	var top := []
+	var who := []
+	var bots := 0
+	for stage: int in sims:
+		var w: SimWorld = sims[stage]
+		if w.players > 0:
+			for row: Dictionary in w.leaderboard():
+				row["st"] = stage
+				top.append(row)
+			bots += w.creatures.size() - w.players
+	top.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.m > b.m)
+	for s: Session in sessions.values():
+		if s.creature:
+			var p := s.creature.pos()
+			who.append({"i": s.creature.id, "n": s.display, "m": floorf(_sim(s).shown(s.creature)), "st": s.stage, "x": roundi(p.x), "y": roundi(p.y), "up": s.creature.alive})
+	return {"top": top.slice(0, 8), "n": who.size(), "bots": bots, "who": who}
+
+
+## Posto nella classifica unica.
+func _place(s: Session) -> int:
+	if s.creature == null:
+		return 0
+	var mine := _sim(s).shown(s.creature)
+	var rank := 1
+	for w: SimWorld in sims.values():
+		if w.players > 0:
+			rank += w.above(mine / w.world.scale, s.creature)
+	return rank
+
+
+## Chi vive già negli stadi successivi: da qui si vede solo sullo sfondo, enorme. Si manda l'aspetto quando cambia qualcosa.
+func _show_above(s: Session) -> void:
+	var list := []
+	var key := str(s.stage)
+	for o: Session in sessions.values():
+		if o != s and o.stage > s.stage and o.creature and o.creature.alive:
+			key += "|%d.%d" % [o.creature.id, o.creature.bp_version]
+			list.append({"n": o.display, "st": o.stage, "b": o.blueprint})
+	if key != s.above:
+		s.above = key
+		_event(s, {"t": "above", "list": list.slice(0, 6)})
+
+
+# --- richieste tra giocatori ----------------------------------------------------------
+
+func _by_creature(id: int, stage: int) -> Session:
+	for o: Session in sessions.values():
+		if o.creature and o.creature.id == id and (stage < 0 or o.stage == stage):
+			return o
+	return null
+
+
+## Amicizia o party chiesti durante la partita: chi li riceve vede un avviso e risponde senza fermarsi.
+func _ask(s: Session, msg: Dictionary) -> void:
+	var kind := str(msg.get("k", ""))
+	var to := _by_creature(roundi(_num(msg, "id", 0)), roundi(_num(msg, "st", -1)))
+	if to == null or to == s or kind not in ["friend", "party"] or config.get("mode", "") != "friends":
+		return
+	var key := "%s:%s" % [kind, s.account]
+	if _clock < float(to.asked.get(key, {}).get("again", -1.0)):
+		_event(s, {"t": "answer", "k": kind, "n": to.display, "yes": false, "why": "wait"})
+		return
+	if kind == "party" and s.party != "" and (s.party == to.party or _crew(s.party) >= int(Catalog.num("party/max_members"))):
+		_event(s, {"t": "answer", "k": kind, "n": to.display, "yes": false, "why": "full" if s.party != to.party else "already"})
+		return
+	to.asked[key] = {"until": _clock + 45.0, "again": _clock + 20.0}
+	_event(to, {"t": "ask", "k": kind, "id": s.creature.id if s.creature else 0, "st": s.stage, "n": s.display, "code": _code(msg)})
+
+
+func _answer(s: Session, msg: Dictionary) -> void:
+	var kind := str(msg.get("k", ""))
+	var to := _by_creature(roundi(_num(msg, "id", 0)), -1)
+	for o: Session in sessions.values():      # chi ha chiesto può essere rinato o aver cambiato mondo nel frattempo
+		if o.display == str(msg.get("n", "")) and s.asked.has("%s:%s" % [kind, o.account]):
+			to = o
+	if to == null or to == s:
+		return
+	var key := "%s:%s" % [kind, to.account]
+	if _clock > float(s.asked.get(key, {}).get("until", -1.0)):
+		return
+	var yes: bool = msg.get("yes", false) is bool and msg.get("yes", false)
+	s.asked[key].until = -1.0
+	if yes and kind == "party":
+		yes = _team_up(to, s)
+	_event(to, {"t": "answer", "k": kind, "n": s.display, "yes": yes, "why": str(msg.get("why", "")).left(12), "code": _code(msg)})
+
+
+static func _code(msg: Dictionary) -> String:
+	var c := str(msg.get("code", "")).left(12)
+	return c if c.is_valid_identifier() or c.is_valid_int() or c.replace("-", "").is_valid_hex_number() else FriendsRoom.clean_code(c)
+
+
+func _crew(party: String) -> int:
+	return (sessions.values() + _grace).filter(func(o: Session) -> bool: return o.party == party).size()
+
+
+## Chi ha chiesto apre il party, o fa entrare l'altro nel proprio.
+func _team_up(a: Session, b: Session) -> bool:
+	if a.party == "":
+		a.party = "t" + Crypto.new().generate_random_bytes(6).hex_encode()
+	if _crew(a.party) >= int(Catalog.num("party/max_members")):
+		return false
+	_set_party(b, a.party)
+	_set_party(a, a.party)
+	return true
+
+
+func _set_party(s: Session, party: String) -> void:
+	var old := s.party
+	s.party = party
+	if s.creature:
+		s.creature.party = party
+		for o: Session in sessions.values():      # chi mi vede deve sapere se ora sono un compagno
+			o.known.erase(s.creature.id)
+	s.known.clear()
+	_event(s, {"t": "team", "id": party})
+	if old != "" and old != party:
+		var left: Array = sessions.values().filter(func(o: Session) -> bool: return o.party == old)
+		if left.size() == 1:
+			_set_party(left[0], "")
+	if party == "":
+		transport.send(s.peer, Protocol.pack_json(Protocol.PARTY, []), true)
 
 
 func _send_parties() -> void:

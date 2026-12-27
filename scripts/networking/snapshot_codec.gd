@@ -34,7 +34,7 @@ static func encode(seq: int, base_seq: int, time: float, ack: int, self_state: A
 		var o: Variant = base.get(id)
 		var mask := 0
 		if o == null:
-			mask = 63
+			mask = 63 | (128 if q[8] != 0 else 0)
 		else:
 			if q[0] != o[0] or q[1] != o[1]: mask |= 1
 			if q[2] != o[2] or q[3] != o[3]: mask |= 2
@@ -42,6 +42,7 @@ static func encode(seq: int, base_seq: int, time: float, ack: int, self_state: A
 			if q[5] != o[5]: mask |= 8
 			if q[6] != o[6]: mask |= 16
 			if q[7] != o[7]: mask |= 32
+			if q[8] != o[8]: mask |= 128
 		if mask == 0:
 			continue
 		# Posizione: scarto dalla base in 2 byte per asse; per intero solo se nuova o balzata lontano.
@@ -67,6 +68,7 @@ static func encode(seq: int, base_seq: int, time: float, ack: int, self_state: A
 		if mask & 8: b.put_u8(q[5])
 		if mask & 16: b.put_u8(q[6])
 		if mask & 32: b.put_u8(q[7])
+		if mask & 128: b.put_u8(q[8])
 	b.seek(count_at)
 	b.put_u16(n)
 	return b.data_array
@@ -113,6 +115,7 @@ static func decode(data: PackedByteArray, history: Dictionary) -> Dictionary:
 		if mask & 8: q[5] = b.get_u8()
 		if mask & 16: q[6] = b.get_u8()
 		if mask & 32: q[7] = b.get_u8()
+		if mask & 128: q[8] = b.get_u8()
 		state[id] = q
 	out["state"] = state
 	return out

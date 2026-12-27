@@ -25,7 +25,8 @@ func build() -> void:
 
 
 func _card(c: Dictionary, group: ButtonGroup) -> Control:
-	var v := UI.vbox(4, [CreatureDisplay.make(c.blueprint, Vector2(150, 96), list_small()), UI.label(c.blueprint.name, "body"), UI.label(tr("LEVEL_LONG") % int(c.level), "caption", UI.MUTED)])
+	var touch := UI.touch()
+	var v := UI.vbox(4 if not touch else 0, [CreatureDisplay.make(c.blueprint, Vector2(150, 96) if not touch else Vector2(120, 70), list_small()), UI.label(c.blueprint.name, "body"), UI.label(tr("LEVEL_LONG") % int(c.level), "caption", UI.MUTED)])
 	for i in [1, 2]:
 		(v.get_child(i) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if c.id == AccountManager.profile.active:
@@ -37,7 +38,7 @@ func _card(c: Dictionary, group: ButtonGroup) -> Control:
 	b.button_group = group
 	b.button_pressed = c.id == selected
 	b.set_content(v, Vector4(8, 8, 8, 9))
-	b.min_size(168)
+	b.min_size(168 if not touch else 140)
 	b.pressed.connect(func() -> void:
 		selected = c.id
 		rebuild())
@@ -52,26 +53,26 @@ func _details(v: VBoxContainer, c: Dictionary) -> void:
 	if c.is_empty():
 		return
 	var bp: Dictionary = c.blueprint
-	var show := CreatureDisplay.make(bp, Vector2(200, 200 if not menu.compact else 130))
-	show.interactive = true
-	show.mouse_filter = Control.MOUSE_FILTER_STOP
-	v.add_child(show)
-	v.add_child(UI.hbox(UI.S2, [UI.expand(UI.label(bp.name, "heading")), UI.icon_button("pencil", tr("RENAME"), _rename.bind(c), 42)]))
+	var touch := UI.touch()
+	var show := CreatureDisplay.make(bp, Vector2(200, 200 if not menu.compact else 130) if not touch else Vector2(120, 84))
+	show.interactive = not touch
+	show.mouse_filter = Control.MOUSE_FILTER_STOP if not touch else Control.MOUSE_FILTER_PASS
+	var title := UI.label(bp.name, "heading")
+	title.clip_text = true
+	if touch:      # i comandi principali si vedono senza scorrere
+		v.add_child(UI.hbox(UI.S2, [show, UI.expand(title), _rename_button(c)]))
+		_actions(v, c)
+	else:
+		v.add_child(show)
+		v.add_child(UI.hbox(UI.S2, [UI.expand(title), _rename_button(c)]))
 	var chips := UI.flow(6, [UI.chip("DIET_" + str(bp.diet).to_upper(), "diet"), UI.chip(tr("GENERATION_N") % int(c.get("version", 1)), "history", UI.ACCENT_2), UI.chip("%d" % Blueprint.complexity(bp), "layers", UI.MUTED)])
 	if bp.spec != "none":
 		chips.add_child(UI.chip("SPEC_" + str(bp.spec).to_upper(), "star", UI.WARN))
 	v.add_child(chips)
 	var xp := Progression.level_progress(int(c.get("xp", 0)))
 	v.add_child(UI.hbox(UI.S2, [UI.label(tr("LEVEL_LONG") % int(c.level), "small", UI.ACCENT_2), Meter.make(float(xp[0]) / maxf(xp[1], 1.0), UI.ACCENT_2, 6)]))
-	var active: bool = c.id == AccountManager.profile.active
-	var acts := UI.flow(UI.S2)
-	if not active:
-		acts.add_child(UI.button("SET_ACTIVE", "check", "primary", func() -> void: SceneManager.check(await AccountManager.set_active(c.id), "CREATURE_ACTIVE")))
-	acts.add_child(UI.button("EDIT", "pencil", "primary" if active else "normal", func() -> void: SceneManager.go("editor", {"blueprint": bp, "baseline": bp})))
-	acts.add_child(UI.button("ED_TEST", "test", "normal", func() -> void: SceneManager.go("world", {"sandbox": true, "blueprint": bp})))
-	for a: Array in [["copy", "DUPLICATE", _duplicate.bind(c)], ["history", "HISTORY", _history.bind(c)], ["share", "SHARE_CARD", _share.bind(c)], ["export", "BP_EXPORT", _export.bind(c)], ["trash", "DELETE", _delete.bind(c)]]:
-		acts.add_child(UI.icon_button(a[0], tr(a[1]), a[2]))
-	v.add_child(acts)
+	if not touch:
+		_actions(v, c)
 	v.add_child(UI.separator())
 	var others: Array = AccountManager.profile.creatures.filter(func(o: Dictionary) -> bool: return o.id != c.id)
 	if not others.is_empty():
@@ -88,6 +89,19 @@ func _details(v: VBoxContainer, c: Dictionary) -> void:
 	v.add_child(st)
 	var other := AccountManager.creature(compare) if compare != c.id else {}
 	st.show_stats(StatsCalculator.compute(bp), StatsCalculator.compute(other.blueprint) if not other.is_empty() else null)
+
+
+func _actions(v: VBoxContainer, c: Dictionary) -> void:
+	var bp: Dictionary = c.blueprint
+	var active: bool = c.id == AccountManager.profile.active
+	var acts := UI.flow(UI.S2)
+	if not active:
+		acts.add_child(UI.button("SET_ACTIVE", "check", "primary", func() -> void: SceneManager.check(await AccountManager.set_active(c.id), "CREATURE_ACTIVE")))
+	acts.add_child(UI.button("EDIT", "pencil", "primary" if active else "normal", func() -> void: SceneManager.go("editor", {"blueprint": bp, "baseline": bp})))
+	acts.add_child(UI.button("ED_TEST", "test", "normal", func() -> void: SceneManager.go("world", {"sandbox": true, "blueprint": bp})))
+	for a: Array in [["copy", "DUPLICATE", _duplicate.bind(c)], ["history", "HISTORY", _history.bind(c)], ["share", "SHARE_CARD", _share.bind(c)], ["export", "BP_EXPORT", _export.bind(c)], ["trash", "DELETE", _delete.bind(c)]]:
+		acts.add_child(UI.icon_button(a[0], tr(a[1]), a[2]))
+	v.add_child(acts)
 
 
 func _room() -> bool:
@@ -204,3 +218,9 @@ func _share(c: Dictionary) -> void:
 		dir = ProjectSettings.globalize_path("user://")
 		img.save_png(dir.path_join(file))
 	SceneManager.toast(tr("CARD_SAVED") % dir.path_join(file), "share")
+
+
+func _rename_button(c: Dictionary) -> Control:
+	var b := UI.icon_button("pencil", tr("RENAME"), _rename.bind(c), 42)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return b

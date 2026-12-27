@@ -2,6 +2,7 @@ shader_type canvas_item;
 render_mode unshaded;
 // Un'unica passata per tutto il cibo: la forma dipende dal tipo in INSTANCE_CUSTOM.x.
 uniform float glow = 1.0;
+uniform float grow = 1.0;             // cresce con lo sguardo dei colossi: il cibo resta leggibile anche da lontano
 varying flat vec4 data;
 varying flat vec4 tint;
 varying vec2 p;
@@ -163,12 +164,55 @@ void creaturelle(int k, vec2 q, float t, float ph, inout vec3 c, inout float d, 
 		}
 		c = mix(c, c * 0.55, smoothstep(0.25, 0.4, sin(q.x * 23.0) * sin(q.y * 21.0 + ph)) * step(-0.1, q.x));
 		c = mix(c, dark, smoothstep(0.08, 0.055, length(vec2(q.x + 0.22, abs(q.y) - 0.12))));
+	} else if (k == 31) {               // stella d'oro
+		float arm = pow(0.5 + 0.5 * cos(a * 5.0 + 1.5708), 1.4);
+		d = (r - 0.34 - 0.36 * arm) * 0.72;
+		inner = 0.5 + 0.7 * smoothstep(0.45, 0.0, r) + 0.35 * step(0.0, sin(a * 5.0 + 1.5708));
+		c = mix(c, vec3(1.0, 0.96, 0.72), smoothstep(0.35, 0.0, r));
+		halo = 0.9;
 	} else {                            // perla: madreperla che cambia colore
 		d = r - 0.5;
 		inner = 0.55 + 0.7 * smoothstep(0.5, 0.0, length(q - vec2(-0.14, -0.16)));
 		c = mix(c, 0.75 + 0.25 * cos(vec3(0.0, 2.1, 4.2) + a + r * 7.0 + t * 0.7 + ph), 0.45 * smoothstep(0.05, 0.5, r));
 		halo = 0.7;
 	}
+}
+
+// Dal numero 32: potenziamenti. Una bolla di vetro col suo simbolo, sempre dritta.
+vec4 boost(int k, vec2 q, float t, float ph, vec3 c) {
+	float r = length(q), a = atan(q.y, q.x), s = 1.0;
+	vec2 m = vec2(abs(q.x), q.y);
+	vec3 ink = vec3(1.0);
+	if (k == 32) {                      // calamita: ferro di cavallo con le punte bianche
+		s = min(max(abs(length(q - vec2(0.0, 0.05)) - 0.27) - 0.1, 0.05 - q.y), max(abs(m.x - 0.27) - 0.1, max(q.y - 0.05, -0.4 - q.y)));
+		ink = mix(vec3(1.0, 0.34, 0.46), vec3(1.0), step(q.y, -0.2));
+	} else if (k == 33) {               // punti doppi: x2
+		s = min(seg(q, vec2(-0.45, 0.02), vec2(-0.17, 0.3)), seg(q, vec2(-0.45, 0.3), vec2(-0.17, 0.02))) - 0.05;
+		s = min(s, min(seg(q, vec2(0.02, -0.16), vec2(0.1, -0.32)), seg(q, vec2(0.1, -0.32), vec2(0.3, -0.32))) - 0.06);
+		s = min(s, min(seg(q, vec2(0.3, -0.32), vec2(0.4, -0.15)), seg(q, vec2(0.4, -0.15), vec2(0.03, 0.3))) - 0.06);
+		s = min(s, seg(q, vec2(0.03, 0.3), vec2(0.42, 0.3)) - 0.06);
+	} else if (k == 34) {               // turbo: doppia freccia
+		vec2 v = vec2(q.x - 0.03 * sin(t * 6.0 + ph), abs(q.y));
+		s = min(seg(v, vec2(0.02, 0.0), vec2(-0.26, 0.32)), seg(v, vec2(0.4, 0.0), vec2(0.12, 0.32))) - 0.075;
+	} else if (k == 35) {               // scudo
+		float hw = 0.34 * (q.y < 0.0 ? 1.0 : sqrt(max(1.0 - q.y * q.y / 0.2, 0.0)));
+		s = max(abs(q.x) - hw, -0.36 - q.y);
+		ink = mix(vec3(0.75, 0.92, 1.0), vec3(1.0), step(0.0, q.x));
+	} else if (k == 36) {               // banchetto: un grappolo di bocconi
+		s = min(length(m - vec2(0.22, 0.0)) - 0.16, min(length(q - vec2(0.0, -0.3)) - 0.16, length(m - vec2(0.12, 0.29)) - 0.16));
+		ink = mix(vec3(0.7, 1.0, 0.75), vec3(1.0), step(q.y, -0.1));
+	} else {                            // onda d'urto: cerchi che si allargano
+		s = max(abs(fract(r * 4.2 - t * 0.8) - 0.5) / 4.2 - 0.045, r - 0.52);
+	}
+	float px = fwidth(r) * 1.3, pulse = 0.5 + 0.5 * sin(t * 3.0 + ph);
+	float inside = smoothstep(px, -px, r - 0.72);
+	float ring = smoothstep(0.07, 0.03, abs(r - 0.7));
+	float mark = smoothstep(px, -px, s);
+	float shine = smoothstep(0.05, 0.0, abs(r - 0.56)) * smoothstep(0.5, 0.95, cos(a + 2.2));
+	vec3 col = mix(c * (0.22 + 0.25 * r), c * 1.1 + 0.12, ring);
+	col = mix(col * (1.0 - 0.5 * smoothstep(0.09, 0.0, s) * inside), ink, mark);
+	float halo = exp(-max(r - 0.72, 0.0) * 9.0) * (0.35 + 0.3 * pulse) * glow * smoothstep(1.0, 0.82, r);
+	return vec4(mix(c * 1.2 + 0.1, col + shine * 0.5, inside), max(inside * 0.9, halo));
 }
 
 void vertex() {
@@ -184,8 +228,9 @@ void vertex() {
 	else if (k == 17 || k == 27 || k == 28 || k == 29) turn = ph + 0.35 * sin(TIME * 0.8 + ph); // chi nuota guarda avanti
 	else if (k == 26) turn = 0.35 * sin(TIME * 0.6 + ph);                                   // medusa: campana in alto
 	else if (k >= 18 && k <= 25) turn = ph + 0.12 * sin(TIME * 0.5 + ph);                   // chi sta sul fondo quasi non si muove
+	if (k >= 32) turn = 0.0;
 	VERTEX = rot(turn) * VERTEX * (1.0 + (k >= 8 ? 0.02 : 0.06) * sin(TIME * 2.0 + ph));
-	VERTEX *= data.z;
+	VERTEX *= data.z * grow;
 }
 
 void fragment() {
@@ -320,4 +365,5 @@ void fragment() {
 	} else {
 		COLOR = vec4(mix(c * 1.15 + 0.1, col + spec, body), max(body * 0.94, h) * tint.a);
 	}
+	if (k >= 32) COLOR = boost(k, p, TIME, ph, tint.rgb);
 }

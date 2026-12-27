@@ -12,6 +12,7 @@ const DNA := Color("8df5a6")
 const WARN := Color("ffc56b")
 const DANGER := Color("ff7f8a")
 const INK := Color("04202b")
+const HUMAN := Color("2f8bff")      ## giocatori veri: stesso blu su mappa e classifica
 const DEEP := Color("04141f")
 
 # Spaziature e raggi.
@@ -26,7 +27,8 @@ const R_SMALL := 12.0
 const R_MEDIUM := 18.0
 const R_LARGE := 26.0
 const CAPSULE := 999.0
-const TOUCH := 48.0                 ## lato minimo di un'area toccabile
+static var TOUCH := 48.0            ## lato minimo di un'area toccabile; più grande dove si usano le dita
+static var safe := Vector4.ZERO     ## bordi da lasciare liberi (tacca, angoli tondi): sinistra, sopra, destra, sotto
 
 const SIZES := {"display": 54, "title": 32, "heading": 22, "body": 17, "small": 15, "caption": 13}
 
@@ -54,6 +56,11 @@ static func text_size(kind: String) -> int:
 
 static func muted() -> Color:
 	return TEXT if SettingsManager.read("high_contrast") else MUTED
+
+
+## Interfaccia da dita: elementi grandi, liste che si trascinano, niente che dipenda dal passaggio del puntatore.
+static func touch() -> bool:
+	return SettingsManager.uses_touch()
 
 
 static func reduced_motion() -> bool:
@@ -235,8 +242,34 @@ static func full(c: Control) -> Control:
 	return c
 
 
+## A tutto schermo, ma dentro la parte sempre visibile. Si aggiorna da solo se il telefono viene girato.
+static func inset(c: Control) -> Control:
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.add_to_group("safe_area")
+	fit_safe(c)
+	return c
+
+
+static func fit_safe(c: Control) -> void:
+	c.offset_left = safe.x
+	c.offset_top = safe.y
+	c.offset_right = -safe.z
+	c.offset_bottom = -safe.w
+
+
+## Fila che scorre di lato: schede e filtri che su un telefono non starebbero in larghezza.
+static func strip(child: Control) -> ScrollContainer:
+	var s := TouchScroll.new()
+	s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.follow_focus = true
+	s.add_child(child)
+	return s
+
+
 static func scroll(child: Control) -> ScrollContainer:
-	var s := ScrollContainer.new()
+	var s := TouchScroll.new()
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -284,6 +317,8 @@ static func icon_button(icon_name: String, tip: String, action: Callable = Calla
 	var b := GlassButton.new()
 	b.setup("", icon_name, "normal")
 	b.custom_minimum_size = Vector2(size, size)
+	if touch():
+		b.min_size(maxf(size, TOUCH), maxf(size, TOUCH))
 	b.tooltip_text = tip
 	b.accessibility_name = tip
 	if action.is_valid():

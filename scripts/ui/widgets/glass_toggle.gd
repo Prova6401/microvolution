@@ -17,6 +17,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	_t = 1.0 if button_pressed else 0.0
+	if UI.touch():
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		custom_minimum_size = Vector2(72, UI.TOUCH)
 
 
 func _process(delta: float) -> void:
@@ -27,6 +30,8 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var k := 1.25 if UI.touch() else 1.0
+	draw_set_transform(Vector2(0, size.y * 0.5 * (1.0 - k)), 0.0, Vector2(k, k))
 	var r := Rect2(2, size.y * 0.5 - 14, 54, 28)
 	draw_style_box(UI.box(Color(0.1, 0.3, 0.38, 0.6).lerp(Color(UI.ACCENT.darkened(0.3), 0.95), _t), 14, Color(0.6, 0.95, 1, 0.3), 1), r)
 	if has_focus(true):

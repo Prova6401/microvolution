@@ -23,6 +23,15 @@ func _ready() -> void:
 			SettingsManager.write("quality", a.substr(8))
 		elif a.begins_with("touch="):
 			SettingsManager.write("touch", a.substr(6))
+		elif a.begins_with("phone="):      # telefono finto: altezza in punti, con le aree coperte di un iPhone in orizzontale
+			var points := float(a.substr(6))
+			SettingsManager.pretend = {"points": points, "safe": [59, 0, 59, 21] if points < 600.0 else [0, 0, 0, 20]}
+			SettingsManager.write("touch", "on")
+			get_window().mode = Window.MODE_WINDOWED
+			get_window().size = Vector2i(1704, 786) if points < 600.0 else Vector2i(1180, 820)
+			SettingsManager.apply_scale()
+		elif a.begins_with("keyboard="):   # tastiera del telefono aperta, altezza in unità; il cursore va nel primo campo
+			keyboard = float(a.substr(9))
 		elif a.begins_with("lang="):
 			LocalizationManager.choose(a.substr(5))
 		elif a.begins_with("prefix="):
@@ -49,10 +58,17 @@ func _ready() -> void:
 
 
 var prefix := ""
+var keyboard := 0.0
 
 
 func snap(name: String, wait: float = 0.7) -> void:
 	await get_tree().create_timer(wait).timeout
+	if keyboard > 0.0:
+		var fields := get_tree().root.find_children("*", "LineEdit", true, false).filter(func(f: LineEdit) -> bool: return f.is_visible_in_tree())
+		if not fields.is_empty():
+			fields[-1].grab_focus()
+			SettingsManager.pretend.keyboard = keyboard
+			await get_tree().create_timer(0.8).timeout
 	get_viewport().get_texture().get_image().save_png("res://tests/output/%s%s.png" % [prefix, name])
 
 
@@ -68,7 +84,16 @@ func shot_editor(cat: String) -> void:
 	if cat == "body":
 		ed.model.select_node(1)
 	mark("editor aperto")
+	if cat == "propulsion":
+		ed.model.select(0)
 	await snap("editor_" + cat)
+	if cat == "propulsion" and ed.touch:
+		ed._toggle_side()
+		await snap("editor_props")
+	if cat == "diet" and ed.touch:
+		ed._actions_menu()
+		await snap("editor_menu")
+		SceneManager.close_all() if SceneManager.has_method("close_all") else null
 
 
 ## Un ambiente di uno stadio, con un corpo adatto. Arg: stadio,bioma[,massa mostrata], per esempio "3,coralgarden,20000".
@@ -109,7 +134,29 @@ func shot_sea(arg: String) -> void:
 	await NetworkManager.stop()
 
 
+## Editor con una metamorfosi da completare. Arg: stadio da raggiungere.
+func shot_morph(arg: String) -> void:
+	SceneManager._busy = false
+	SceneManager.go("editor", {"blueprint": AccountManager.active_creature().blueprint, "morph": int(arg)})
+	await get_tree().create_timer(1.2).timeout
+	await snap("morph_" + arg)
+
+
 func shot_menu(page: String) -> void:
+	if page.contains(","):      # pagina,linguetta
+		var parts := page.split(",")
+		var script: GDScript = load("res://scripts/ui/pages/%s_page.gd" % parts[0])
+		if parts[1] == "mare":      # tutti i mari aperti
+			for i in range(1, Catalog.stages.size()):
+				await TestKit.veteran(i)
+		else:
+			script.tab = parts[1]
+		SceneManager._busy = false
+		SceneManager.go("menu", {"page": parts[0]})
+		await get_tree().create_timer(1.6).timeout
+		await snap("menu_%s_%s" % [parts[0], parts[1]])
+		return
+	SceneManager._busy = false
 	SceneManager.go("menu", {"page": page if page != "" else "home"})
 	await get_tree().create_timer(1.0).timeout
 	await snap("menu_" + page)
@@ -172,7 +219,64 @@ func shot_world(arg: String) -> void:
 	if parts.has("debug"):
 		w._act("debug")
 		await snap("world_debug", 1.0)
-	for p: String in ["map", "pause", "missions", "party"]:
+	for p in parts:
+		if p == "skills":      # tre abilità: pronta, in ricarica, senza energia
+			var three := PackedStringArray(["jet", "shock", "fortify"])
+			me.stats.abilities = three
+			w.client.my_stats.abilities = three
+			me.cooldowns["shock"] = 6.0
+			me.energy = me.stats.max_energy() * 0.16
+			var mates: Array[Dictionary] = []
+			for m: Array in [["Marea", 0.9, "ok"], ["Coral", 0.3, "fighting"]]:      # compagni di prova: si vede solo l'impaginazione
+				mates.append({"id": 900 + mates.size(), "n": m[0], "h": m[1], "s": m[2], "a": m[0], "m": 80.0, "x": 0.0, "y": 0.0, "st": w.client.stage})
+			w.client.party.assign(mates)
+			w._hud._fill_party()
+			w._hud._fill_board(w.client.board)
+			await snap("world_skills", 0.5)
+		if p.begins_with("ev-"):      # evento addosso al giocatore, con tutti i potenziamenti attivi
+			var sim := NetworkManager.server.sim
+			var type := p.substr(3)
+			for k: String in SimCreature.BOOSTS:
+				me.boosts[k] = sim.time + 8.0
+			sim.events.active.clear()
+			var ev := sim.events.start(type, me.pos() + Vector2(260, 60))
+			w.client.input_dir = Vector2.ZERO
+			ev.score[me.id] = 3.0
+			ev.names[me.id] = "Nilo"
+			for i in 4:
+				sim.add_boost(me.pos() + Vector2(-240 + i * 130, -190))
+			me.motion.vel = Vector2.ZERO
+			await snap("world_ev_" + type, 1.6)
+			w._hud.banner("", "")
+			await snap("world_ev2_" + type, 1.2)
+	if parts.has("ask"):
+		w._on_event({"t": "ask", "k": "party", "id": 3, "st": 0, "n": "Marea", "code": ""})
+		await snap("world_ask", 0.7)
+		w._asks.reply(false)
+	if parts.has("people"):      # elenco dei giocatori con dati di prova
+		NetworkManager.kind = NetworkManager.Kind.FRIENDS
+		var me_id := w.client.my_id
+		w.client.team = "t000000000001"
+		NetworkManager.server_info["code"] = "KRILL7"
+		var fake := {"top": [{"i": 91, "n": "Marea", "m": 1834000, "b": false, "st": 4}, {"i": me_id, "n": "Nilo", "m": 65, "b": false, "st": 0}, {"i": 92, "n": "Coral", "m": 40, "b": false, "st": 0}], "n": 4, "bots": 30, "me": 2,
+			"who": [{"i": me_id, "n": "Nilo", "m": 65, "st": 0, "x": 0, "y": 0, "up": true}, {"i": 91, "n": "Marea", "m": 1834000, "st": 4, "x": 0, "y": 0, "up": true}, {"i": 92, "n": "Coral", "m": 40, "st": 0, "x": 900, "y": 700, "up": true}, {"i": 93, "n": "Onda blu", "m": 210, "st": 0, "x": -2900, "y": 700, "up": true}]}
+		var hold := func() -> void:      # il server vero manda la sua ogni secondo: qui resta quella di prova
+			if w.client and w.client.board != fake:
+				w.client.board = fake
+				w.client.board_changed.emit(fake)
+		get_tree().process_frame.connect(hold)
+		w._hud._build()
+		w._hud._scale()
+		await snap("world_people_hud", 1.2)
+		w.open_panel("party")
+		await snap("world_people", 0.7)
+		w.close_panel()
+		w.open_panel("map")
+		await snap("world_people_map", 0.7)
+		w.close_panel()
+		get_tree().process_frame.disconnect(hold)
+		NetworkManager.kind = NetworkManager.Kind.OFFLINE
+	for p: String in ["map", "pause", "missions", "party", "settings"]:
 		if parts.has(p):
 			w.open_panel(p)
 			await snap("world_" + p, 0.7)

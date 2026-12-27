@@ -57,7 +57,8 @@ func radius(mass: float) -> float:
 
 func _refresh(mass: float) -> void:
 	var m: Dictionary = Catalog.balance.mass
-	_radius = float(m.radius_base) * pow(maxf(mass, 1.0) / float(m.radius_mass), float(m.radius_exponent))
+	# Oltre size_limit il corpo riempirebbe lo schermo: i punti continuano, la taglia si ferma qui.
+	_radius = float(m.radius_base) * pow(clampf(mass, 1.0, float(m.size_limit)) / float(m.radius_mass), float(m.radius_exponent))
 	_scale = sqrt(PI * _radius * _radius / area)
 	_for_mass = mass
 	_for_area = area
@@ -70,19 +71,27 @@ func body_scale(mass: float) -> float:
 	return _scale
 
 
+## Massa che conta per forza, salute e agilità: oltre una soglia cresce molto più piano dei punti,
+## così un duello tra giganti dura quanto uno tra pesci normali e nessuno diventa una statua.
+static func heft(mass: float) -> float:
+	var m: Dictionary = Catalog.balance.mass
+	var from := float(m.heft_from)
+	return mass if mass <= from else from * pow(mass / from, float(m.heft_exponent))
+
+
 func max_speed(mass: float) -> float:
 	var m: Dictionary = Catalog.balance.motion
-	return float(m.base_speed) * speed / pow(maxf(mass, 1.0) / 10.0, float(m.speed_mass_exponent))
+	return float(m.base_speed) * speed / pow(maxf(heft(mass), 1.0) / 10.0, float(m.speed_mass_exponent))
 
 
 func turn_rate(mass: float) -> float:
 	var m: Dictionary = Catalog.balance.motion
-	return float(m.base_turn) * agility / pow(maxf(mass, 1.0) / 10.0, float(m.turn_mass_exponent))
+	return float(m.base_turn) * agility / pow(maxf(heft(mass), 1.0) / 10.0, float(m.turn_mass_exponent))
 
 
 func max_health(mass: float) -> float:
 	var v: Dictionary = Catalog.balance.vitals
-	return (float(v.health_base) + float(v.health_mass) * pow(mass, float(v.health_mass_exponent))) * health
+	return (float(v.health_base) + float(v.health_mass) * pow(heft(mass), float(v.health_mass_exponent))) * health
 
 
 func max_energy() -> float:
@@ -91,11 +100,11 @@ func max_energy() -> float:
 
 func upkeep_per_s(mass: float) -> float:
 	var v: Dictionary = Catalog.balance.vitals
-	return (float(v.upkeep_base) + float(v.upkeep_mass) * pow(mass, float(v.upkeep_mass_exponent))) * upkeep
+	return (float(v.upkeep_base) + float(v.upkeep_mass) * pow(heft(mass), float(v.upkeep_mass_exponent))) * upkeep
 
 
 func attack_power(mass: float) -> float:
-	return damage * pow(maxf(mass, 1.0) / 10.0, float(Catalog.balance.combat.damage_mass_exponent))
+	return damage * pow(maxf(heft(mass), 1.0) / 10.0, float(Catalog.balance.combat.damage_mass_exponent))
 
 
 func perception(light: float = 1.0) -> float:

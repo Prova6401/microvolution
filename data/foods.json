@@ -29,5 +29,12 @@
 "krill": {"kind": "meat", "mass": 0.95, "energy": 8, "dna": 1, "xp": 2, "radius": 11, "rare": false, "color": "#ff8a7a", "stat": "plankton_eaten"},
 "anchovy": {"kind": "meat", "mass": 2.1, "energy": 13, "dna": 2, "xp": 4, "radius": 17, "rare": false, "color": "#b8d0e0", "stat": "meat_eaten"},
 "squid": {"kind": "meat", "mass": 2.4, "energy": 14, "dna": 3, "xp": 5, "radius": 18, "rare": false, "color": "#f0a8b0", "stat": "meat_eaten"},
-"pearl": {"kind": "any", "mass": 3.4, "energy": 26, "dna": 10, "xp": 14, "radius": 13, "rare": true, "color": "#fff2fa", "stat": "rare_eaten"}
+"pearl": {"kind": "any", "mass": 3.4, "energy": 26, "dna": 10, "xp": 14, "radius": 13, "rare": true, "color": "#fff2fa", "stat": "rare_eaten"},
+"gold": {"kind": "any", "mass": 5.0, "energy": 14, "dna": 5, "xp": 10, "radius": 15, "rare": true, "color": "#ffd34d", "stat": "rare_eaten"},
+"magnet": {"kind": "boost", "mass": 0.0, "energy": 14, "dna": 2, "xp": 8, "radius": 30, "rare": true, "color": "#ff6f91", "stat": "boosts_taken"},
+"double": {"kind": "boost", "mass": 0.0, "energy": 14, "dna": 2, "xp": 8, "radius": 30, "rare": true, "color": "#ffd34d", "stat": "boosts_taken"},
+"turbo": {"kind": "boost", "mass": 0.0, "energy": 14, "dna": 2, "xp": 8, "radius": 30, "rare": true, "color": "#5ff2dc", "stat": "boosts_taken"},
+"shield": {"kind": "boost", "mass": 0.0, "energy": 14, "dna": 2, "xp": 8, "radius": 30, "rare": true, "color": "#6cb8ff", "stat": "boosts_taken"},
+"feast": {"kind": "boost", "mass": 0.0, "energy": 14, "dna": 2, "xp": 8, "radius": 30, "rare": true, "color": "#8df5a6", "stat": "boosts_taken"},
+"wave": {"kind": "boost", "mass": 0.0, "energy": 14, "dna": 2, "xp": 8, "radius": 30, "rare": true, "color": "#c9a2ff", "stat": "boosts_taken"}
 }

@@ -35,12 +35,14 @@ func _ready() -> void:
 	if row == null:
 		setup("")
 	focus_mode = Control.FOCUS_ALL
+	if UI.touch():
+		mouse_filter = Control.MOUSE_FILTER_PASS      # la lista che lo contiene deve poter scorrere partendo da qui
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	resized.connect(_layout)
 	SettingsManager.changed.connect(_on_setting)
 	button_down.connect(func() -> void: AudioManager.ui("press"))
 	mouse_entered.connect(func() -> void:
-		if not disabled:
+		if not disabled and not UI.touch():
 			AudioManager.ui("hover"))
 	_fit()
 	_layout()
@@ -124,7 +126,7 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	var k := 1.0 if UI.reduced_motion() else 1.0 - exp(-16.0 * delta)
-	var target := {"hover": 1.0 if is_hovered() and not disabled else 0.0, "press": 1.0 if is_pressed() and not toggle_mode else 0.0, "focus": 1.0 if has_focus(true) else 0.0, "on": 1.0 if toggle_mode and button_pressed else 0.0}
+	var target := {"hover": 1.0 if is_hovered() and not disabled and not UI.touch() else 0.0, "press": 1.0 if is_pressed() and not toggle_mode else 0.0, "focus": 1.0 if has_focus(true) else 0.0, "on": 1.0 if toggle_mode and button_pressed else 0.0}
 	var moved := false
 	for key: String in _state:
 		if absf(_state[key] - target[key]) > 0.002:
@@ -137,7 +139,7 @@ func _process(delta: float) -> void:
 				material.set_shader_parameter("edge", 0.35 + 0.65 * _state.on)
 	if moved and not UI.reduced_motion():
 		pivot_offset = size * 0.5
-		scale = Vector2.ONE * (1.0 - 0.025 * _state.press)
+		scale = Vector2.ONE * (1.0 - (0.05 if UI.touch() else 0.025) * _state.press)
 	var a := 0.42 if disabled else 1.0
 	if row.modulate.a != a:
 		row.modulate.a = a

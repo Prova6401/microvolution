@@ -57,7 +57,10 @@ ACC_USERNAME,Nome utente,Username
 ACHIEVEMENTS,Obiettivi,Achievements
 ACH_APEX,Superpredatore: 250 vittorie,Apex: 250 kills
 ACH_ARCHITECT,Architetto: 10 specie create,Architect: 10 species created
+ACH_BILLION,Oltre ogni misura: un miliardo di punti,Beyond measure: one billion points
+ACH_CHAMPION,Campione degli abissi: 50 minigiochi vinti,Champion of the deep: 50 minigames won
 ACH_COLLECTOR,Collezionista: 40 sblocchi,Collector: 40 unlocks
+ACH_COLLECT_BOOST,Attrazione fatale: 200 potenziamenti,Fatal attraction: 200 power-ups
 ACH_COLOSSUS,Colosso: massa 300,Colossus: mass 300
 ACH_ELDER,Antico: 30 minuti di vita,Elder: 30 minutes alive
 ACH_FIRST_BITE,Primo boccone,First bite
@@ -65,6 +68,7 @@ ACH_GOURMAND,Gran bocca: 500 prede in un boccone,Big mouth: 500 prey in one bite
 ACH_GRAZER,Brucatore: 1.000 alghe,"Grazer: 1,000 algae"
 ACH_HUNTER,Cacciatore: 25 vittorie,Hunter: 25 kills
 ACH_LEVIATHAN,Leviatano: massa 100.000,"Leviathan: mass 100,000"
+ACH_MILLIONAIRE,Milionario: 1.000.000 di punti,"Millionaire: 1,000,000 points"
 ACH_NOMAD,Nomade: 500.000 unità percorse,"Nomad: 500,000 units travelled"
 ACH_SEAFARER,Fuori dalla goccia: massa 500,Out of the droplet: mass 500
 ACH_SYMBIOSIS,Simbiosi: un'ora in party,Symbiosis: an hour in a party
@@ -89,6 +93,24 @@ ASCEND_TO_SEA,La costa non ti basta più,The coast is not enough anymore
 ASCEND_TO_SEA_D,È il momento di diventare un pesce vero,It is time to become a true fish
 ASCEND_TO_SHALLOW,La goccia non ti contiene più,The droplet can't hold you anymore
 ASCEND_TO_SHALLOW_D,Le tue cellule si riorganizzano: serve un corpo nuovo,Your cells are rearranging: you need a new body
+ASK_FRIEND,Amicizia,Add friend
+ASK_FRIEND_DONE,%s ha accettato: siete amici,%s accepted: you are now friends
+ASK_FRIEND_IN,%s vuole aggiungerti agli amici,%s wants to be your friend
+ASK_FRIEND_YES,Tu e %s siete amici,You and %s are now friends
+ASK_IS_FRIEND,Amico,Friend
+ASK_KEYS,%s accetta  ·  %s rifiuta,%s accept  ·  %s decline
+ASK_NEEDS_ACCOUNT,Per l'amicizia serve un account online: si crea dal Profilo,Friend requests need an online account: create one from your Profile
+ASK_NO,%s ha rifiutato,%s declined
+ASK_NO_ACCOUNT,%s non ha un account online e non può aggiungere amici,%s has no online account and can't add friends
+ASK_NO_ALREADY,%s è già nel tuo party,%s is already in your party
+ASK_NO_FAILED,Non è stato possibile aggiungere %s. Riprova tra poco.,Couldn't add %s. Try again shortly.
+ASK_NO_FULL,Il party è pieno: %s non può entrare,The party is full: %s can't join
+ASK_NO_WAIT,Hai già chiesto a %s da poco: aspetta qualche secondo,You just asked %s: wait a few seconds
+ASK_PARTY,Party,Party
+ASK_PARTY_DONE,%s è nel tuo party,%s joined your party
+ASK_PARTY_IN,%s ti invita nel suo party,%s invites you to their party
+ASK_SENT,Richiesta inviata a %s,Request sent to %s
+ASK_WAITING,In attesa,Pending
 AVATAR,Avatar,Avatar
 BACK,Indietro,Back
 BACKEND_URL,Indirizzo del servizio online (invio per salvare),Online service address (Enter to save)
@@ -141,6 +163,12 @@ BLOCK_TITLE,Bloccare %s?,Block %s?
 BOARDS_EMPTY,Ancora nessun risultato,No results yet
 BOARDS_JOIN,Per comparire in classifica crea un account dal pannello Account.,To appear on the leaderboards create an account from the Account tab.
 BOARDS_OFFLINE,Le classifiche richiedono un account online,Leaderboards need an online account
+BOOST_DOUBLE_D,Tutto ciò che mangi vale il doppio,Everything you eat counts double
+BOOST_FEAST_D,Cibo tutto attorno a te,Food all around you
+BOOST_MAGNET_D,Il cibo attorno vola da te,Nearby food flies to you
+BOOST_SHIELD_D,Nessun morso può ferirti,No bite can hurt you
+BOOST_TURBO_D,Nuoti molto più veloce,You swim much faster
+BOOST_WAVE_D,Allontana e rallenta chi ti è vicino,Pushes away and slows whoever is near
 BOOT_SKIP,Premi per saltare,Press to skip
 BOSS_NAME,Grande predatore,Great predator
 BPSHAPE_BEAN,Fagiolo,Bean
@@ -204,6 +232,7 @@ CAT_SUPPORT,Metabolismo,Metabolism
 CHANGE,Cambia,Change
 CLAIM,Riscuoti,Claim
 CLAIMED,Premio riscosso,Reward claimed
+CLAIM_ALL,Riscuoti tutto (%d),Claim all (%d)
 CLOSE,Chiudi,Close
 CLOUD_CHOOSE,Scegli,Choose
 CLOUD_CONFLICT,Scegli quali progressi tenere,Choose which progress to keep
@@ -303,6 +332,7 @@ ED_LEAVE_TEXT,Le modifiche a questa creatura andranno perse.,Changes to this cre
 ED_LEAVE_TITLE,Uscire senza salvare?,Leave without saving?
 ED_LENGTH,Lunghezza,Length
 ED_LOCKED,Si sblocca al livello %d,Unlocks at level %d
+ED_LUCKY,Sorprendimi,Surprise me
 ED_MIRROR,Specchia (M),Mirror (M)
 ED_MY_PALETTE,La mia %d,Mine %d
 ED_NAME,Nome della specie,Species name
@@ -324,12 +354,18 @@ ED_SAVE_PALETTE,Salva questa palette,Save this palette
 ED_SELECTED_N,%d parti selezionate,%d parts selected
 ED_SIZE,Dimensione,Size
 ED_SNAP,Aggancio alla griglia,Snap to grid
+ED_SNAP_OFF,Togli allineamento,Turn off snapping
+ED_SNAP_ON,Attiva allineamento,Turn on snapping
 ED_SPEC,Specializzazione,Specialization
 ED_STATS,Statistiche,Stats
 ED_STATS_HINT,Confronto con la versione salvata,Compared with the saved version
+ED_STATS_SHORT,Statistiche,Stats
 ED_SYMMETRY,Simmetria,Symmetry
+ED_TAB_LOOK,Aspetto,Look
+ED_TAB_PARTS,Parti,Parts
 ED_TEST,Prova,Test
 ED_TOTAL,Totale,Total
+ED_TUNE,Regola,Adjust
 ED_UNDO,Annulla modifica,Undo
 ED_UNLOCK,Sblocca,Unlock
 ED_UNLOCK_TEXT,Il DNA si spende una volta sola: ciò che sblocchi resta tuo per tutte le creature.,DNA is spent only once: what you unlock stays yours for every creature.
@@ -430,9 +466,23 @@ EVENT_CURRENT,Corrente impetuosa,Raging current
 EVENT_CURRENT_D,Lasciati trasportare o nuota controcorrente,Ride it or swim against it
 EVENT_ERUPTION,Eruzione,Eruption
 EVENT_ERUPTION_D,"Minerali preziosi, acqua bollente","Precious minerals, boiling water"
+EVENT_FEAST,Banchetto,Feast
+EVENT_FEAST_D,In quest'area tutto vale il doppio,Everything counts double in this area
+EVENT_FRENZY,Abbuffata,Feeding frenzy
+EVENT_FRENZY_D,Vince chi mangia di più prima della fine,Whoever eats the most before time runs out wins
+EVENT_GIFTS,Bolle a sorpresa,Surprise bubbles
+EVENT_GIFTS_D,Ogni bolla contiene un potenziamento,Every bubble holds a power-up
 EVENT_GLOW,Notte luminosa,Glowing drift
 EVENT_GLOW_D,Nettare luminoso nelle vicinanze,Glowing nectar nearby
+EVENT_GOLDEN,Pesce d'oro,Golden fish
+EVENT_GOLDEN_D,Scappa e si stanca: raggiungilo e mordilo,It flees and tires: catch it and bite it
+EVENT_GOLDRUSH,Corsa all'oro,Gold rush
+EVENT_GOLDRUSH_D,Il cibo dorato vale molto più del normale,Golden food is worth far more than usual
 EVENT_HERE,sei nell'area,you are here
+EVENT_KING,Re della corrente,King of the current
+EVENT_KING_D,Resta nel cerchio più a lungo di tutti,Stay in the circle longer than anyone
+EVENT_MAGNETS,Pioggia di calamite,Magnet rain
+EVENT_MAGNETS_D,Prendine una: il cibo attorno vola da te,Grab one: nearby food flies to you
 EVENT_MIGRATION,Migrazione,Migration
 EVENT_MIGRATION_D,Un branco attraversa l'ecosistema,A herd is crossing the ecosystem
 EVENT_MURK,Acque torbide,Murky waters
@@ -441,8 +491,16 @@ EVENT_PREDATOR,Predatore antico,Ancient predator
 EVENT_PREDATOR_D,Sconfiggilo in gruppo per una grande ricompensa,Take it down together for a big reward
 EVENT_RARE,DNA alla deriva,Drifting DNA
 EVENT_RARE_D,Eliche di DNA alla deriva,DNA helices adrift
+EVENT_RINGS,Corsa agli anelli,Ring race
+EVENT_RINGS_D,"Attraversa gli anelli in ordine, prima degli altri","Swim through the rings in order, before anyone else"
 EVENT_SHOAL,Banco di pesci,Fish shoal
 EVENT_SHOAL_D,Un banco di pesciolini attraversa la zona,A shoal of little fish is passing through
+EVENT_SIEGE,Assedio,Siege
+EVENT_SIEGE_D,Resisti ai cacciatori dentro il cerchio,Hold out against the hunters inside the circle
+EVENT_VORTEX,Gorgo,Whirlpool
+EVENT_VORTEX_D,Trascina il cibo al centro. E anche te.,It drags food to its centre. And you too.
+EVENT_WHALEFALL,Carcassa di balena,Whale fall
+EVENT_WHALEFALL_D,Un gigante è affondato: ce n'è per tutti,A giant has sunk: there's plenty for all
 FILTER_AFFORD,Acquistabili,Affordable
 FILTER_ALL,Tutte,All
 FILTER_OWNED,Sbloccate,Unlocked
@@ -452,7 +510,10 @@ FOOD_BACTERIA,Colonia di batteri,Bacteria colony
 FOOD_CRAB,Granchio,Crab
 FOOD_DETRITUS,Detriti,Detritus
 FOOD_DIATOM,Diatomea,Diatom
+FOOD_DOUBLE,Punti doppi,Double points
+FOOD_FEAST,Banchetto,Feast
 FOOD_FILLET,Carne,Meat
+FOOD_GOLD,Boccone d'oro,Golden morsel
 FOOD_HELIX,Elica di DNA,DNA helix
 FOOD_JELLY,Medusina,Little jellyfish
 FOOD_KELP,Foglia di laminaria,Kelp leaf
@@ -461,6 +522,7 @@ FOOD_KIND_MEAT,Carne,Meat
 FOOD_KIND_MINERAL,Minerali,Minerals
 FOOD_KIND_PLANT,Alghe e piante,Algae and plants
 FOOD_KRILL,Krill,Krill
+FOOD_MAGNET,Calamita,Magnet
 FOOD_MINERAL,Minerale,Mineral
 FOOD_MUSSEL,Cozza,Mussel
 FOOD_NAUPLIUS,Larva di crostaceo,Crustacean larva
@@ -474,12 +536,15 @@ FOOD_ROTIFER,Rotifero,Rotifer
 FOOD_SARGASSUM,Sargasso,Sargassum
 FOOD_SEAFRUIT,Uva di mare,Sea grapes
 FOOD_SEAGRASS,Posidonia,Seagrass
+FOOD_SHIELD,Scudo,Shield
 FOOD_SHRIMP,Gamberetto,Shrimp
 FOOD_SNAIL,Chiocciola di mare,Sea snail
 FOOD_SPORE,Spora,Spore
 FOOD_SQUID,Calamaro,Squid
 FOOD_STARFISH,Stella marina,Starfish
+FOOD_TURBO,Turbo,Turbo
 FOOD_URCHIN,Riccio di mare,Sea urchin
+FOOD_WAVE,Onda d'urto,Shockwave
 FOOD_WORM,Verme marino,Sea worm
 FPS_FREE,Nessuno,None
 FRIENDS_EMPTY,Ancora nessun amico: dai il tuo codice o scrivi il loro,No friends yet: share your code or type theirs
@@ -517,6 +582,12 @@ FR_UNLISTED,La stanza non è più visibile agli altri: controlla la connessione.
 FR_YOU,tu,you
 FR_YOU_HOST,ospiti tu,you're hosting
 FULL,Pieno,Full
+GAME_FRENZY,Mangiati: %d,Eaten: %d
+GAME_GOLDEN,Inseguilo e mordilo,Chase it and bite it
+GAME_KING,Nel cerchio da %d s,In the circle for %d s
+GAME_PLACE,%dº su %d,#%d of %d
+GAME_RINGS,Anelli %d / %d,Rings %d / %d
+GAME_SIEGE,Resistito %d / %d s,Held out %d / %d s
 GENERATION_N,Generazione %d,Generation %d
 GO_ONLINE,Passa online,Go online
 GRAD_LONG,Lungo il corpo,Along body
@@ -549,6 +620,7 @@ LOADING_ONLINE,Ricerca del server migliore,Finding the best server
 LOADING_WORLD,L'ecosistema si sta formando,The ecosystem is taking shape
 MAP_CHAMBER,Camera Evolutiva,Evolution Chamber
 MAP_EVENT,Evento,Event
+MAP_TOUCH,"Due dita per ingrandire, un tocco per segnare un punto","Pinch to zoom, tap to mark a spot"
 MAP_WAYPOINT,Destinazione,Waypoint
 MASS_N,Massa %d,Mass %d
 MATCHES_EMPTY,Ancora nessuna partita,No matches yet
@@ -599,8 +671,10 @@ MISSION_B_SEDIMENT,Sopravvivi 4 minuti nei sedimenti,Survive 4 minutes in the Se
 MISSION_B_VOLCANIC,Sopravvivi 3 minuti alle Bocche idrotermali,Survive 3 minutes at the Hydrothermal Vents
 MISSION_D_ABILITIES,Usa 15 abilità,Use 15 abilities
 MISSION_D_ALGAE,Mangia 100 alghe,Eat 100 algae
+MISSION_D_BOOSTS,Prendi 12 potenziamenti,Grab 12 power-ups
 MISSION_D_DETRITUS,Mangia 40 detriti,Eat 40 detritus
 MISSION_D_DISTANCE,Nuota per una lunga distanza,Swim a long distance
+MISSION_D_GAMES,Gioca a 3 minigiochi,Play 3 minigames
 MISSION_D_HUNT,Sconfiggi 5 creature,Defeat 5 creatures
 MISSION_D_MASS,Raggiungi massa 90,Reach mass 90
 MISSION_D_PLANKTON,Mangia 80 particelle di plancton,Eat 80 plankton
@@ -614,14 +688,19 @@ MISSION_INTRO_EVOLVE,Evolvi in una Camera Evolutiva,Evolve in an Evolution Chamb
 MISSION_INTRO_FEED,Mangia 10 particelle di cibo,Eat 10 pieces of food
 MISSION_INTRO_GROW,Raggiungi massa 25,Reach mass 25
 MISSION_INTRO_SURVIVE,Sopravvivi 3 minuti,Survive for 3 minutes
+MISSION_P_CHAMPION,Vinci 25 minigiochi,Win 25 minigames
 MISSION_P_COAST,Arriva alla Costa (massa 2.500),"Reach the Coast (mass 2,500)"
 MISSION_P_DOMINANT,Diventa Dominante,Become Dominant
 MISSION_P_FISH,Cattura 25 pesci,Catch 25 fish
 MISSION_P_GIANT,Raggiungi la massa 300 nella goccia,Reach mass 300 in the droplet
+MISSION_P_GOLDEN,Cattura 5 pesci d'oro,Catch 5 golden fish
 MISSION_P_GULP,Mangia 60 prede in un solo boccone,Eat 60 prey in a single bite
+MISSION_P_HUNDRED,Raggiungi 100.000.000 di punti,"Reach 100,000,000 points"
 MISSION_P_LEVIATHAN,Diventa un Leviatano (massa 100.000),"Become a Leviathan (mass 100,000)"
+MISSION_P_MILLION,Raggiungi 1.000.000 di punti,"Reach 1,000,000 points"
 MISSION_P_OCEAN,Arriva nell'Oceano (massa 35.000),"Reach the Ocean (mass 35,000)"
 MISSION_P_PARTS,Sblocca 20 elementi,Unlock 20 items
+MISSION_P_RINGS,Attraversa 100 anelli,Swim through 100 rings
 MISSION_P_ROAMER,Diventa un Pesciolino (massa 10.000),"Become a Fry (mass 10,000)"
 MISSION_P_SEA,Lascia la goccia con un corpo nuovo,Leave the droplet with a new body
 MISSION_P_SPECIES,Crea 5 specie,Create 5 species
@@ -629,6 +708,7 @@ MISSION_P_UNTOUCHED,Vivi 15 minuti senza morire,Live 15 minutes without dying
 MISSION_W_EVENTS,Partecipa a 8 eventi,Join 8 events
 MISSION_W_EXPLORE,Scopri 15 zone speciali,Discover 15 special zones
 MISSION_W_FEED,Mangia 1.500 particelle di cibo,"Eat 1,500 pieces of food"
+MISSION_W_GAMES,Vinci 10 minigiochi,Win 10 minigames
 MISSION_W_HUNT,Sconfiggi 40 creature,Defeat 40 creatures
 MISSION_W_PARTY,Ottieni 1.500 XP in party,"Earn 1,500 XP in a party"
 MODE_BROWSER,Elenco server,Server browser
@@ -643,7 +723,8 @@ MODE_PARTY,Gioca con amici,Play with friends
 MODE_PARTY_D,Party da 2 a 5 con bonus XP,Parties of 2 to 5 with XP bonus
 MODE_PLAY,Gioca,Play
 MODE_PLAY_D,"Entri nella partita di chi sta già giocando. Se non c'è nessuno la apri tu, e gli altri ti raggiungono.","Join whoever is already playing. If nobody is, you open the match and others join you."
-MODE_PLAY_SOLO_D,Giochi da solo contro i bot. Per incontrare altri giocatori attiva «Partita aperta» nelle impostazioni.,"You play alone against bots. To meet other players turn on ""Open match"" in settings."
+MODE_PLAY_SOLO_D,Da solo contro i bot. Per incontrare altri attiva «Partita aperta» nelle impostazioni.,"Alone against bots. To meet others turn on ""Open match"" in settings."
+MODE_PLAY_T,Insieme a chi sta giocando adesso,With whoever is playing right now
 MODE_PLAY_WEB_D,Giochi da solo contro i bot. Per incontrare altri giocatori serve la versione per computer o Android.,You play alone against bots. To meet other players you need the desktop or Android version.
 MODE_QUICK,Partita rapida,Quick play
 MODE_QUICK_D,Entra nel server migliore per te,Join the best server for you
@@ -910,6 +991,7 @@ PLAY_SEARCH,Cerco una partita aperta…,Looking for an open match…
 PLAY_SOLO,Rete non raggiungibile: giochi da solo,Network unreachable: you're playing alone
 PLAY_WHO,Giocatori,Players
 PLEASE_WAIT,Un momento…,One moment…
+POINTS_N,%s punti,%s points
 PRESENCE_EDITOR,Nell'editor,In the editor
 PRESENCE_GAME,In partita,In game
 PRESENCE_MATCHMAKING,Cerca una partita,Looking for a match
@@ -923,9 +1005,14 @@ PRIV_HIDDEN,Appari offline agli amici,Appear offline to friends
 PRIV_NO_INVITES,Non ricevere inviti al party,Don't receive party invites
 PRIV_NO_JOIN,Nascondi il server in cui giochi,Hide the server you are playing on
 PRIV_NO_REQUESTS,Non ricevere richieste di amicizia,Don't receive friend requests
+PRIZE_PLACE,%dº posto,Place #%d
+PRIZE_WIN,Vittoria!,Victory!
 PROMPT_CHAMBER,Entra nella Camera Evolutiva,Enter the Evolution Chamber
+PROMPT_CHAMBER_T,Camera evolutiva,Evolution Chamber
 PROMPT_DOCKED,Apri l'editor,Open the editor
+PROMPT_DOCKED_T,Evolvi,Evolve
 PROMPT_DOCKING,Attivazione %d%%: resta nella camera,Activating %d%%: stay inside
+PROMPT_DOCKING_T,Resta qui: %d%%,Stay here: %d%%
 PSTAT_ALGAE_EATEN,Alghe mangiate,Algae eaten
 PSTAT_BEST_LIFE_S,Vita più lunga,Longest life
 PSTAT_DISTANCE,Distanza,Distance
@@ -985,8 +1072,10 @@ SET_ACTIVE,Usa questa,Use this one
 SET_ACT_ABILITY_1,Abilità 1,Ability 1
 SET_ACT_ABILITY_2,Abilità 2,Ability 2
 SET_ACT_ABILITY_3,Abilità 3,Ability 3
+SET_ACT_ACCEPT,Accetta una richiesta,Accept a request
 SET_ACT_ATTACK,Attacco,Attack
 SET_ACT_DEBUG,Prestazioni,Performance overlay
+SET_ACT_DECLINE,Rifiuta una richiesta,Decline a request
 SET_ACT_INTERACT,Interagisci,Interact
 SET_ACT_LEADERBOARD,Classifica,Leaderboard
 SET_ACT_MAP,Mappa,Map
@@ -1000,6 +1089,8 @@ SET_ACT_PAUSE,Pausa,Pause
 SET_ACT_SPRINT,Scatto,Sprint
 SET_ACT_WHEEL,Messaggi rapidi,Quick messages
 SET_AUDIO,Audio,Audio
+SET_AUTO_BITE,Morso automatico,Automatic bite
+SET_AUTO_BITE_D,Con le dita: morde da solo la preda che hai davanti,On touch: bites the prey in front of you by itself
 SET_CLASH,Già usato per: %s,Already used for: %s
 SET_COLORS_HINT,Blu e arancio si distinguono anche con daltonismo rosso-verde,Blue and orange stay distinct with red-green color blindness
 SET_COLOR_MODE,Colori positivi e negativi,Positive and negative colors
@@ -1137,18 +1228,27 @@ TAB_LEDGER,Registro DNA,DNA ledger
 TAB_MATCHES,Partite,Matches
 TAB_STATS,Statistiche,Stats
 TIER_ARMORED,Corazzato,Armored
+TIER_BEHEMOTH,Behemoth,Behemoth
 TIER_BIGFISH,Pesce grande,Big fish
+TIER_COLOSSUS,Colosso,Colossus
+TIER_CONTINENT,Continente vivente,Living continent
+TIER_DEITY,Divinità del mare,Deity of the sea
 TIER_DEVELOPED,Sviluppato,Developed
 TIER_DOMINANT,Dominante,Dominant
 TIER_FISH,Pesce,Fish
+TIER_FORCE,Forza della natura,Force of nature
 TIER_FRY,Pesciolino,Fry
 TIER_GIANT,Gigante,Giant
 TIER_HUNTERFISH,Pesce predatore,Hunter fish
+TIER_ISLAND,Isola vivente,Living island
 TIER_LARVA,Larva,Larva
+TIER_LEGEND,Leggenda vivente,Living legend
 TIER_LEVIATHAN,Leviatano,Leviathan
 TIER_MICRO,Micro,Micro
+TIER_PLANET,Pianeta vivente,Living planet
 TIER_PROTOFISH,Protopesce,Proto-fish
 TIER_SMALL,Piccolo,Small
+TIER_SOVEREIGN,Sovrano degli oceani,Sovereign of the oceans
 TIER_TADPOLE,Girino,Tadpole
 TIER_TITAN,Titano,Titan
 TIP_1,Le Camere Evolutive sono segnate sulla minimappa: lì puoi cambiare corpo senza perdere la massa.,Evolution Chambers are marked on the minimap: change your body there without losing mass.

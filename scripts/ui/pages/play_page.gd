@@ -17,10 +17,13 @@ func build() -> void:
 	side.size_flags_horizontal = Control.SIZE_SHRINK_END
 	side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	side.custom_minimum_size = Vector2(420 if not menu.compact else 350, 0)
+	if UI.touch():
+		v.add_theme_constant_override("separation", UI.S2)
 	var dedicated := AccountManager.mode == AccountManager.Mode.ONLINE
 	var open := NetworkManager.can_open()
+	var with_others := "MODE_PLAY_D" if not UI.touch() else "MODE_PLAY_T"
 	var alone := "MODE_PLAY_WEB_D" if not NetworkManager.can_share() else "MODE_PLAY_SOLO_D"
-	var first := _mode("play", "MODE_PLAY", "MODE_QUICK_D" if dedicated else ("MODE_PLAY_D" if open else alone), _quick_play if dedicated else _play, "primary", 46)
+	var first := _mode("play", "MODE_PLAY", "MODE_QUICK_D" if dedicated else (with_others if open else alone), _quick_play if dedicated else _play, "primary", 46)
 	v.add_child(first)
 	v.add_child(_mode("friends", "MODE_FRIENDS", "MODE_FRIENDS_D", _friends, "normal", 38))
 	if dedicated:
@@ -66,7 +69,8 @@ func _creature_caption() -> Control:
 	var row_box := UI.hbox(UI.S3, [UI.button("EDIT", "pencil", "normal", func() -> void: SceneManager.go("editor", {"blueprint": c.blueprint, "baseline": c.blueprint})), UI.button("CHANGE", "creature", "normal", func() -> void: menu.open("creatures"))])
 	row_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(row_box)
-	box.add_child(UI.gap(10))
+	if not UI.touch():
+		box.add_child(UI.gap(10))
 	var ver := UI.label("v" + NetworkManager.version(), "caption", UI.FAINT)
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(ver)
@@ -79,7 +83,7 @@ func _mode(icon_name: String, title: String, text: String, action: Callable, kin
 	UI.expand(info)
 	var b := GlassButton.new()
 	b.setup("", "", kind)
-	b.set_content(UI.hbox(UI.S4, [UI.icon(icon_name, icon_size, UI.TEXT if main else UI.ACCENT), info]), Vector4(20, 18, 18, 20))
+	b.set_content(UI.hbox(UI.S4, [UI.icon(icon_name, icon_size, UI.TEXT if main else UI.ACCENT), info]), Vector4(20, 18, 18, 20) if not UI.touch() else Vector4(18, 12, 14, 13))
 	b.pressed.connect(action)
 	return b
 
@@ -141,6 +145,9 @@ func _quick_play() -> void:
 
 ## Da dove si parte: compaiono gli stadi già raggiunti almeno una volta.
 func _stage_choice(v: Control) -> void:
+	if UI.touch():
+		_stage_steps(v)
+		return
 	v.add_child(UI.label("OFFLINE_STAGE", "small", UI.MUTED))
 	var list := []
 	for i in Catalog.stages.size():
@@ -154,6 +161,36 @@ func _stage_choice(v: Control) -> void:
 		note.text = "STAGE_%s_D" % str(Catalog.stage(x).id).to_upper())
 	v.add_child(seg)
 	v.add_child(note)
+
+
+## Con le dita: due frecce grandi e in mezzo il mare scelto.
+func _stage_steps(v: Control) -> void:
+	var most := 0
+	for i in Catalog.stages.size():
+		if AccountManager.stage_open(i):
+			most = i
+	start_stage = mini(start_stage, most)
+	var name_label := UI.label("", "body")
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var note := UI.label("OFFLINE_STAGE", "caption", UI.MUTED)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var box := UI.vbox(0, [note, name_label])
+	UI.expand(box)
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var back := UI.icon_button("back", tr("BACK"), Callable())
+	var next := UI.icon_button("next", tr("CONTINUE"), Callable())
+	var show := func() -> void:
+		name_label.text = "STAGE_" + str(Catalog.stage(start_stage).id).to_upper()
+		back.disabled = start_stage <= 0
+		next.disabled = start_stage >= most
+	back.pressed.connect(func() -> void:
+		start_stage = maxi(start_stage - 1, 0)
+		show.call())
+	next.pressed.connect(func() -> void:
+		start_stage = mini(start_stage + 1, most)
+		show.call())
+	show.call()
+	v.add_child(UI.hbox(UI.S2, [back, box, next]))
 
 
 func _browser() -> void:

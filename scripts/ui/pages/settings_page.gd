@@ -5,7 +5,7 @@ const TABS := [["audio", "SET_AUDIO"], ["video", "SET_VIDEO"], ["controls", "SET
 const GROUPS := {
 	"audio": ["vol_master", "vol_music", "vol_ambience", "vol_sfx", "vol_ui", "mute_unfocused"],
 	"video": ["quality", "window", "vsync", "fps_cap", "shake"],
-	"controls": ["move_mode", "deadzone", "aim_smooth", "zoom", "vibration", "touch", "joystick", "touch_size", "touch_alpha", "touch_layout", "left_handed"],
+	"controls": ["move_mode", "deadzone", "aim_smooth", "zoom", "vibration", "touch", "joystick", "auto_bite", "touch_size", "touch_alpha", "touch_spots", "left_handed"],
 	"access": ["text_scale", "hud_scale", "high_contrast", "reduced_motion", "reduced_particles", "reduced_glow", "color_mode"],
 	"general": ["show_names", "show_minimap", "show_fps", "show_tips", "open_game", "upnp"],
 }
@@ -54,7 +54,7 @@ func _toggle(v: VBoxContainer, key: String, hint: String = "") -> void:
 func _slide(v: VBoxContainer, key: String, lo: float, hi: float, step: float = 0.01, late: bool = false, percent: bool = true) -> void:
 	var s := GlassSlider.make(lo, hi, float(SettingsManager.read(key)), step)
 	s.default_value = float(SettingsManager.DEFAULTS[key])
-	s.custom_minimum_size.x = 300
+	s.custom_minimum_size.x = 300 if not UI.touch() else 260
 	var value := UI.label("", "small")
 	value.custom_minimum_size.x = 56
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -95,16 +95,24 @@ func _tab_video(v: VBoxContainer) -> void:
 		_slide(v, "render_scale", 0.5, 1.0, 0.05, true)
 	if OS.has_feature("pc"):
 		_pick(v, "window", [["windowed", "WIN_WINDOW"], ["fullscreen", "WIN_FULL"]])
-	_toggle(v, "vsync")
+	if not OS.has_feature("mobile"):
+		_toggle(v, "vsync")
 	_pick(v, "fps_cap", [[0, "FPS_FREE"], [30, "30"], [60, "60"], [120, "120"], [144, "144"]])
 	_slide(v, "shake", 0.0, 1.0)
 
 
 func _tab_controls(v: VBoxContainer) -> void:
+	if UI.touch():
+		_touch_settings(v)
+		if OS.has_feature("mobile"):
+			return      # su un telefono tasti e mouse non servono
+		v.add_child(UI.separator())
 	_pick(v, "move_mode", [["cursor", "MOVE_CURSOR"], ["keys", "MOVE_KEYS"]], "SET_MOVE_HINT")
-	_slide(v, "zoom", 0.7, 1.2)
+	if not UI.touch():
+		_slide(v, "zoom", 0.7, 1.2)
 	_slide(v, "deadzone", 0.05, 0.5)
-	_toggle(v, "vibration")
+	if not UI.touch():
+		_toggle(v, "vibration")
 	v.add_child(UI.separator())
 	v.add_child(UI.label("SET_KEYS", "heading"))
 	v.add_child(UI.label("SET_KEYS_HINT", "small", UI.MUTED, true))
@@ -118,13 +126,22 @@ func _tab_controls(v: VBoxContainer) -> void:
 				b.set_text_key("SET_PRESS"))
 			keys.add_child(b)
 		_line(v, "act_" + action, keys)
-	v.add_child(UI.separator())
+	if not UI.touch():
+		v.add_child(UI.separator())
+		_touch_settings(v)
+
+
+func _touch_settings(v: VBoxContainer) -> void:
 	v.add_child(UI.label("SET_TOUCH", "heading"))
 	_pick(v, "touch", [["auto", "Q_AUTO"], ["on", "ON"], ["off", "OFF"]])
 	_pick(v, "joystick", [["dynamic", "JOY_DYNAMIC"], ["fixed", "JOY_FIXED"]])
+	_toggle(v, "auto_bite", "SET_AUTO_BITE_D")
 	_slide(v, "touch_size", 0.7, 1.5)
 	_slide(v, "touch_alpha", 0.3, 1.0)
 	_toggle(v, "left_handed")
+	if UI.touch():
+		_slide(v, "zoom", 0.7, 1.2)
+		_toggle(v, "vibration")
 
 
 func _tab_access(v: VBoxContainer) -> void:
