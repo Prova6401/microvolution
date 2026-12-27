@@ -23,17 +23,25 @@ Chi ospita è uno sconosciuto: il gioco controlla il mondo ricevuto (`GameClient
 
 1. Tutti inseriscono lo stesso codice (4–12 lettere o numeri). `FriendsRoom` chiede alla rubrica su Supabase chi ospita: il primo che arriva diventa host, gli altri ricevono il suo indirizzo.
 2. `NatProbe` scopre con STUN l'indirizzo Internet della porta di gioco. ENet riusa la stessa porta locale.
-3. L'host invia piccoli pacchetti a chi sta entrando (ogni 1,5 s) per aprire il passaggio nel proprio router. `PortOpener` prova anche UPnP, disattivabile nelle Impostazioni.
+3. L'host invia piccoli pacchetti a chi sta entrando (ogni 1,5 s) per aprire il passaggio nel proprio router. `PortOpener` prova anche UPnP, disattivabile nelle Impostazioni e mai su iPhone, dove iOS non lascia cercare il router.
 4. Chi entra prova gli indirizzi: rete locale se l'IP pubblico coincide, altrimenti UPnP, IP pubblico e infine rete locale (utile con Radmin VPN, Hamachi, Tailscale).
-5. Se dopo 1,2 s non risponde nessuno parte in parallelo il punto di appoggio; dopo 4 s si usa quello. Per i 10 minuti seguenti si va subito lì.
-6. Se l'host esce, la partita passa a un altro (qui sotto).
+5. Se una delle due reti cambia porta a ogni destinazione (i dati mobili) e l'altra no, si cerca un passaggio (qui sotto).
+6. Se dopo 1,2 s non risponde nessuno e c'è un punto di appoggio, parte in parallelo il punto di appoggio; dopo 4 s (6 se si cerca un passaggio) si usa quello. Per i 10 minuti seguenti si va subito lì.
+7. Se l'host esce, la partita passa a un altro (qui sotto).
+
+### Dati mobili (`HostFinder`, `PortFan`)
+Una rete cellulare dà al telefono una porta esterna diversa per ogni destinazione: quella scoperta con STUN non serve a nessun altro. Il router di casa invece ne usa sempre una sola.
+- Il telefono apre 110 passaggi insieme verso l'indirizzo di casa. L'altro bussa a circa 400 porte del telefono al secondo, alternando quelle vicine alle ultime viste (`seen`) ad altre a caso, finché ne trova una aperta. Al massimo 9 secondi.
+- Trovato il passaggio, il gioco usa proprio quella porta: nessun servizio in mezzo. Funziona in entrambi i versi, anche con il telefono che ospita.
+- Tra **due** reti di questo tipo non c'è strada diretta, salvo IPv6 o UPnP: serve il punto di appoggio. La rubrica non propone queste partite (`mv_play`), e il gioco non fa aspettare per niente.
+- iPhone: prima di cercare, `LocalNet` manda un pacchetto nella rete di casa, così la domanda "Rete locale" compare subito e non a metà ricerca. Se è negata il gioco spiega dove riattivarla.
 
 ### Punto di appoggio
 Alcune reti mobili, VPN e reti d'ufficio rifiutano ogni collegamento diretto, e il browser non può farne. `TransportRelay` passa allora da un WebSocket sulla porta 443 (cartella `relay/`, su Cloudflare). Chi ospita tiene aperti tutti e due gli ingressi, quindi nella stessa partita qualcuno è collegato direttamente e qualcuno no.
 - Il server della partita resta il gioco di chi ospita: il punto di appoggio inoltra i pacchetti senza leggerli e non conserva nulla.
 - Ogni invio dice quanti ne sono arrivati dall'altra parte: su una rete lenta si saltano gli stati del mondo invece di accumularli.
 - Il servizio gratuito ha un tetto al giorno. Finito quello restano i collegamenti diretti, e il gioco lo dice (`ERR_RELAY_SPENT`).
-- L'indirizzo è nel campo `relay` di `data/rooms.json`. Vuoto: solo collegamento diretto, e dal browser si gioca da soli.
+- L'indirizzo si può scrivere nella tabella `mv.config` (chiave `relay`, solo `wss://`): il gioco lo chiede all'avvio (`mv_net`), quindi si accende senza una versione nuova. In alternativa sta nel campo `relay` di `data/rooms.json`. Vuoto: solo collegamento diretto, e dal browser si gioca da soli.
 
 ### Passaggio dell'host (partite aperte e tra amici)
 - Durante la partita chi ospita tiene una graduatoria degli eredi: prima chi ha una buona linea e non è un telefono, poi chi è entrato prima. Ognuno sa il proprio posto (`_line_up`, evento `heir`).
@@ -54,9 +62,9 @@ Alcune reti mobili, VPN e reti d'ufficio rifiutano ogni collegamento diretto, e 
 - Il party ha un identificativo casuale (`Protocol.team_id`): dopo un cambio di host ognuno riporta il proprio e ci si ritrova insieme. L'amicizia passa dal codice amico e vale solo tra chi ha un account.
 
 ### Limiti e sicurezza
-- Con un router "simmetrico" (tipico delle reti cellulari) e senza IPv6 il collegamento diretto può fallire: si passa dal punto di appoggio.
+- Tra due reti cellulari senza IPv6 il collegamento diretto non è possibile: si passa dal punto di appoggio.
 - Chi conosce il codice può vedere l'indirizzo Internet dell'host. Gli indirizzi spariscono quando la stanza chiude; quelle abbandonate sono eliminate al successivo ingresso di chiunque.
-- L'host verifica la creatura con le regole complete, ma parti possedute, livello e massa iniziale (max 400) sono dichiarati da ciascuno, e un host modificato potrebbe falsare le ricompense. È una modalità tra persone che si fidano; per l'account in rete valgono i limiti descritti qui sotto.
+- L'host verifica la creatura con le regole complete, ma parti possedute, livello, cammino verso il mondo successivo e taglia di partenza sono dichiarati da ciascuno. Nelle partite aperte la taglia non può superare quella con cui si lascia quel mondo. Un host modificato potrebbe falsare le ricompense. È una modalità tra persone che si fidano; per l'account in rete valgono i limiti descritti qui sotto.
 - La chiave in `data/rooms.json` è quella pubblica: può soltanto chiamare le funzioni di `backend/sql/supabase_*.sql`. Le tabelle sono in uno schema non raggiungibile.
 - Dal browser si passa sempre dal punto di appoggio. Una scheda nascosta si ferma: il gioco la tratta come un telefono in tasca e lascia la partita a un altro.
 

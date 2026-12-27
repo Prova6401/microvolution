@@ -2,9 +2,10 @@ class_name EventDirector
 extends RefCounted
 ## Eventi e minigiochi decisi dal server. Ogni evento ha posizione, raggio e durata; i minigiochi hanno anche
 ## un punteggio per ogni partecipante, un minimo da raggiungere e premi per i primi arrivati.
+## Nascono in un punto qualunque della mappa e lì aspettano: cominciano quando qualcuno ci arriva, oppure svaniscono.
 
 var enabled := true
-var active: Array[Dictionary] = []     ## {id, type, pos, r, until, boss, joined, score, …}
+var active: Array[Dictionary] = []     ## {id, type, pos, r, until, asleep, boss, joined, score, …}
 var _sim_ref: WeakRef
 var _sim: SimWorld:
 	get: return _sim_ref.get_ref()
@@ -15,12 +16,21 @@ var _last := ""                        ## ultimo tipo proposto: non si ripete du
 
 func _init(sim: SimWorld) -> void:
 	_sim_ref = weakref(sim)
-	_next = float(Catalog.events.first)
 
 
 func update(dt: float) -> void:
 	for i in range(active.size() - 1, -1, -1):
 		var e := active[i]
+		if e.asleep:
+			if _sim.time > float(e.until):
+				active.remove_at(i)
+				_sim.out.append({"t": "event", "on": false, "e": public_info(e), "won": false})
+			elif (_sim.tick_count + i) % 10 == 0:
+				for c in _sim._people:
+					if c.alive and not c.docked and c.pos().distance_to(e.pos) < _sim.world.view_half(c.mass) * float(Catalog.events.wake) + float(e.r):
+						_wake(e, c)
+						break
+			continue
 		var gone: bool = e.boss > 0 and not _sim.creatures.has(e.boss)
 		if _sim.time > float(e.until) or gone or e.get("over", false):
 			_finish(e, gone)
@@ -37,9 +47,14 @@ func update(dt: float) -> void:
 				if c.alive and not e.joined.has(c.id) and c.pos().distance_to(e.pos) < float(e.r) and _sim.time - c.last_activity < 15.0:
 					_join(e, c)
 	if enabled and _sim.players > 0 and _sim.time > _next:
-		var pause: Array = Catalog.events.interval
-		_next = _sim.time + _sim.rng.randf_range(pause[0], pause[1]) / _sim._groups
-		_start_random()
+		var pause: Array = Catalog.events.every_s
+		var first := _next == 0.0
+		_next = _sim.time + _sim.rng.randf_range(pause[0], pause[1])
+		var most: Array = Catalog.events.count
+		var want := clampi(roundi(_sim.souls.zones * float(Catalog.events.per_zone)), int(most[0]), int(most[1]))
+		for i in (want if first else 1):
+			if active.size() < want:
+				_announce(first)
 
 
 func _join(e: Dictionary, c: SimCreature) -> void:
@@ -51,32 +66,34 @@ func _join(e: Dictionary, c: SimCreature) -> void:
 		c.count("games_played")
 
 
-## L'evento nasce a distanza raggiungibile da un giocatore, non addosso a lui. Attorno a ognuno al massimo
-## max_active eventi, un solo minigioco e una sola corrente alla volta.
-func _start_random() -> void:
-	var anchor: SimCreature = _sim._people[_sim.rng.randi() % _sim._people.size()] if not _sim._people.is_empty() else null
-	if anchor == null or not anchor.alive:
-		return
+## Un evento in un punto qualunque della mappa, lontano dagli altri e mai sotto gli occhi di qualcuno.
+func _announce(first: bool) -> void:
 	var rng := _sim.rng
-	var reach := _sim.world.view_half(anchor.mass)
-	var near := 0
-	var playing := false
-	var flowing := false
-	for e in active:
-		flowing = flowing or e.type in ["current", "vortex"]
-		if e.pos.distance_to(anchor.pos()) < reach * 10.0:
-			near += 1
-			playing = playing or e.game
-	if near >= int(Catalog.events.max_active):
+	var p := Vector2.INF
+	var best := -INF
+	for i in 6:
+		var q := _sim.random_open_pos(60.0, 0.9)
+		var gap := _sim.world.radius
+		for e in active:
+			gap = minf(gap, q.distance_to(e.pos))
+		if not _sim._is_visible(q) and gap > best:
+			best = gap
+			p = q
+	if p == Vector2.INF:
 		return
-	var game := not playing and rng.randf() < float(Catalog.events.game_share)
-	var p := _sim._around(anchor.pos(), (1.15 if game else 1.6) * reach, (1.9 if game else 2.8) * reach, 60.0)
+	var flowing := active.any(func(e: Dictionary) -> bool: return e.type in ["current", "vortex"])      # una corrente alla volta
+	var game := rng.randf() < float(Catalog.events.game_share)
 	var pool: Array = Catalog.events.games if game else (Catalog.events.everywhere if rng.randf() < 0.55 else Catalog.biomes[_sim.world.biome_at(p)].events)
 	pool = pool.filter(func(t: String) -> bool: return t != _last and not (flowing and t in ["current", "vortex"]))
 	if pool.is_empty():
 		return
 	_last = pool[rng.randi() % pool.size()]
-	start(_last, p, anchor)
+	var wait: Array = Catalog.events.wait_s
+	var e := _new(_last, p, _nearest(p))
+	e.asleep = true
+	e.until = _sim.time + rng.randf_range(wait[0], wait[1]) * (rng.randf_range(0.5, 1.0) if first else 1.0)
+	active.append(e)
+	_sim.out.append({"t": "event", "on": true, "e": public_info(e)})
 
 
 func _nearest(p: Vector2) -> SimCreature:
@@ -87,18 +104,39 @@ func _nearest(p: Vector2) -> SimCreature:
 	return best
 
 
-func start(type: String, p: Vector2, who: SimCreature = null) -> Dictionary:
+## Le aree seguono lo sguardo di chi le ha vicine: un colosso non deve stare più largo del cerchio in cui gioca.
+func _reach(type: String, who: SimCreature) -> float:
+	var world := _sim.world
+	return float(Catalog.events.types[type].radius) * maxf(world.view, world.view_half(who.mass if who else float(_sim.rules.start)) / 640.0)
+
+
+func _new(type: String, p: Vector2, who: SimCreature) -> Dictionary:
 	var def: Dictionary = Catalog.events.types[type]
-	if who == null:
-		who = _nearest(p)
+	_serial += 1
+	return {"id": _serial - 1, "type": type, "pos": p, "r": _reach(type, who), "until": 0.0, "asleep": false, "boss": 0, "joined": {},
+		"game": bool(def.get("game", false)), "score": {}, "names": {}, "anchor": 0}
+
+
+## Fa cominciare un evento qui e adesso.
+func start(type: String, p: Vector2, who: SimCreature = null) -> Dictionary:
+	var e := _new(type, p, who if who else _nearest(p))
+	active.append(e)
+	_wake(e, who if who else _nearest(p))
+	return e
+
+
+func _wake(e: Dictionary, who: SimCreature) -> void:
+	var type: String = e.type
+	var def: Dictionary = Catalog.events.types[type]
+	var p: Vector2 = e.pos
 	var world := _sim.world
 	var mass := who.mass if who else float(_sim.rules.start)
 	var grown := _sim.swell(mass)
-	# Le aree seguono lo sguardo di chi le ha vicine: un colosso non deve stare più largo del cerchio in cui gioca.
-	var wide := maxf(world.view, world.view_half(mass) / 640.0)
-	var e := {"id": _serial, "type": type, "pos": p, "r": float(def.radius) * wide, "until": _sim.time + float(def.duration), "boss": 0, "joined": {},
-		"game": bool(def.get("game", false)), "score": {}, "names": {}, "anchor": who.id if who else 0}
-	_serial += 1
+	e.r = _reach(type, who)
+	# Chi l'ha svegliato deve ancora arrivarci: il tempo del gioco parte con qualche secondo in più.
+	e.until = _sim.time + float(def.duration) + (float(Catalog.events.approach_s) if e.asleep and e.game else 0.0)
+	e.asleep = false
+	e.anchor = who.id if who else 0
 	var rng := _sim.rng
 	for pair: Array in [["food", "amount"], ["also", "more"]]:
 		if def.has(pair[0]):
@@ -148,9 +186,7 @@ func start(type: String, p: Vector2, who: SimCreature = null) -> Dictionary:
 				c.brain.prudence = 0.0
 				c.stride = float(_sim.rules.stride)
 				e.foes.append(c.id)
-	active.append(e)
 	_sim.out.append({"t": "event", "on": true, "e": public_info(e)})
-	return e
 
 
 func _herd(e: Dictionary, bp: Dictionary, n: int, sizes: Array, grown: float, spread: float, trip: float) -> void:
@@ -202,7 +238,9 @@ func _finish(e: Dictionary, gone: bool) -> void:
 
 func public_info(e: Dictionary) -> Dictionary:
 	var info := {"id": e.id, "type": e.type, "x": e.pos.x, "y": e.pos.y, "r": e.r, "left": maxf(float(e.until) - _sim.time, 0.0)}
-	if e.type in ["current", "vortex"]:
+	if e.asleep:
+		info["zz"] = true
+	if e.type in ["current", "vortex"] and not e.asleep:
 		info["fx"] = _sim.world.event_flow.x
 		info["fy"] = _sim.world.event_flow.y
 		info["spin"] = _sim.world.event_spin
@@ -267,7 +305,7 @@ func _gain(e: Dictionary, c: SimCreature, amount: float) -> void:
 ## Un boccone: conta per la gara di chi mangia di più.
 func ate(c: SimCreature) -> void:
 	for e in active:
-		if e.type == "frenzy" and c.pos().distance_to(e.pos) < float(e.r):
+		if e.type == "frenzy" and not e.asleep and c.pos().distance_to(e.pos) < float(e.r):
 			_gain(e, c, 1.0)
 			if c.kind == SimCreature.Kind.PLAYER and not e.joined.has(c.id):
 				_join(e, c)
@@ -278,7 +316,7 @@ func caught(by: SimCreature, prey: SimCreature) -> void:
 	if prey.mark & SimCreature.MARK_GOLD == 0 or by.kind != SimCreature.Kind.PLAYER:
 		return
 	for e in active:
-		if e.boss == prey.id and e.type == "golden":
+		if e.boss == prey.id and not e.asleep and e.type == "golden":
 			by.count("golden_caught")
 			_gain(e, by, 1.0)
 			_prize(e, by, 1)
@@ -287,7 +325,7 @@ func caught(by: SimCreature, prey: SimCreature) -> void:
 ## Dentro un banchetto tutto vale il doppio.
 func doubles(p: Vector2) -> bool:
 	for e in active:
-		if e.type == "feast" and p.distance_to(e.pos) < float(e.r):
+		if e.type == "feast" and not e.asleep and p.distance_to(e.pos) < float(e.r):
 			return true
 	return false
 
@@ -332,11 +370,13 @@ func _prize(e: Dictionary, c: SimCreature, place: int) -> void:
 	c.last_activity = _sim.time
 	if place == 1:
 		c.count("games_won")
+	if place <= places.size():      # sul podio: la sfida conta per il passaggio al mondo successivo
+		_sim.trial(c)
 	_sim.out.append({"t": "prize", "id": c.id, "k": e.type, "place": place, "m": roundf(points), "dna": roundi(float(def.dna) * k), "xp": roundi(float(def.xp) * k)})
 
 
 func visibility_at(p: Vector2) -> float:
 	for e in active:
-		if e.type == "murk" and p.distance_to(e.pos) < float(e.r):
+		if e.type == "murk" and not e.asleep and p.distance_to(e.pos) < float(e.r):
 			return 0.55
 	return 1.0

@@ -76,6 +76,22 @@ func stage_open(stage: int) -> bool:
 	return float(stats.get("world", 0.0)) >= stage or (stage == 1 and float(stats.get("ascensions", 0.0)) >= 1.0)
 
 
+## Massa di simulazione della vita in corso in un mondo: si riprende da lì. -1 se non ce n'è una.
+func size_in(stage: int) -> float:
+	var size := float(profile.get("sizes", {}).get(str(stage), 0.0))
+	return size / float(Catalog.stage(stage).scale) if size > float(Catalog.stage(stage).start) * float(Catalog.stage(stage).scale) else -1.0
+
+
+## Ricorda la taglia (mostrata) raggiunta in un mondo; 0 la dimentica. save: subito anche su disco.
+func keep_size(stage: int, shown: float, save: bool = false) -> void:
+	if local == null:
+		return
+	local.keep_size(stage, shown)
+	profile["sizes"] = local.d.sizes.duplicate()
+	if save:
+		local.save_to_disk()
+
+
 ## Forma con cui vivere in uno stadio: quella della stirpe attiva, altrimenti l'ultima creata per quello stadio.
 ## strict: solo la stirpe indicata. Vuoto se non esiste ancora: va fatta nell'editor.
 func form_for(stage: int, line: String = "", strict: bool = false) -> Dictionary:

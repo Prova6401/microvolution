@@ -1,5 +1,21 @@
 # Registro delle modifiche
 
+## 0.6.1 — 27/12/2026
+- **iPhone e dati mobili.** Chi gioca con i dati del telefono entra nelle partite aperte da una rete di casa, e può ospitarle: prima quasi tutte le reti cellulari facevano fallire il collegamento. I due giochi cercano da soli un passaggio diretto (qualche secondo in più all'ingresso).
+- Se esiste una partita ma nessuna strada per raggiungerla, il gioco lo dice invece di aprirne una in silenzio.
+- iPhone: chiede il permesso "Rete locale" con una spiegazione, e avvisa se è spento.
+- **Mondi più lunghi.** Per passare al mondo successivo la taglia non basta più: servono tutte le regioni, un certo numero di luoghi e alcune sfide. Una bolla sullo schermo dice a che punto si è; toccandola si vede che cosa manca, e ci si fa guidare.
+- Regioni, luoghi e sfide restano anche se si muore o si esce. Chi ha già superato un mondo ha bisogno solo della taglia.
+- Crescita molto più lenta. Bot e animali nutrono solo in parte, sempre meno man mano che si cresce. Da una persona vera si prendono ancora tutti i punti.
+- Chi muore conserva una parte della crescita (dal 50 al 75% secondo il mondo). Chi esce riparte dalla taglia che aveva.
+- **Il mare non gira più attorno a te.** Concorrenti, giganti e branchi hanno un posto loro in tutta la mappa e ci restano: chi si allontana non ricompare accanto. In classifica c'è chi domina davvero quel mondo, anche dall'altra parte.
+- **Eventi e sfide in punti a caso della mappa.** Aspettano che qualcuno arrivi, poi cominciano; se non arriva nessuno svaniscono. Le sfide si vedono sulla mappa, i tesori si trovano solo passandoci vicino.
+- **Il cibo è raro.** Cresce in alcune zone, molte acque sono quasi vuote, e ciò che si mangia ricresce in qualche minuto. Ogni boccone vale tre volte tanto. Missioni e obiettivi sul cibo abbassati di conseguenza.
+- Chi arriva trova sempre qualche boccone adatto alla sua dieta.
+- I comandi a sinistra non finiscono più sotto la Dynamic Island, la tacca o il foro della fotocamera.
+- **Corretto: abbandonando una partita il gioco poteva chiudersi di colpo invece di tornare al menu.** Succedeva a chi ospitava, soprattutto su iPhone. Per lo stesso errore la porta aperta sul router poteva restare aperta fino alla scadenza.
+- Protocollo di rete 7: non si incontra con la 0.6.0.
+
 ## 0.6.0 — 27/12/2026
 - Interfaccia per il tocco rifatta da zero su Android e iPhone: tasti grandi, pagine che stanno nello schermo, margini per la tacca, editor con le parti a portata di pollice. Con mouse e tastiera i menu restano com'erano.
 - Schermata di gioco nuova. I comandi sono bolle d'acqua e il liquido dentro mostra energia e ricarica. Niente riquadri: ritratto, punti, vita e classifica stanno direttamente sul mare.

@@ -24,6 +24,7 @@ var radius := 5200.0
 var sites: Array[Dictionary] = []        ## {biome, pos, bias}
 var rocks: Array[Dictionary] = []        ## {pos, r, seed}
 var thickets: Array[Dictionary] = []     ## rifugi vegetali {pos, r, seed, biome}
+var _regions: Array[String] = []
 var hotspots: Array[Dictionary] = []     ## {pos, r, w, kind}: rich | contested | hidden
 var chambers: PackedVector2Array = []
 var chamber_r := 190.0
@@ -86,6 +87,16 @@ static func generate(p_seed: int, biome: String, p_radius: float, p_stage: int =
 	w.radius = p_radius
 	w._generate()
 	return w
+
+
+## Tipi di regione presenti in questo mondo.
+func regions() -> Array[String]:
+	if _regions.is_empty():
+		for s: Dictionary in sites:
+			if not _regions.has(str(s.biome)) and biome_at(s.pos) == s.biome:
+				_regions.append(str(s.biome))
+		_regions.sort()
+	return _regions
 
 
 ## Semi-larghezza visibile (unità mondo) per una creatura di questa massa.

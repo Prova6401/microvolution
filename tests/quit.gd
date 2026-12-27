@@ -8,7 +8,7 @@ func _ready() -> void:
 	AccountManager.create_local("Quit")
 	var stage := int(a[0])
 	await TestKit.veteran(stage)
-	SceneManager.go("world", {"offline": {"seed": 4242, "bots": 34, "stage": stage}})
+	SceneManager.go("world", {"offline": {"seed": 4242, "bots": 10, "stage": stage}})
 	while SceneManager.current_id != "world" or SceneManager.current.client == null or SceneManager.current._loading:
 		await get_tree().process_frame
 	await get_tree().create_timer(float(a[1])).timeout

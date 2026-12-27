@@ -15,9 +15,9 @@
 - `python tools/gd.py [--limit N] [--shot] -- res://scena.tscn -- argomenti`: avvia una scena; `--shot` apre la finestra, serve per le immagini.
 - `tests/play_flow.tscn`: gioca attraverso l'interfaccia con tasti, clic e tocchi. Una finestra alla volta: chi perde il fuoco perde i tasti premuti.
 - `tests/cloud_mock.py`: copia locale di Supabase usata da `friends_flow.py` e `account_flow.py`. Avvia anche il punto di appoggio locale (`relay/local.mjs`). Se cambia un file in `backend/sql/`, cambiare anche questa. Le altre prove non raggiungono mai Supabase, tranne `cloud_abuse.py` e le opzioni `--live`.
-- `python tests/friends_flow.py --open --blocked`: partite tra reti che rifiutano il collegamento diretto; con `--no-relay` devono fallire. `python tests/web_serve.py`: il gioco nel browser con i servizi locali.
+- `python tests/friends_flow.py --open --blocked`: partite tra reti che rifiutano il collegamento diretto; con `--no-relay` devono fallire. Con `--mobile=b` il giocatore B è su una rete mobile simulata (`tests/carrier.py`): deve entrare anche con `--no-relay`; `--mobile=a` è chi ospita, `--near` dà porte vicine tra loro invece che a caso. `python tests/web_serve.py`: il gioco nel browser con i servizi locali.
 - `tests/visual_screens.tscn`, `tests/visual_creatures.tscn`: immagini in `tests/output/`.
-- `tests/spikes.tscn` (picchi della simulazione), `tests/perf.tscn` (fotogrammi), `tests/growth.tscn` (velocità di crescita).
+- `tests/spikes.tscn` (picchi della simulazione), `tests/perf.tscn` (fotogrammi), `tests/growth.tscn` (durata dei mondi: il pilota 2 esplora e va alle sfide), `tests/spread.tscn` (quanta vita e quanto cibo si vedono, quanto sono lontane le sfide).
 - `python tests/run_all.py unit3 sea`: solo i gruppi indicati. `python tests/worlds.py`: stesso mondo su motori diversi. `tests/quit.tscn`: uscita pulita.
 - `TestKit.veteran(mondo)` (`tests/kit.gd`): profilo e corpo adatti a un mondo avanzato.
 - Con `--live` ogni prova crea account veri: al massimo 12 registrazioni all'ora per rete, e un giro interrotto li lascia nel database.

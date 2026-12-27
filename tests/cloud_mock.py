@@ -5,6 +5,7 @@ rooms, accounts, tokens, tries = {}, {}, {}, {}
 ties = {}                        # (chi chiede, chi riceve) -> accettata
 lock = threading.RLock()
 blocked = False
+carrier = None      # rete mobile simulata (tests/carrier.py)
 LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 calls = []                       # nomi delle funzioni chiamate, in ordine
 sha = lambda s: hashlib.sha256(s.encode()).hexdigest()
@@ -55,6 +56,15 @@ def room_leave(b):
     return {"ok": True}
 
 
+def apart(a, h):
+    """Due reti mobili senza altre strade: la partita non viene proposta."""
+    ip = lambda x: str(x.get("pub", "")).split(":")[0]
+    return a.get("sym") is True and h.get("sym") is True and ip(a) != ip(h) and not h.get("upnp") and not (h.get("v6") and a.get("v6")) and not (h.get("relay") and a.get("relay"))
+
+
+def net(b): return {"ok": True, "relay": ""}
+
+
 def play(b):
     if not re.fullmatch("[0-9a-f]{32}", b["p_peer"]) or not small(b["p_addr"], 1500) or not small(b["p_info"], 800): return bad("ERR_INPUT")
     skip = (b["p_skip"] or [])[:8]
@@ -66,7 +76,7 @@ def play(b):
             n = max(num(r["info"].get("n"), 1), 1)
             coming = sum(time.time() - t < 6 for t, _ in r["guests"].values())
             if r["info"].get("public") is True and r["version"] == b["p_version"] and r["host"] != b["p_peer"] and code not in skip \
-                    and n + coming < min(num(r["info"].get("max"), 8), 16) and (r["fails"] < 3 or n > 1):
+                    and n + coming < min(num(r["info"].get("max"), 8), 16) and (r["fails"] < 3 or n > 1) and not apart(b["p_addr"], r["addr"]):
                 found.append((-min(n, 2), r["fails"], r["born"], code))
         if found:
             code = min(found)[3]; r = rooms[code]
@@ -232,7 +242,7 @@ def friend_set(b):
     return {"ok": True} if gone else bad("ERR_NO_REQUEST")
 
 
-FUNCS = {"mv_room_enter": room_enter, "mv_room_beat": room_beat, "mv_room_leave": room_leave, "mv_play": play, "mv_acc_register": register, "mv_acc_login": login,
+FUNCS = {"mv_room_enter": room_enter, "mv_room_beat": room_beat, "mv_room_leave": room_leave, "mv_net": net, "mv_play": play, "mv_acc_register": register, "mv_acc_login": login,
          "mv_acc_recover": recover, "mv_acc_load": load, "mv_acc_save": save, "mv_acc_logout": logout, "mv_acc_delete": delete, "mv_board": board, "mv_friends": friends, "mv_friend_add": friend_add, "mv_friend_set": friend_set}
 
 
@@ -244,6 +254,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             calls.append(name)
             res = json.loads(json.dumps(FUNCS[name](body)))
             for a in ([res["host"]["addr"]] if "host" in res else []) + res.get("guests", []):
+                if carrier: carrier.translate(body["p_addr"], a)
                 if blocked: a.update(pub="192.0.2.1:24560", lan=["192.0.2.2:24560"], v6="", upnp="")      # indirizzi che non rispondono mai
             out = json.dumps(res).encode()
         self.send_response(200)
@@ -272,10 +283,11 @@ def start_relay():
     return "ws://127.0.0.1:" + p.stdout.readline().split()[1]
 
 
-def start(no_direct=False, relay=True):
-    """no_direct: due reti che rifiutano ogni collegamento diretto. relay: con il punto di appoggio."""
-    global blocked
-    blocked = no_direct
+def start(no_direct=False, relay=True, mobile=None):
+    """no_direct: due reti che rifiutano ogni collegamento diretto. relay: con il punto di appoggio.
+    mobile: una rete mobile simulata (Carrier) tra due gruppi di giocatori."""
+    global blocked, carrier
+    blocked, carrier = no_direct, mobile
     web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=web.serve_forever, daemon=True).start()
     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); udp.bind(("127.0.0.1", 0))

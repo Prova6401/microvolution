@@ -14,3 +14,31 @@ static func veteran(stage: int, build: String = "hunter", seed_value: int = 77) 
 	bp.name = "Primordia"
 	var res: Dictionary = await AccountManager.save_creature(bp, true)
 	return str(res.get("error", ""))
+
+
+## Tutto ciò che serve per passare al mondo successivo, tranne la taglia. leave: quante sfide lasciare da superare.
+static func travelled(c: SimCreature, world: WorldDef, leave: int = 0) -> void:
+	for id: String in world.regions():
+		c.path.b[id] = true
+	var path: Dictionary = Catalog.stage(world.stage).path
+	c.path.z = maxi(int(c.path.z), int(path.zones))
+	c.path.g = int(path.games) - leave
+
+
+## La direzione voluta, girando attorno agli scogli come farebbe chiunque li veda.
+static func around_rocks(sim: SimWorld, c: SimCreature, dir: Vector2) -> Vector2:
+	var best := dir
+	for i in 7:
+		var way := dir.rotated((1 if i % 2 == 0 else -1) * (i + 1) / 2 * 0.45)
+		var free := true
+		for r in sim.world.rocks_near(c.pos()):
+			var rel: Vector2 = sim.world.rocks[r].pos - c.pos()
+			var reach: float = float(sim.world.rocks[r].r) + c.radius() + 14.0
+			var ahead := rel.dot(way)
+			if ahead > 0.0 and rel.length() < reach + c.radius() * 2.0 + 160.0 and absf(rel.cross(way)) < reach:
+				free = false
+				break
+		if free:
+			return way
+		best = way
+	return best

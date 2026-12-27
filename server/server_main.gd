@@ -53,8 +53,8 @@ func _ready() -> void:
 	add_child(game)
 	game.log_line.connect(_log)
 	game.setup(mux, bridge, {
-		"seed": int(_env("MV_SEED", str(randi() % 100000))), "biome": _env("MV_BIOME", "surface"), "bots": int(_env("MV_BOTS", "34")), "fauna": int(_env("MV_FAUNA", "46")),
-		"max_players": int(_env("MV_MAX_PLAYERS", "16")), "tick_rate": float(_env("MV_TICK", "20")), "radius": float(_env("MV_RADIUS", "5200")),
+		"seed": int(_env("MV_SEED", str(randi() % 100000))), "biome": _env("MV_BIOME", "surface"), "bots": int(_env("MV_BOTS", str(Catalog.stage(0).bots))), "fauna": int(_env("MV_FAUNA", str(Catalog.stage(0).fauna))),
+		"max_players": int(_env("MV_MAX_PLAYERS", "16")), "tick_rate": float(_env("MV_TICK", "20")), "radius": float(_env("MV_RADIUS", str(Catalog.stage(0).radius))),
 		"dev": _env("MV_DEV", "") == "1", "mode": "ecosystem"})
 	if health_port > 0 and _http.listen(health_port, "127.0.0.1" if _env("MV_HEALTH_PUBLIC", "") == "" else "*") != OK:
 		_log("ERRORE porta health %d non disponibile" % health_port)

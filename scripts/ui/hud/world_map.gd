@@ -259,12 +259,17 @@ func _draw() -> void:
 		for i in _docks:
 			if i < w.chambers.size():
 				_dot(w.chambers[i], half, "chamber", UI.ACCENT, 17.0)
-	for id: int in client.events:
-		var e: Dictionary = client.events[id]
+	var heard := client.heard_of()
+	if not full:
+		# Sul bordo della minimappa basta la sfida più vicina: le altre si cercano sulla mappa grande.
+		var next := WorldPanels.nearest_game(client)
+		heard = heard.filter(func(e: Dictionary) -> bool: return client.around_me(e) or Vector2(e.x, e.y) == next)
+	for e: Dictionary in heard:
 		var p := Vector2(e.x, e.y)
-		if full:
+		var asleep: bool = e.get("zz", false)
+		if full and not asleep:
 			draw_arc(_at(p), float(e.r) * k, 0, TAU, 40, Color(UI.WARN, 0.75), 1.6, true)
-		_dot(p, half, GameHud.GAME_ICONS.get(str(e.type), "star"), UI.WARN if e.type != "predator" else UI.bad(), 18.0)
+		_dot(p, half, GameHud.GAME_ICONS.get(str(e.type), "star"), Color(UI.WARN if e.type != "predator" else UI.bad(), 0.85 if asleep and not full else 1.0), 26.0 if full else 18.0)
 	if not full and layer:
 		for id: int in layer.bodies:
 			var b: CreatureLayer.Body = layer.bodies[id]
@@ -339,4 +344,6 @@ func _dot(p: Vector2, half: float, icon_name: String, color: Color, s: float) ->
 		draw_arc(at, s * 0.5, 0, TAU, 20, Color(0, 0.1, 0.14, 0.8), 1.5, true)
 		return
 	draw_circle(at, s * 0.62, Color(0.01, 0.08, 0.12, 0.7))
+	if s > 24.0:
+		draw_arc(at, s * 0.62, 0, TAU, 28, Color(color, 0.8), 1.4, true)
 	draw_texture_rect(UI.icon_texture(icon_name), Rect2(at - Vector2(s, s) * 0.5, Vector2(s, s)), false, color)

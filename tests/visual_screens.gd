@@ -25,11 +25,13 @@ func _ready() -> void:
 			SettingsManager.write("touch", a.substr(6))
 		elif a.begins_with("phone="):      # telefono finto: altezza in punti, con le aree coperte di un iPhone in orizzontale
 			var points := float(a.substr(6))
-			SettingsManager.pretend = {"points": points, "safe": [59, 0, 59, 21] if points < 600.0 else [0, 0, 0, 20]}
+			SettingsManager.pretend = {"points": points, "system": "ios", "safe": [0, 0, 0, 0] if "nosafe" in OS.get_cmdline_user_args() else ([59, 0, 59, 21] if points < 600.0 else [0, 0, 0, 20])}
 			SettingsManager.write("touch", "on")
 			get_window().mode = Window.MODE_WINDOWED
 			get_window().size = Vector2i(1704, 786) if points < 600.0 else Vector2i(1180, 820)
 			SettingsManager.apply_scale()
+		elif a == "nosafe":      # il telefono non dichiara la tacca
+			pass
 		elif a.begins_with("keyboard="):   # tastiera del telefono aperta, altezza in unità; il cursore va nel primo campo
 			keyboard = float(a.substr(9))
 		elif a.begins_with("lang="):
@@ -106,7 +108,7 @@ func shot_sea(arg: String) -> void:
 		await get_tree().create_timer(1.2).timeout
 	if stage > 0:
 		mark("corpo: %s" % await TestKit.veteran(stage))
-	SceneManager.go("world", {"offline": {"biome": parts[1], "seed": 4242, "bots": 34, "stage": stage}})
+	SceneManager.go("world", {"offline": {"biome": parts[1], "seed": 4242, "bots": 10, "stage": stage}})
 	await get_tree().create_timer(1.0).timeout
 	var w: WorldScreen = SceneManager.current
 	while w._loading or w.client == null:
@@ -183,7 +185,7 @@ func shot_world(arg: String) -> void:
 	var parts := arg.split(",")
 	var biome := parts[0] if parts[0] != "" else "surface"
 	SceneManager._busy = false
-	var args := {"offline": {"biome": biome, "seed": 4242, "bots": 34}}
+	var args := {"offline": {"biome": biome, "seed": 4242, "bots": 10}}
 	if parts.has("sandbox"):
 		args = {"sandbox": true, "blueprint": AccountManager.active_creature().blueprint}
 	if parts.has("tutorial"):
@@ -276,6 +278,19 @@ func shot_world(arg: String) -> void:
 		w.close_panel()
 		get_tree().process_frame.disconnect(hold)
 		NetworkManager.kind = NetworkManager.Kind.OFFLINE
+	if parts.has("path"):      # a metà del cammino verso il mondo successivo
+		var here: SimWorld = NetworkManager.server.sims[w.client.stage]
+		for id: String in here.world.regions().slice(0, 2):
+			me.path.b[id] = true
+		me.path.z = 9
+		me.path.g = 1
+		here._tell_path(me)
+		await snap("world_path_hud", 1.2)
+		w.open_panel("passage")
+		await snap("world_path", 0.7)
+		w.close_panel()
+		me.mass = float(here.rules.ascend) / here.world.scale * 1.02
+		await snap("world_path_ready", 3.2)
 	for p: String in ["map", "pause", "missions", "party", "settings"]:
 		if parts.has(p):
 			w.open_panel(p)

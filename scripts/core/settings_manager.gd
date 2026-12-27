@@ -5,7 +5,7 @@ signal changed(key: String)
 
 const PATH := "user://settings.cfg"
 const DEFAULTS := {
-	"language": "", "backend_url": "", "region": "", "room_code": "", "room_coop": true, "upnp": true, "open_game": true,
+	"language": "", "backend_url": "", "region": "", "room_code": "", "room_coop": true, "upnp": true, "open_game": true, "lan_asked": false,
 	"vol_master": 0.85, "vol_music": 0.6, "vol_ambience": 0.7, "vol_sfx": 0.8, "vol_ui": 0.7, "mute_unfocused": true,
 	"quality": "auto", "q_particles": 1.0, "q_water": 2, "q_glass": 2, "q_creatures": 1.0, "q_flora": 1.0, "render_scale": 1.0, "fps_cap": 0, "vsync": true, "window": "windowed",
 	"text_scale": 1.0, "hud_scale": 1.0, "high_contrast": false, "reduced_motion": false, "reduced_particles": false, "reduced_glow": false, "color_mode": "default",
@@ -170,21 +170,45 @@ func _height(px: Vector2) -> float:
 	return clampf(float(pretend.get("points", points)) * 1.18, 420.0, 760.0)
 
 
-## Bordi coperti dalla tacca, dagli angoli tondi o dalla barra in basso.
+## Bordi coperti dalla tacca, dal foro della fotocamera, dagli angoli tondi o dalla barra in basso.
 func _read_safe() -> void:
 	var out := Vector4.ZERO
 	var px := _window()
+	var unit := _height(px) / px.y
+	var system := str(pretend.get("system", "ios" if OS.has_feature("ios") else "android"))
 	if pretend.has("safe"):
 		var e: Array = pretend.safe
-		out = Vector4(e[0], e[1], e[2], e[3]) * 1.18
+		out = safe_edges(Vector4(e[0], e[1], e[2], e[3]), px.x / px.y, system) * 1.18
 	elif OS.has_feature("mobile") and not OS.has_feature("web") and uses_touch():
+		var said := Vector4.ZERO
 		var r := DisplayServer.get_display_safe_area()
 		if r.size.x > 0 and r.size.y > 0:
-			out = Vector4(r.position.x, r.position.y, px.x - r.end.x, px.y - r.end.y).max(Vector4.ZERO) * (_height(px) / px.y)
+			said = Vector4(r.position.x, r.position.y, px.x - r.end.x, px.y - r.end.y).max(Vector4.ZERO)
+		for hole: Rect2 in DisplayServer.get_display_cutouts():
+			if hole.size.x <= 0.0 or hole.size.x > px.x * 0.3:
+				continue
+			if hole.get_center().x < px.x * 0.2:
+				said.x = maxf(said.x, hole.end.x)
+			elif hole.get_center().x > px.x * 0.8:
+				said.z = maxf(said.z, px.x - hole.position.x)
+		out = safe_edges(said * unit / 1.18, px.x / px.y, system) * 1.18
 	if not out.is_equal_approx(UI.safe):
 		UI.safe = out
 		for c: Node in get_tree().get_nodes_in_group("safe_area"):
 			UI.fit_safe(c)
+
+
+## Bordi da rispettare, in punti (sinistra, sopra, destra, sotto), partendo da ciò che dichiara il telefono. Non basta da solo:
+## su iPhone il motore può rispondere "nessun bordo" anche con la Dynamic Island. Uno schermo così allungato ha sempre una
+## tacca, un foro o almeno gli angoli tondi.
+static func safe_edges(said: Vector4, aspect: float, system: String) -> Vector4:
+	if aspect < 1.9:
+		return said.max(Vector4(0, 0, 0, 20)) if system == "ios" and aspect < 1.7 else said      # iPad: la barra in basso
+	if system == "ios":
+		return said.max(Vector4(0, 0, 0, 21)) if minf(said.x, said.z) >= 40.0 else Vector4(62, maxf(said.y, 0.0), 62, 21)
+	if maxf(said.x, said.z) < 8.0:
+		return said.max(Vector4(42, 0, 42, 0))      # foro non dichiarato: non si sa da che parte sia
+	return Vector4(maxf(said.x + (6.0 if said.x > 8.0 else 0.0), 18.0), said.y, maxf(said.z + (6.0 if said.z > 8.0 else 0.0), 18.0), said.w)
 
 
 func uses_touch() -> bool:

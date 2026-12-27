@@ -150,7 +150,8 @@ export function createApp(options = {}) {
     const a = db.get('SELECT * FROM accounts WHERE id = ?', account);
     if (!a) throw new GameError('ERR_ACCOUNT', 404);
     const c = own(account, creatureId ?? a.active_creature);
-    return { account, name: a.username, level: levelFromXp(a.xp), blueprint: JSON.parse(c.blueprint), owned: [...eco.owned(account)], discovered: eco.discovered(account) };
+    return { account, name: a.username, level: levelFromXp(a.xp), blueprint: JSON.parse(c.blueprint), owned: [...eco.owned(account)], discovered: eco.discovered(account),
+      stats: Object.fromEntries(db.all('SELECT stat, value FROM stats WHERE account_id = ?', account).map((r) => [r.stat, r.value])) };
   };
   const internal = {
     'POST /internal/servers/heartbeat': (b) => { soc.heartbeat(b); return {}; },

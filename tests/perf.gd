@@ -29,7 +29,7 @@ func _ready() -> void:
 	if stage > 0:
 		print("corpo: ", await TestKit.veteran(stage))
 	SettingsManager.write("quality", profiles[0])
-	SceneManager.go("world", {"offline": {"biome": biome, "seed": 4242, "bots": 34, "stage": stage}})
+	SceneManager.go("world", {"offline": {"biome": biome, "seed": 4242, "bots": 10, "stage": stage}})
 	var end := Time.get_ticks_msec() + 25000
 	while (SceneManager.current_id != "world" or SceneManager.current.client == null or SceneManager.current._loading) and Time.get_ticks_msec() < end:
 		await get_tree().process_frame

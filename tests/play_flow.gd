@@ -370,7 +370,7 @@ func run_match() -> bool:
 	SettingsManager.write("move_mode", "keys")      # il cursore reale di chi usa il PC non deve guidare la creatura
 	AccountManager.create_local("Nilo")
 	AccountManager.save_creature(Blueprint.default_creature("Primordia"), true)
-	SceneManager.go("world", {"offline": {"bots": 16, "difficulty": 0.6, "biome": "surface"}, "tutorial": true})
+	SceneManager.go("world", {"offline": {"bots": 6, "difficulty": 0.6, "biome": "surface"}, "tutorial": true})
 	if not check("ingresso nel mondo", await enter_world()):
 		return false
 	var w := world()
@@ -512,6 +512,29 @@ func _modal_text() -> String:
 	return " | ".join(out)
 
 
+## Abbastanza grandi ma senza aver esplorato: non si passa, il gioco dice che cosa manca e porta alla regione più vicina.
+func passage_blocks() -> void:
+	var w := world()
+	var c := w.client
+	me().mass = float(Catalog.stage(0).ascend) * 1.01
+	check("la taglia da sola non basta e il gioco lo dice", await until(func() -> bool: return w._told_ready, 6.0) and w._swell < 0.0 and me().ascend_at < 0.0, c.shown_mass())
+	await snap("passage_blocked")
+	var at := w._hud.passage.bubble.get_global_rect().get_center()
+	await mouse(at)
+	await mouse(at, true)
+	await mouse(at, false)
+	check("la bolla apre l'elenco di ciò che manca", await until(func() -> bool: return w.panel_id == "passage", 3.0))
+	await pause(0.5)
+	await snap("passage")
+	var missing := c.world.regions().filter(func(id: String) -> bool: return not c.path.b.has(id))
+	await click("BIOME_" + str(missing[0]).to_upper())
+	check("toccando una regione la si segna sulla mappa", w.panel_id == "" and w._waypoint != Vector2.INF and c.world.biome_at(w._waypoint) == missing[0], w._waypoint)
+	w._set_waypoint(Vector2.INF)
+	var games := int(c.path.g)
+	NetworkManager.server.world_at(0).trial(me())
+	check("una sfida superata si vede subito e resta nel profilo", await until(func() -> bool: return int(c.path.g) == games + 1 and float(AccountManager.profile.get("stats", {}).get("w0_games", 0.0)) >= 1.0, 4.0), AccountManager.profile.get("stats", {}).get("w0_games"))
+
+
 ## Porta la creatura alla soglia, mangia l'ultimo boccone, e attraversa la metamorfosi come farebbe una persona:
 ## l'editor si apre da solo, il corpo vecchio non passa, si usa l'evoluzione suggerita e si conferma.
 func metamorphose(to: int, first: bool = false) -> bool:
@@ -520,7 +543,10 @@ func metamorphose(to: int, first: bool = false) -> bool:
 	var from := Catalog.stage(to - 1)
 	me().protect_until = INF
 	me().health = me().stats.max_health(me().mass)
-	me().mass = float(from.ascend) / float(from.scale) * 0.9985
+	if first:
+		await passage_blocks()
+	TestKit.travelled(me(), NetworkManager.server.world_at(to - 1).world)
+	me().mass = float(from.ascend) / float(from.scale) * 0.9996
 	await pause(0.5)
 	if not check("mangiando si supera il limite: %s" % Catalog.stage(to).id, await graze(func() -> bool: return w._swell >= 0.0, 40.0), "massa %.1f" % c.my_mass):
 		return false
@@ -621,7 +647,9 @@ func run_sea() -> bool:
 	await click("RESPAWN")
 	var last := Catalog.stages.size() - 1
 	check("si rinasce nello stesso mondo", await until(func() -> bool: return c.phase == GameClient.Phase.PLAYING and w.controls.enabled and me().health > 0.0, 5.0) and c.stage == last and c.shown_mass() >= float(Catalog.stage(last - 1).ascend) * 0.95, "stadio %d, massa %.0f" % [c.stage, c.shown_mass()])
-	await pause(0.4)
+	me().mass *= 1.5
+	var size_then := me().mass * c.world.scale
+	await pause(2.6)
 	await key(KEY_ESCAPE)
 	await click("LEAVE_MATCH")
 	await screen_is("menu")
@@ -630,6 +658,7 @@ func run_sea() -> bool:
 	check("una sola stirpe, una forma per stadio", Progression.lines(AccountManager.profile.creatures) == 1 and AccountManager.profile.creatures.size() == Catalog.stages.size(), AccountManager.profile.creatures.size())
 	check("ora si può cominciare direttamente dall'oceano", await press_play("STAGE_OCEAN") and world().client.stage == last, world().client.stage if world() and world().client else -1)
 	check("un solo mondo attivo", NetworkManager.server.sims.size() == 1)
+	check("si riparte dalla taglia di prima", absf(world().client.shown_mass() / size_then - 1.0) < 0.06, "%.0f → %.0f" % [size_then, world().client.shown_mass()])
 	return true
 
 
@@ -734,7 +763,7 @@ func _button(id: String) -> Vector2:
 
 
 func run_touch() -> bool:
-	SettingsManager.pretend = {"points": 393.0, "safe": [59, 0, 59, 21]}
+	SettingsManager.pretend = {"points": 393.0, "system": "ios", "safe": [59, 0, 59, 21]}
 	SettingsManager.write("touch", "on")
 	get_window().mode = Window.MODE_WINDOWED
 	get_window().size = Vector2i(1704, 786)
@@ -749,7 +778,7 @@ func run_touch() -> bool:
 	for nav: String in ["NAV_CREATURES", "NAV_MISSIONS", "NAV_SETTINGS", "NAV_PLAY"]:
 		await tap_on(nav)
 		check("si apre " + nav, SceneManager.current._nav.values().any(func(n: BaseButton) -> bool: return n.button_pressed and n.accessibility_name == tr(nav)))
-	SceneManager.go("world", {"offline": {"bots": 10, "seed": 4242, "difficulty": 0.3}})
+	SceneManager.go("world", {"offline": {"bots": 5, "seed": 4242, "difficulty": 0.3}})
 	if not check("ingresso nel mondo", await enter_world()):
 		return false
 	var w := world()
@@ -950,9 +979,11 @@ func sign_in(player: String) -> bool:
 	return true
 
 
-func roam(seconds: float) -> void:
+## Nuota verso il cibo. Con hungry non si ferma finché non ha mangiato qualcosa, al massimo mezzo minuto: il cibo è raro.
+func roam(seconds: float, hungry: bool = false) -> void:
 	var end := Time.get_ticks_msec() + int(seconds * 1000)
-	while Time.get_ticks_msec() < end and world() and world().client and world().client.phase == GameClient.Phase.PLAYING:
+	var limit := Time.get_ticks_msec() + 30000
+	while (Time.get_ticks_msec() < end or (hungry and Time.get_ticks_msec() < limit and world() and world().client and world().client.my_mass <= 10.0)) and world() and world().client and world().client.phase == GameClient.Phase.PLAYING:
 		steer(food_dir(world().client))
 		await get_tree().process_frame
 	halt()
@@ -996,7 +1027,7 @@ func run_online_a() -> bool:
 	check("ruota di comunicazione aperta", w._wheel.visible)
 	w._wheel._index = 1
 	await key(KEY_C, false)
-	await roam(5.0)
+	await roam(5.0, true)
 	await snap("match")
 	share("a_played", c.my_mass)
 	check("crescita online", c.my_mass > 10.0 and c.my_xp > 0.0, "massa %.1f, xp %.0f" % [c.my_mass, c.my_xp])
@@ -1185,7 +1216,8 @@ func run_crossing_a() -> bool:
 	check("l'amico è arrivato", await until(func() -> bool: return mates_in(c) == 1, 60.0))
 	var guest: Session = NetworkManager.server.sessions.values().filter(func(s: Session) -> bool: return s.creature != me())[0]
 	guest.creature.protect_until = INF
-	guest.creature.mass = float(Catalog.stage(0).ascend) - 0.4
+	TestKit.travelled(guest.creature, NetworkManager.server.world_at(0).world)
+	guest.creature.mass = float(Catalog.stage(0).ascend) - 0.2
 	check("l'amico passa in mare", await until(func() -> bool: return guest.stage == 1, 45.0), "massa %.1f" % guest.creature.mass)
 	check("chi ospita resta nella goccia, con due mondi vivi", c.stage == 0 and me().alive and NetworkManager.server.sims.size() == 2)
 	check("i due non sono nello stesso mondo", not c.entities.has(guest.creature.id) or c.entities[guest.creature.id].name != "Beta")

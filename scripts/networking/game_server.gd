@@ -240,6 +240,10 @@ func _hello(s: Session, msg: Dictionary) -> void:
 	s.blueprint = auth.blueprint
 	for b: String in auth.get("discovered", []):
 		s.discovered[b] = true
+	s.paths = Passage.clean_all(auth.get("paths"))
+	if config.get("mode", "") == "sandbox":
+		for p: Dictionary in s.paths:
+			p.free = true
 	s.token = Crypto.new().generate_random_bytes(18).hex_encode()
 	s.stage = _era(s.blueprint)       # un corpo vive solo nel mondo per cui è fatto
 	_spawn(s, true, float(auth.get("mass", -1.0)))
@@ -282,16 +286,25 @@ func _welcome(s: Session, resumed: bool, ascended: bool = false) -> void:
 	transport.send(s.peer, Protocol.pack_json(Protocol.WELCOME, {
 		"seed": here.world.seed_value, "biome": here.world.main_biome, "radius": here.world.radius, "stage": s.stage, "ascended": ascended, "tick": roundi(1.0 / _dt),
 		"id": s.creature.id if s.creature else 0, "token": s.token, "time": here.time, "resumed": resumed, "morph": s.morph, "sig": here.world.signature, "alive": s.phase == Session.Phase.PLAYING,
-		"seq": s.last_seq, "persistent": bridge.persistent(), "mode": config.get("mode", "ecosystem"), "events": active, "party": s.party}), true)
+		"seq": s.last_seq, "persistent": bridge.persistent(), "mode": config.get("mode", "ecosystem"), "events": active, "party": s.party, "path": Passage.told(s.creature) if s.creature else s.paths[s.stage]}), true)
 
 
 func _spawn(s: Session, near_party: bool = true, mass: float = -1.0) -> void:
 	s.creature = _sim(s).add_player(s.account, s.display, s.blueprint, s.level, s.party if near_party else "", mass)
 	s.creature.party = s.party
+	_guide(s)
 	s.peak_mass = s.creature.mass
 	s.phase = Session.Phase.PLAYING
 	s.inputs.clear()
 	s.debt = 0
+
+
+## Regioni, luoghi e sfide già fatti seguono il giocatore da una vita all'altra.
+func _guide(s: Session) -> void:
+	s.creature.path = s.paths[s.stage]
+	if not s.visited.has(s.stage):
+		s.visited[s.stage] = {}
+	s.creature.visited = s.visited[s.stage]
 
 
 static func _era(bp: Dictionary) -> int:
@@ -340,6 +353,7 @@ func _change_stage(s: Session, stage: int) -> void:
 	s.morph = -1
 	s.creature = _sim(s).adopt(old, from, s.near)
 	s.near = []
+	_guide(s)
 	s.peak_mass = s.creature.mass
 	s.forget_view()
 	_welcome(s, true, true)
@@ -365,8 +379,7 @@ func _request(s: Session, msg: Dictionary) -> void:
 				if s.phase != Session.Phase.DEAD:
 					return
 				s.stage = _era(s.blueprint)
-				var start := float(Catalog.stage(s.stage).start)
-				_spawn(s, bool(msg.get("party", false)), start + minf(s.peak_mass * 0.05, start * 1.4))
+				_spawn(s, bool(msg.get("party", false)), SimWorld.reborn(Catalog.stage(s.stage), s.peak_mass if s.stage == here.world.stage else 0.0))
 				if s.stage != here.world.stage:
 					s.forget_view()
 					_welcome(s, true)
@@ -716,7 +729,7 @@ func _dispatch_events(sim: SimWorld) -> void:
 			_:
 				var s: Session = by_creature.get(e.id)
 				if s:
-					if e.t == "docked":
+					if e.t in ["docked", "path"]:
 						_queue_commit(s)
 					_batch(batches, s, e)
 	sim.out.clear()
@@ -910,7 +923,7 @@ func _board() -> Dictionary:
 			for row: Dictionary in w.leaderboard():
 				row["st"] = stage
 				top.append(row)
-			bots += w.creatures.size() - w.players
+			bots += w.souls.bots.size()
 	top.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.m > b.m)
 	for s: Session in sessions.values():
 		if s.creature:

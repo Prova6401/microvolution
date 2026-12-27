@@ -29,7 +29,8 @@ func authenticate(hello: Dictionary) -> Dictionary:
 	if hello.get("discovered") is Array:
 		for b: Variant in (hello.discovered as Array).slice(0, 24):
 			found.append(str(b))
-	# Vita già cominciata altrove: si riprende solo tra amici, da chi ospita, o subito dopo un cambio di host.
+	# Vita già cominciata altrove: tra amici, per chi ospita o subito dopo un cambio di host si riprende com'era. In una partita
+	# aperta la taglia è solo dichiarata: vale fin dove un giocatore di quel mondo può davvero arrivare, mai oltre.
 	var mass: Variant = hello.get("mass", -1.0)
 	var st := Catalog.stage(int(res.blueprint.era))
 	var trusted := trust_mass_until < 0 or account == _own or Time.get_ticks_msec() <= trust_mass_until
@@ -38,8 +39,10 @@ func authenticate(hello: Dictionary) -> Dictionary:
 		var claim := float(mass) * float(st.scale) if mass is float or mass is int else 0.0
 		trusted = roster.any(func(r: Array) -> bool: return r[0] == name_ and claim <= float(r[1]) * 1.4 + 60.0)
 	var most := float(st.ascend) / float(st.scale) if float(st.ascend) > 0.0 else 1e12      # nell'ultimo mondo non c'è un tetto
-	res.merge({"account": account, "name": Blueprint.clean_name(str(hello.get("name", "Cell"))), "party": TEAM if coop else Protocol.team_id(hello.get("team")), "discovered": found,
-		"mass": clampf(mass, float(st.start) * 0.5, most) if trusted and (mass is float or mass is int) and mass > 0 else -1.0})
+	var claimed := float(mass) if mass is float or mass is int else -1.0
+	var room := most * 1.5 if trusted else minf(most, float(st.ascend) / float(st.scale) if float(st.ascend) > 0.0 else float(st.bot_max))
+	res.merge({"account": account, "name": Blueprint.clean_name(str(hello.get("name", "Cell"))), "party": TEAM if coop else Protocol.team_id(hello.get("team")), "discovered": found, "paths": Passage.clean_all(hello.get("paths")),
+		"mass": clampf(claimed, float(st.start) * 0.5, room) if is_finite(claimed) and claimed > 0.0 else -1.0})
 	if trusted and hello.get("carry") is Dictionary and not (hello.carry as Dictionary).is_empty():
 		res["carry"] = hello.carry
 	return res
@@ -88,7 +91,10 @@ static func clean_reward(raw: Variant, so_far: Dictionary) -> Dictionary:
 		for stat: Variant in (d.counters as Dictionary):
 			var v: Variant = d.counters[stat]
 			if stat is String and stat.length() < 32 and out.counters.size() < 48 and (v is float or v is int) and is_finite(v) and v > 0.0:
-				out.counters[stat] = minf(v, 1e6 if stat != "max_mass" else 1e14)
+				var most := 1e6 if stat != "max_mass" else 1e14
+				if stat.length() > 1 and stat[0] == "w" and stat[1].is_valid_int():      # passi verso il mondo successivo: arrivano uno alla volta
+					most = 10.0
+				out.counters[stat] = minf(v, most)
 	if d.get("discoveries") is Array:
 		for b: Variant in d.discoveries:
 			if Catalog.biomes.has(b) and not out.discoveries.has(b):

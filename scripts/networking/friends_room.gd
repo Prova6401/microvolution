@@ -6,11 +6,10 @@ extends Node
 ## Se le due reti rifiutano il collegamento diretto, o nel browser, passa dal punto di appoggio (TransportRelay).
 
 signal status(text: String)
+signal opened(link: Transport)        ## solo host: nuovo ingresso, aperto per un ospite che non riusciva a usare quello principale
 
 const TRIES := 4
 const BUSY := "BUSY"                 ## porta locale occupata nel frattempo: si riprova subito
-const RELAY_AFTER := 1200            ## ms di tentativi diretti dopo i quali si prepara anche il punto di appoggio
-const DIRECT_MAX := 4000             ## se il punto di appoggio è pronto, dopo questo tempo si smette di cercare la strada diretta
 
 var code := ""
 var role := ""                      ## "", "host", "guest"
@@ -33,7 +32,13 @@ var _stun_timer := 0.0
 var _busy := false
 var asleep := false                 ## telefono in pausa: la stanza passa a chi continua a giocare
 var _closed := false
-static var _hard_until := 0         ## da poco la strada diretta non ha funzionato: fino ad allora si va subito al punto di appoggio
+var missed := 0                     ## partite trovate ma irraggiungibili prima di aprirne una propria
+var _finder: HostFinder
+var _fan: PortFan                   ## solo host su rete mobile: passaggi aperti verso un ospite
+var _fan_until := 0
+var _knocks := []                   ## solo host: ospiti su rete mobile a cui si sta bussando
+var _helped := {}                   ## indirizzo dell'ospite -> istante dell'ultimo aiuto
+var _greet := []                    ## [ingresso, indirizzo dell'ospite, fino a quando]
 var _spare := ""                    ## punto di ritrovo della successione, tenuto aperto ancora un po' per chi arriva tardi
 var _spare_until := 0
 
@@ -115,14 +120,19 @@ func play(player: String, info: Dictionary, skip: Array = []) -> Dictionary:
 			return got
 		if got.error != BUSY:
 			avoid.append(code)
+			missed += 1
 	return {"ok": false, "error": "ERR_FRIENDS_NAT"}
 
 
 ## Porta libera e indirizzi con cui gli altri ci vedono. false se nel frattempo si è annullato.
 func _locate() -> bool:
-	if OS.has_feature("web"):      # il browser non può ricevere collegamenti: solo punto di appoggio
+	if OS.has_feature("web"):
+		await Cloud.learn(self)
+		# Il browser non può ricevere collegamenti: solo punto di appoggio.
 		_addr = {"pub": "", "sym": true, "lan": [], "v6": "", "relay": TransportRelay.room_of(_key)}
 		return not _closed
+	await LocalNet.ask(get_tree())
+	await Cloud.learn(self)
 	for attempt in 4:
 		port = NatProbe.free_port(int(_cfg.port) if attempt < 2 else 0)
 		_addr = await NatProbe.discover(get_tree(), port, _cfg.stun)
@@ -131,6 +141,7 @@ func _locate() -> bool:
 	_addr.erase("busy")
 	_stun = _addr.stun
 	_addr.erase("stun")
+	_addr["fan"] = 1      # sa cercare i passaggi tra una rete mobile e una di casa
 	if TransportRelay.service() != "":
 		_addr["relay"] = TransportRelay.room_of(_key)
 	return not _closed
@@ -151,7 +162,7 @@ func _take(res: Dictionary, player: String, patience: float) -> Dictionary:
 				await _rpc_call("mv_room_leave", {"p_code": code, "p_peer": _peer})
 				return {"ok": false, "error": BUSY}
 			links.append(_listen)
-			if not OS.has_environment("MV_NO_UPNP") and SettingsManager.read("upnp"):
+			if PortOpener.possible() and SettingsManager.read("upnp"):
 				_opener = PortOpener.new()
 				_opener.open(port)
 		if TransportRelay.service() != "":
@@ -161,81 +172,17 @@ func _take(res: Dictionary, player: String, patience: float) -> Dictionary:
 		return {"ok": true, "role": "host", "links": links}
 	host_name = Blueprint.clean_name(str(res.host.get("name", "")))
 	status.emit("FR_CONNECT")
-	var info: Dictionary = res.host.info if res.host.get("info") is Dictionary else {}
-	var room: Variant = (res.host.addr as Dictionary).get("relay", "") if res.host.get("addr") is Dictionary else ""
-	var can_relay := TransportRelay.service() != "" and TransportRelay.is_room(room)
-	var relay: TransportRelay = null
-	var start := Time.get_ticks_msec()
-	var hurry: bool = start < _hard_until or (_addr.get("sym", false) and can_relay and res.host.addr.get("sym", false) and str(res.host.addr.get("upnp", "")) == "" and str(_addr.get("v6", "")) == "")
-	if hurry and can_relay:
-		relay = TransportRelay.join(room)
-	var settled := func() -> bool: return relay != null and relay.status() == 1 and Time.get_ticks_msec() - start > (400 if hurry else DIRECT_MAX)
-	for target: Array in _candidates(res.host.addr, patience) if not OS.has_feature("web") else []:
-		if settled.call():
-			break
-		var url := "enet://%s?local=%d" % [target[0], port]
-		var t := TransportPeer.connect_url(url)
-		if t == null:
-			if relay:
-				relay.close()
-			return {"ok": false, "error": BUSY}
-		var end := Time.get_ticks_msec() + int(float(target[1]) * 1000.0)
-		while t.status() == 0 and Time.get_ticks_msec() < end and not _closed and not settled.call():
-			t.poll()
-			if relay:
-				relay.poll()
-			elif can_relay and Time.get_ticks_msec() - start > RELAY_AFTER:
-				relay = TransportRelay.join(room)
-			await get_tree().process_frame
-		if _closed or t.status() == 1:
-			if relay:
-				relay.close()
-			if _closed:
-				t.close()
-				return {"ok": false, "error": "CANCEL"}
-			role = "guest"
-			_hard_until = 0
-			return {"ok": true, "role": "guest", "transport": t, "url": url, "info": info}
-		t.close()
-	if not can_relay:
-		return {"ok": false, "error": "ERR_FRIENDS_NAT"}
-	if relay == null:
-		relay = TransportRelay.join(room)
-	while relay.status() == 0 and not _closed:
-		relay.poll()
-		await get_tree().process_frame
-	if _closed or relay.status() == 2:
-		relay.close()
-		return {"ok": false, "error": "CANCEL" if _closed else ("ERR_RELAY_SPENT" if relay.why == TransportRelay.Why.SPENT else "ERR_FRIENDS_NAT")}
-	role = "guest"
-	_hard_until = Time.get_ticks_msec() + 600000
-	return {"ok": true, "role": "guest", "transport": relay, "url": "relay://" + str(room), "info": info}
+	_finder = HostFinder.new(get_tree(), _addr, port, res.host.addr if res.host.get("addr") is Dictionary else {})
+	var got := await _finder.run(patience, func(key: String) -> void: status.emit(key))
+	if got.ok:
+		role = "guest"
+		got.merge({"role": "guest", "info": res.host.info if res.host.get("info") is Dictionary else {}})
+	return got
 
 
 ## Chi può giocare insieme: resta uguale tra versioni che si capiscono, cambia con le regole o con il formato di rete.
 static func _version() -> String:
 	return "%s-%d" % [Catalog.balance.net.meets, Protocol.VERSION]
-
-
-## Indirizzi da provare, in ordine, con il tempo concesso a ciascuno.
-func _candidates(host: Dictionary, patience: float) -> Array:
-	var out := []
-	var pub := str(host.get("pub", ""))
-	var same_net := pub != "" and pub.get_slice(":", 0) == str(_addr.pub).get_slice(":", 0)
-	var lan := []
-	for a: Variant in (host.get("lan", []) as Array).slice(0, 4) if host.get("lan") is Array else []:
-		if _is_address(str(a)):
-			lan.append([str(a), 1.6])
-	var wan := []
-	for a: String in [str(host.get("upnp", "")), pub]:
-		if _is_address(a) and not wan.any(func(x: Array) -> bool: return x[0] == a):
-			wan.append([a, patience])
-	# IPv6 solo se ce l'hanno entrambi: è la strada più diretta tra due reti diverse.
-	var six := str(host.get("v6", ""))
-	if _is_address(six) and str(_addr.get("v6", "")) != "":
-		wan.push_front([six, 2.5])
-	out = lan + wan if same_net or pub == "" else wan + lan
-	return out
 
 
 static func _is_address(a: String) -> bool:
@@ -254,6 +201,7 @@ func _process(delta: float) -> void:
 		_stun_timer = 15.0
 		for s: String in _stun:
 			_listen.punch(s, NatProbe.request(Crypto.new().generate_random_bytes(12)))
+	_squeeze()
 	_timer -= delta
 	if _timer <= 0.0 and not _busy:
 		_timer = float(_cfg.beat_s)
@@ -308,7 +256,47 @@ func _beat() -> void:
 		for a: String in [str(g.get("pub", "")), str(g.get("v6", ""))] + (g.get("lan", []) as Array).map(func(x: Variant) -> String: return str(x)):
 			if _is_address(a):
 				_listen.punch(a, PackedByteArray([0]))
+		_help(g)
 	_busy = false
+
+
+## Un ospite che da solo non può passare: una delle due reti, la sua o la nostra, cambia porta a ogni destinazione.
+func _help(guest: Dictionary) -> void:
+	var pub := str(guest.get("pub", ""))
+	var now := Time.get_ticks_msec()
+	if now - int(_helped.get(pub, -60000)) < 20000 or not _is_address(pub) or pub.begins_with("["):
+		return
+	match HostFinder.way_to(_addr, guest):
+		HostFinder.Way.FAN:
+			if _fan == null:      # una alla volta: sono molte porte
+				_helped[pub] = now
+				_fan = PortFan.open(pub)
+				_fan_until = now + PortFan.LAST + 2500
+		HostFinder.Way.KNOCK:
+			if _knocks.size() < 6:
+				_helped[pub] = now
+				_knocks.append(PortFan.Knock.new(pub, guest.get("seen", [])))
+
+
+func _squeeze() -> void:
+	if _listen == null:
+		return
+	var send := func(ip: String, p: int) -> void: _listen.punch("%s:%d" % [ip, p], PackedByteArray(PortFan.HELLO))
+	_knocks = _knocks.filter(func(k: PortFan.Knock) -> bool: return k.step(send))
+	if _fan:
+		var found := _fan.poll()
+		if found > 0 or Time.get_ticks_msec() > _fan_until:
+			var guest := "%s:%d" % [_fan.ip, _fan._port]
+			_fan.close()
+			_fan = null
+			var link := TransportPeer.listen_enet(found, 2) if found > 0 else null
+			if link:
+				opened.emit(link)
+				_greet.append([link, guest, Time.get_ticks_msec() + 3000])
+	if Engine.get_process_frames() % 12 == 0:
+		_greet = _greet.filter(func(g: Array) -> bool:
+			(g[0] as TransportPeer).punch(g[1], PackedByteArray(PortFan.HELLO))
+			return Time.get_ticks_msec() < g[2])
 
 
 ## Chiude la stanza. L'attesa serve solo a togliersi subito dalla rubrica.
@@ -317,6 +305,13 @@ func leave() -> void:
 	var was := role
 	role = ""
 	_listen = null
+	_knocks.clear()
+	_greet.clear()
+	if _fan:
+		_fan.close()
+		_fan = null
+	if _finder:
+		_finder.stopped = true
 	if _opener:
 		_opener.close_later()
 		_opener = null

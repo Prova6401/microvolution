@@ -1,5 +1,5 @@
 {
-  "interval": [24, 42], "first": 18, "max_active": 3, "game_share": 0.45,
+  "per_zone": 0.06, "count": [5, 22], "wait_s": [280, 560], "every_s": [6, 16], "wake": 1.7, "approach_s": 12, "game_share": 0.45,
   "everywhere": ["magnets", "gifts", "goldrush", "feast", "whalefall", "vortex"],
   "games": ["golden", "rings", "king", "frenzy", "siege"],
   "types": {
@@ -27,7 +27,6 @@
   "places": [1.0, 0.6, 0.35],
   "portion": 0.09,
   "boosts": {
-    "every_s": [7, 13], "near": 4,
     "magnet": { "weight": 3.0, "s": 12, "reach": 0.46, "per_tick": 5 },
     "double": { "weight": 2.0, "s": 15, "times": 2.0 },
     "turbo":  { "weight": 2.0, "s": 9, "speed": 1.42 },

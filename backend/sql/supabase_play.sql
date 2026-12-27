@@ -24,6 +24,10 @@ begin
         (select count(*) from mv.guests g where g.code = q.code and g.seen > now() - interval '6 seconds') as coming) c
       where q.info ->> 'public' = 'true' and q.version = p_version and q.host_token <> p_peer and q.code <> all (v_skip)
         and c.n + c.coming < c.seats and (q.fails < 3 or c.n > 1)
+        -- Due reti che cambiano porta a ogni destinazione (dati mobili) si raggiungono solo per altre strade: inutile proporle.
+        and not (coalesce(p_addr ->> 'sym', '') = 'true' and coalesce(q.addr ->> 'sym', '') = 'true'
+          and split_part(coalesce(q.addr ->> 'pub', ''), ':', 1) <> split_part(coalesce(p_addr ->> 'pub', ''), ':', 1) and coalesce(q.addr ->> 'upnp', '') = ''
+          and (coalesce(q.addr ->> 'v6', '') = '' or coalesce(p_addr ->> 'v6', '') = '') and (coalesce(q.addr ->> 'relay', '') = '' or coalesce(p_addr ->> 'relay', '') = ''))
       order by least(c.n, 2) desc, q.fails, q.created limit 1;
     if r.code is not null then
       insert into mv.guests (code, peer, addr) values (r.code, p_peer, p_addr) on conflict (code, peer) do update set addr = excluded.addr, seen = now();
@@ -42,6 +46,15 @@ begin
   end loop;
   return jsonb_build_object('ok', true, 'role', 'host', 'code', v_code);
 end $fn$;
+
+-- Indirizzo del punto di appoggio (cartella relay/): vuoto finché non è in funzione. Il gioco lo chiede all'avvio.
+create table if not exists mv.config (key text primary key, value text not null);
+alter table mv.config enable row level security;
+create or replace function public.mv_net() returns jsonb language sql stable security definer set search_path = '' as $fn$
+  select jsonb_build_object('ok', true, 'relay', coalesce((select c.value from mv.config c where c.key = 'relay'), ''));
+$fn$;
+revoke all on function public.mv_net() from public, anon, authenticated;
+grant execute on function public.mv_net() to anon;
 
 revoke all on function public.mv_play(text, text, text, jsonb, jsonb, text[], boolean) from public, anon, authenticated;
 grant execute on function public.mv_play(text, text, text, jsonb, jsonb, text[], boolean) to anon;

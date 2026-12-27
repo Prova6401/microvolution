@@ -50,13 +50,15 @@ static func discover(tree: SceneTree, port: int, servers: Array) -> Dictionary:
 			for t: Array in targets:
 				var mapped := parse(data, t[2])
 				if mapped != "":
-					found[t[0]] = mapped
+					found["%s:%d" % [t[0], t[1]]] = mapped
 		await tree.process_frame
 	sock.close()
 	var seen: Array = found.values()
 	if not seen.is_empty():
 		out.pub = seen[0]
 		out.sym = seen.any(func(x: String) -> bool: return x != seen[0])
+		if out.sym:      # chi ci cerca parte da queste porte
+			out["seen"] = seen.map(func(x: String) -> int: return int(x.get_slice(":", 1)))
 	return out
 
 

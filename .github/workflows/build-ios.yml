@@ -162,6 +162,7 @@ jobs:
           assert {1, 2}.issubset(info.get("UIDeviceFamily", [])), info
           assert (app / info["CFBundleExecutable"]).is_file(), "Eseguibile mancante"
           assert any(app.rglob("*.pck")), "Dati Godot PCK mancanti"
+          assert info.get("NSLocalNetworkUsageDescription"), "Manca la spiegazione del permesso Rete locale"
           print("Bundle, piattaforma, eseguibile e dati verificati.")
           PY
           EXE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")

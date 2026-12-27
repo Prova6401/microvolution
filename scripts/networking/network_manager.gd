@@ -27,6 +27,7 @@ var _page_seen: JavaScriptObject
 
 func _ready() -> void:
 	if OS.has_feature("web"):
+		Cloud.learn(self)      # il menu deve sapere subito se dal browser si gioca con gli altri; altrove si chiede solo entrando in partita
 		# Scheda nascosta: il browser ferma il gioco, come quando un telefono va in pausa.
 		_page_seen = JavaScriptBridge.create_callback(func(_args: Array) -> void:
 			get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED if JavaScriptBridge.eval("document.hidden", true) else NOTIFICATION_APPLICATION_RESUMED))
@@ -39,6 +40,12 @@ func version() -> String:
 
 func _hello(blueprint: Dictionary) -> Dictionary:
 	return {"name": AccountManager.profile.get("name", "Cell"), "blueprint": blueprint}
+
+
+## Taglia con cui entrare: quella di prima del cambio di host, altrimenti quella a cui si era arrivati in questo mondo.
+func _mass(options: Dictionary, stage: int) -> float:
+	var m := float(options.get("mass", -1.0))
+	return m if m > 0.0 else AccountManager.size_in(stage)
 
 
 ## Creatura con cui entrare: quella già in vita, oppure la forma adatta allo stadio scelto.
@@ -67,12 +74,12 @@ func _start_host(p_kind: Kind, options: Dictionary, blueprint: Dictionary) -> vo
 	var pair := TransportLocal.pair()
 	server = GameServer.new()
 	add_child(server)
-	server.setup(pair[0], AccountBridgeLocal.new(), {"seed": int(options.get("seed", randi() % 1000000)), "biome": options.get("biome", "surface"), "bots": int(options.get("bots", 8 if sandbox else int(Catalog.stage(0).bots))), "fauna": int(options.get("fauna", 20 if sandbox else int(Catalog.stage(0).fauna))),
+	server.setup(pair[0], AccountBridgeLocal.new(), {"seed": int(options.get("seed", randi() % 1000000)), "biome": options.get("biome", "surface"), "bots": int(options.get("bots", 4 if sandbox else int(Catalog.stage(0).bots))), "fauna": int(options.get("fauna", 12 if sandbox else int(Catalog.stage(0).fauna))),
 		"difficulty": float(options.get("difficulty", 1.0)), "rewards": not sandbox and AccountManager.local != null, "dev": sandbox, "mode": "sandbox" if sandbox else "offline", "max_players": 1, "radius": 3000.0 if sandbox else float(Catalog.stage(0).radius), "start_stage": stage})
 	server_info = {"name": "MODE_SANDBOX" if sandbox else "MODE_OFFLINE", "region": "local"}
 	_make_client()
 	var hello := _hello(blueprint)
-	hello["mass"] = options.get("mass", -1.0)
+	hello["mass"] = _mass(options, stage) if not sandbox else -1.0
 	client.start_local(pair[1], hello)
 
 
@@ -189,8 +196,8 @@ func _start_room(options: Dictionary, open: bool) -> void:
 	_open = options.duplicate() if open and not options.get("strict", false) else {}
 	_relay = {"since": Time.get_ticks_msec(), "dna": 0, "xp": 0}
 	var shown := r.code if home == "" else FriendsRoom.clean_code(home)
-	server_info = {"name": shown, "code": shown, "open": open, "coop": coop if res.role == "host" else bool(res.info.get("coop", true)), "biome": info.biome}
-	var hello := _friend_card({"name": AccountManager.profile.name, "account": AccountManager.profile.id, "discovered": AccountManager.profile.get("discovered", []), "mass": options.get("mass", -1.0), "carry": options.get("carry", {}), "team": str(options.get("team", "")),
+	server_info = {"missed": r.missed if res.role == "host" else 0, "name": shown, "code": shown, "open": open, "coop": coop if res.role == "host" else bool(res.info.get("coop", true)), "biome": info.biome}
+	var hello := _friend_card({"name": AccountManager.profile.name, "account": AccountManager.profile.id, "discovered": AccountManager.profile.get("discovered", []), "paths": Passage.all(AccountManager.profile.get("stats", {})), "mass": _mass(options, int(body.blueprint.era)), "carry": options.get("carry", {}), "team": str(options.get("team", "")),
 		"sturdy": not OS.has_feature("mobile") and not OS.has_feature("web") and not bool(r._addr.get("sym", false)) and str(r._addr.get("pub", "")) != ""}, body)
 	if res.role == "host":
 		var pair := TransportLocal.pair()
@@ -198,6 +205,7 @@ func _start_room(options: Dictionary, open: bool) -> void:
 		mux.add(pair[0])
 		for link: Transport in res.links:
 			mux.add(link)
+		r.opened.connect(mux.add)
 		server = GameServer.new()
 		add_child(server)
 		var bridge := AccountBridgeFriends.new(coop)
@@ -206,7 +214,7 @@ func _start_room(options: Dictionary, open: bool) -> void:
 			bridge.roster = options.get("roster", [])
 		elif open:
 			bridge.trust_mass_until = 0
-		server.setup(mux, bridge, {"seed": int(options.get("seed", randi() % 1000000)), "biome": info.biome, "bots": int(r._cfg.open_bots if open else r._cfg.bots), "fauna": int(r._cfg.open_fauna) if open else 40,
+		server.setup(mux, bridge, {"seed": int(options.get("seed", randi() % 1000000)), "biome": info.biome, "bots": int(r._cfg.open_bots if open else r._cfg.bots), "fauna": int(r._cfg.open_fauna),
 			"near": options.get("near", []), "succession": FriendsRoom.random_code() + FriendsRoom.random_code(), "mode": "friends", "max_players": int(r._cfg.max_coop if coop else r._cfg.max_rivals), "radius": float(Catalog.stage(0).radius)})
 		r.count = server.player_count
 		_make_client()

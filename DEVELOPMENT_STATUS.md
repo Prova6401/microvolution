@@ -1,6 +1,6 @@
 # Stato dello sviluppo
 
-Versione 0.6.0 (27/12/2026). Giocabile da soli, con chiunque prema "Gioca" e tra amici, in cinque mondi.
+Versione 0.6.1 (27/12/2026). Giocabile da soli, con chiunque prema "Gioca" e tra amici, in cinque mondi.
 
 Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto Supabase dal 26/12/2026.
 
@@ -18,11 +18,15 @@ Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto 
 - Account: creazione, salvataggio, secondo dispositivo, progressi diversi, recupero, sessione scaduta, profilo truccato, cancellazione (`python tests/account_flow.py`), anche con `--live --release`.
 - Versione per il browser su `/play`: primo avvio, scrittura, editor, partita a tocco, salvataggi, avvio senza rete, nel motore Chromium.
 - Reti che rifiutano il collegamento diretto e partite tra browser e PC, attraverso il punto di appoggio locale (`friends_flow.py --blocked`, `tests/web_serve.py`).
+- Telefono sui dati mobili (rete che cambia porta a ogni destinazione), come ospite e come chi ospita, su una rete simulata (`friends_flow.py --mobile=b`, `--mobile=a`). Con la 0.6.0 la stessa prova fallisce come sull'iPhone dell'autore.
+- Passaggio tra i mondi con regioni, luoghi e sfide; vita, cibo ed eventi sparsi nella mappa (prove unitarie `passage`, `scattered`, `border`).
 - Installer Windows: installazione, avvio e disinstallazione.
 - Database Supabase: tabelle chiuse alla chiave pubblica, dati inventati e tentativi ripetuti respinti (`python tests/cloud_abuse.py`).
 - Server dedicato, backend, party e account online: provati in locale.
 
 ## Non ancora provato
+- Il collegamento da una rete mobile vera e il permesso "Rete locale" su un iPhone vero.
+- Due telefoni tutti e due sui dati mobili: serve il punto di appoggio.
 - La 0.6 su un telefono vero: tutte le prove a tocco sono simulate su questo PC.
 - `/play` su un iPhone vero e con Safari.
 - Il punto di appoggio su Cloudflare: provato solo in locale, non ancora pubblicato.

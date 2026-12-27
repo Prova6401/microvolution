@@ -7,11 +7,18 @@ var external := ""                 ## "ip:porta" quando il router ha accettato
 var _thread := Thread.new()
 var _upnp: UPNP
 var _port := 0
-static var _closing := []          ## chiusure ancora in corso sul router
+static var _closing := []          ## chiusure ancora in corso sul router: [lavoro, oggetto]
+static var _alive := []            ## porte aperte: finché un thread le usa nessuna deve sparire dalla memoria
+
+
+## L'iPhone non lascia cercare il router (serve un'autorizzazione di Apple), il browser nemmeno.
+static func possible() -> bool:
+	return not (OS.has_feature("web") or OS.has_feature("ios") or OS.has_environment("MV_NO_UPNP"))
 
 
 func open(port: int) -> void:
 	_port = port
+	_alive.append(self)
 	_thread.start(_run)
 
 
@@ -32,13 +39,23 @@ func _run() -> void:
 
 ## Richiude la porta senza fermare il gioco.
 func close_later() -> void:
-	_closing.append(WorkerThreadPool.add_task(close))
+	if not _alive.has(self):
+		return
+	# Un Callable non tiene in vita l'oggetto: se sparisse mentre il thread lavora, il gioco si chiuderebbe di colpo.
+	_alive.erase(self)
+	for c: Array in _closing.duplicate():
+		if WorkerThreadPool.is_task_completed(c[0]):
+			WorkerThreadPool.wait_for_task_completion(c[0])
+			_closing.erase(c)
+	_closing.append([WorkerThreadPool.add_task(close), self])
 
 
 ## Alla chiusura del gioco: aspetta le porte che si stanno richiudendo.
 static func finish() -> void:
-	for task: int in _closing:
-		WorkerThreadPool.wait_for_task_completion(task)
+	for p: PortOpener in _alive.duplicate():
+		p.close_later()
+	for c: Array in _closing:
+		WorkerThreadPool.wait_for_task_completion(c[0])
 	_closing.clear()
 
 

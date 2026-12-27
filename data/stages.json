@@ -2,8 +2,8 @@
 "list": [
   {
     "id": "drop", "scale": 1.0, "start": 10.0, "lens": 574.0, "widen": 0.2, "pace": 1.0, "stride": 0.1, "main": "surface", "ascend": 300.0,
-    "radius": 16000.0, "patches": 13, "lod": 5, "gain": 0.6, "meal_max": 0.028, "decay": 330.0, "food": 28.0, "bots": 26,
-    "fauna": 56, "bot_max": 285.0, "chambers": 30, "rich": 56, "niches": 24, "rocks": 1.0, "rock_size": 1.0, "thickets": 1.0, "thicket_size": 1.0,
+    "radius": 16000.0, "patches": 13, "lod": 5, "gain": 0.6, "meal_max": 0.028, "decay": 330.0, "graze": 2.0, "feed": 0.8, "slow": 0.25, "keep": 0.6, "prize": 1.0, "path": {"zones": 12, "games": 2}, "food": 9.0, "barren": 0.4, "bots": 10,
+    "fauna": 42, "school": 56, "bot_max": 285.0, "chambers": 30, "rich": 56, "niches": 24, "rocks": 1.0, "rock_size": 1.0, "thickets": 1.0, "thicket_size": 1.0,
     "blend": 900.0, "swallow_ratio": 5.0, "boss": 320.0, "herd": [9.0, 26.0], "shoal": [2.4, 6.0], "rare": "nectar",
     "swap": {},
     "needs": [],
@@ -21,8 +21,8 @@
   },
   {
     "id": "shallow", "scale": 3.0, "start": 100.0, "lens": 730.0, "widen": 0.36, "pace": 0.95, "stride": 0.3, "main": "lagoon", "ascend": 2500.0,
-    "radius": 40000.0, "patches": 21, "lod": 7, "gain": 0.95, "meal_max": 0.018, "decay": 900.0, "food": 54.0, "bots": 30,
-    "fauna": 150, "bot_max": 820.0, "chambers": 140, "rich": 190, "niches": 50, "rocks": 0.36, "rock_size": 1.6, "thickets": 0.36, "thicket_size": 1.5,
+    "radius": 40000.0, "patches": 21, "lod": 7, "gain": 0.95, "meal_max": 0.018, "decay": 900.0, "graze": 0.7, "feed": 0.11, "slow": 1.0, "keep": 0.75, "prize": 0.8, "path": {"zones": 35, "games": 4}, "food": 7.0, "bots": 10,
+    "fauna": 55, "school": 150, "bot_max": 820.0, "chambers": 140, "rich": 190, "niches": 50, "rocks": 0.36, "rock_size": 1.6, "thickets": 0.36, "thicket_size": 1.5,
     "blend": 1700.0, "swallow_ratio": 3.2, "boss": 1100.0, "herd": [40.0, 80.0], "shoal": [14.0, 34.0], "rare": "roe",
     "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet"},
     "needs": [
@@ -49,8 +49,8 @@
   },
   {
     "id": "coast", "scale": 18.0, "start": 139.0, "lens": 765.0, "widen": 0.36, "pace": 0.92, "stride": 0.3, "main": "cliffs", "ascend": 10000.0,
-    "radius": 60000.0, "patches": 27, "lod": 7, "gain": 0.42, "meal_max": 0.02, "decay": 1300.0, "food": 52.0, "bots": 32,
-    "fauna": 160, "bot_max": 550.0, "chambers": 210, "rich": 260, "niches": 60, "rocks": 0.3, "rock_size": 1.85, "thickets": 0.3, "thicket_size": 1.7,
+    "radius": 60000.0, "patches": 27, "lod": 7, "gain": 0.42, "meal_max": 0.02, "decay": 1300.0, "graze": 0.45, "feed": 0.07, "slow": 1.0, "keep": 0.75, "prize": 0.6, "path": {"zones": 45, "games": 5}, "food": 7.0, "bots": 10,
+    "fauna": 55, "school": 160, "bot_max": 550.0, "chambers": 210, "rich": 260, "niches": 60, "rocks": 0.3, "rock_size": 1.85, "thickets": 0.3, "thicket_size": 1.7,
     "blend": 2400.0, "swallow_ratio": 2.8, "boss": 1200.0, "herd": [70.0, 130.0], "shoal": [16.0, 40.0], "rare": "roe",
     "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet"},
     "needs": [
@@ -78,8 +78,8 @@
   },
   {
     "id": "sea", "scale": 72.0, "start": 139.0, "lens": 723.0, "widen": 0.36, "pace": 0.92, "stride": 0.3, "main": "coralgarden", "ascend": 35000.0,
-    "radius": 80000.0, "patches": 33, "lod": 7, "gain": 0.14, "meal_max": 0.02, "decay": 1300.0, "food": 54.0, "bots": 34,
-    "fauna": 165, "bot_max": 485.0, "chambers": 290, "rich": 330, "niches": 70, "rocks": 0.2, "rock_size": 1.9, "thickets": 0.21, "thicket_size": 1.8,
+    "radius": 80000.0, "patches": 33, "lod": 7, "gain": 0.14, "meal_max": 0.02, "decay": 1300.0, "graze": 0.5, "feed": 0.07, "slow": 1.0, "keep": 0.75, "prize": 0.4, "path": {"zones": 45, "games": 6}, "food": 7.0, "bots": 10,
+    "fauna": 55, "school": 165, "bot_max": 485.0, "chambers": 290, "rich": 330, "niches": 70, "rocks": 0.2, "rock_size": 1.9, "thickets": 0.21, "thicket_size": 1.8,
     "blend": 2600.0, "swallow_ratio": 2.7, "boss": 1200.0, "herd": [70.0, 130.0], "shoal": [14.0, 36.0], "rare": "pearl",
     "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet"},
     "needs": [
@@ -107,8 +107,8 @@
   },
   {
     "id": "ocean", "scale": 250.0, "start": 140.0, "lens": 689.0, "widen": 0.36, "pace": 0.95, "stride": 0.3, "main": "openblue", "ascend": 0.0,
-    "endless": 330.0, "zoom": 3.4, "radius": 110000.0, "patches": 41, "lod": 7, "gain": 0.2, "meal_max": 0.02, "decay": 0.0, "food": 54.0, "bots": 34,
-    "fauna": 170, "bot_max": 410.0, "chambers": 430, "rich": 430, "niches": 60, "rocks": 0.07, "rock_size": 2.1, "thickets": 0.08, "thicket_size": 2.0,
+    "endless": 330.0, "zoom": 3.4, "radius": 110000.0, "patches": 41, "lod": 7, "gain": 0.2, "meal_max": 0.02, "decay": 0.0, "graze": 0.45, "feed": 0.09, "slow": 0.5, "keep": 0.5, "prize": 0.5, "path": {"zones": 0, "games": 0}, "food": 4.5, "bots": 10,
+    "fauna": 55, "school": 170, "bot_max": 410.0, "chambers": 430, "rich": 430, "niches": 60, "rocks": 0.07, "rock_size": 2.1, "thickets": 0.08, "thicket_size": 2.0,
     "blend": 3200.0, "swallow_ratio": 2.6, "boss": 560.0, "herd": [70.0, 130.0], "shoal": [12.0, 30.0], "rare": "pearl",
     "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet"},
     "needs": [

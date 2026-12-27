@@ -39,6 +39,7 @@ class Entity:
 var phase := Phase.IDLE
 var world: WorldDef
 var stage := 0                       ## stadio del mondo: 0 goccia, 1 acque basse, 2 mare
+var path := Passage.empty()          ## cammino verso il mondo successivo (vedi Passage); "v": luoghi già visitati
 var morph := -1                      ## metamorfosi in attesa del nuovo corpo: stadio di arrivo, -1 = nessuna
 var my_id := 0
 var borrowed := 0                    ## quante volte si è dovuta usare la geometria di chi ospita
@@ -351,6 +352,7 @@ func _on_welcome(raw: Variant) -> void:
 		world = _exact
 		_exact = null
 		borrowed += 1
+	path = Passage.clean(w.get("path"))
 	morph = clampi(int(w.get("morph", -1)), -1, Catalog.stages.size() - 1)
 	if w.resumed:
 		_seq = int(w.seq)
@@ -478,6 +480,9 @@ func _on_event(e: Dictionary) -> void:
 		"ascend_begin":
 			if e.get("w") is Dictionary and _world_ok(e.w):
 				_next_world = WorldDef.Job.new(int(e.w.seed), str(e.w.biome), float(e.w.radius), int(e.w.stage))
+		"path":
+			if int(e.id) == my_id:
+				path = Passage.clean(e.path)
 		"morph":
 			morph = clampi(int(e.get("to", 1)), 1, Catalog.stages.size() - 1)
 		"event":
@@ -524,8 +529,23 @@ static func _clean_above(raw: Variant) -> Array:
 
 
 ## Correnti e vortici spingono anche la previsione locale, altrimenti la creatura tremerebbe.
+## Una prova da superare (minigioco o guardiano), non un tesoro o un fenomeno del mare.
+static func is_challenge(e: Dictionary) -> bool:
+	return str(e.get("type", "")) == "predator" or Catalog.events.types.get(str(e.get("type", "")), {}).get("game", false)
+
+
+## Un evento cominciato e abbastanza vicino da riguardarmi.
+func around_me(e: Dictionary) -> bool:
+	return not e.get("zz", false) and Vector2(e.x, e.y).distance_to(render_pos) < world.view_half(my_mass) * 7.0
+
+
+## Di che cosa si ha notizia: ciò che succede qui attorno e le sfide, ovunque siano. I tesori lontani si trovano solo passandoci.
+func heard_of() -> Array:
+	return events.values().filter(func(e: Dictionary) -> bool: return is_challenge(e) or around_me(e))
+
+
 func _flow(e: Dictionary, on: bool) -> void:
-	if e.get("type") in ["current", "vortex"]:
+	if e.get("type") in ["current", "vortex"] and not e.get("zz", false):
 		world.event_spin = float(e.get("spin", 0.0)) if on else 0.0
 		world.event_flow_radius = float(e.r) if on else 0.0
 		world.event_flow = Vector2(e.get("fx", 0), e.get("fy", 0))

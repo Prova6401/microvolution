@@ -91,6 +91,80 @@ static func page(path: String, close: Callable) -> Control:
 	return p
 
 
+## Che cosa serve per passare al mondo successivo, e dove trovare ciò che manca.
+static func passage(screen: Control, close: Callable) -> Control:
+	var client: GameClient = screen.client
+	var steps := Passage.progress(client.world, client.path, client.shown_mass())
+	var next := TranslationServer.translate("STAGE_" + str(Catalog.stage(client.world.stage + 1).id).to_upper())
+	var head := title(TranslationServer.translate("PASS_TITLE") % next, close)
+	(head.get_child(0) as Label).auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	var v := UI.vbox(UI.S3, [head, UI.label("PASS_FREE_D" if client.path.free else "PASS_D", "small", UI.MUTED, true)])
+	var touch := UI.touch()
+	v.custom_minimum_size.x = minf(640.0 if not touch else 900.0, screen.size.x - 100.0)
+	var list := UI.vbox(UI.S3)
+	UI.expand(list)
+	var side := UI.vbox(UI.S3)      # schermo basso e largo: le regioni di lato, tutto si vede insieme
+	UI.expand(side)
+	for k: String in steps:
+		var p: Array = steps[k]
+		var done: bool = p[0] >= p[1]
+		var n := UI.label(PassageChip.count_text(p), "body", UI.good() if done else UI.TEXT)
+		n.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		var texts := UI.vbox(3, [UI.hbox(UI.S2, [UI.expand(UI.label("PASS_" + k.to_upper(), "heading")), n]), Meter.make(clampf(float(p[0]) / maxf(float(p[1]), 1.0), 0.0, 1.0), UI.good() if done else UI.ACCENT_2, 9.0)])
+		if not done and k != "mass":
+			texts.add_child(UI.label("PASS_%s_D" % k.to_upper(), "small", UI.MUTED, true))
+		if k == "b":
+			var chips := UI.flow(UI.S2)
+			var ids := client.world.regions()
+			for id: String in ids.filter(func(x: String) -> bool: return not client.path.b.has(x)) + ids.filter(func(x: String) -> bool: return client.path.b.has(x)):
+				var name_ := "BIOME_" + id.to_upper()
+				if client.path.b.has(id):
+					chips.add_child(UI.chip(name_, "check", UI.good()))
+				else:
+					chips.add_child(UI.button(name_, "flag", "normal", func() -> void: screen.guide_to(nearest_region(client, id))))
+			texts.add_child(chips)
+		var mark := UI.icon("check" if done else PassageChip.ICONS[k], 30, UI.good() if done else UI.ACCENT_2)
+		mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		var row := UI.hbox(UI.S3, [mark, UI.expand(texts)])
+		if not done and k in ["z", "g"]:
+			var at := nearest_place(client) if k == "z" else nearest_game(client)
+			var b := UI.icon_button("flag", TranslationServer.translate("PASS_GUIDE" if at != Vector2.INF else "PASS_NO_GAME"), func() -> void: screen.guide_to(at), 52)
+			b.disabled = at == Vector2.INF
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(b)
+		(side if touch and k == "b" else list).add_child(row)
+	var both: Control = UI.hbox(UI.S5, [list, side]) if touch and side.get_child_count() > 0 else list
+	UI.expand(both)
+	var s := UI.scroll(both)
+	s.custom_minimum_size.y = clampf(100.0 + 92.0 * steps.size(), 100.0, maxf(screen.size.y - (170.0 if UI.touch() else 300.0), 160.0))
+	v.add_child(s)
+	return v
+
+
+static func nearest_region(client: GameClient, id: String) -> Vector2:
+	return _nearest(client, client.world.sites.filter(func(s: Dictionary) -> bool: return s.biome == id and client.world.biome_at(s.pos) == id).map(func(s: Dictionary) -> Vector2: return s.pos))
+
+
+## Il luogo non ancora visitato più vicino; le nicchie, dove entrano solo i piccoli, per ultime.
+static func nearest_place(client: GameClient) -> Vector2:
+	var seen: Array = client.path.get("v", [])
+	var left := range(client.world.hotspots.size()).filter(func(i: int) -> bool: return not seen.has(i)).map(func(i: int) -> Dictionary: return client.world.hotspots[i])
+	var wide := left.filter(func(h: Dictionary) -> bool: return h.kind != "hidden")
+	return _nearest(client, (wide if not wide.is_empty() else left).map(func(h: Dictionary) -> Vector2: return h.pos))
+
+
+static func nearest_game(client: GameClient) -> Vector2:
+	return _nearest(client, client.events.values().filter(GameClient.is_challenge).map(func(e: Dictionary) -> Vector2: return Vector2(e.x, e.y)))
+
+
+static func _nearest(client: GameClient, points: Array) -> Vector2:
+	var best := Vector2.INF
+	for p: Vector2 in points:
+		if best == Vector2.INF or p.distance_squared_to(client.render_pos) < best.distance_squared_to(client.render_pos):
+			best = p
+	return best
+
+
 static func map(client: GameClient, layer: CreatureLayer, overlay: WorldOverlay, waypoint: Vector2, picked: Callable, close: Callable) -> Control:
 	var m := WorldMap.new(true)
 	m.client = client

@@ -63,6 +63,7 @@ var match_dna := 0.0
 var recent_kills := {}      ## chiave vittima -> ultimo tempo
 var visited := {}
 var seen_biomes := {}
+var path := Passage.empty()  ## cammino verso il mondo successivo (vedi Passage): appartiene alla sessione, non a questa vita
 var last_tier := 0
 var pace := 1.0             ## andatura dello stadio o del branco
 var stride := 0.0           ## quanto si allunga la nuotata crescendo dentro lo stadio
@@ -70,6 +71,8 @@ var stride_from := 10.0
 var ascend_at := -1.0       ## istante della metamorfosi; >= 0 mentre è in corso
 
 var brain: AiBrain
+var soul: Population.Soul     ## il suo posto nel mondo, se ne ha uno: ci torna quando nessuno lo guarda
+var landed := -100.0        ## quando è entrato nel mondo (solo giocatori)
 var far := false            ## lontano da ogni giocatore: simulazione ridotta
 var girth := 0.0            ## raggio che racchiude tutto il corpo, aggiornato a ogni tick
 var hits := PackedVector2Array()      ## cerchi del corpo già ruotati e in scala, relativi alla posizione

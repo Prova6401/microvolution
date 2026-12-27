@@ -45,7 +45,12 @@ func read(raw: Variant) -> bool:
 	d.dna = int(d.dna)
 	d.xp = int(d.xp)
 	d.name = Blueprint.clean_name(str(d.get("name", "Cell"))).left(16)
-	d.merge({"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0, "active": "", "history": {}})
+	d.merge({"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0, "active": "", "history": {}, "sizes": {}})
+	var kept := {}
+	for k: Variant in (d.sizes as Dictionary) if d.sizes is Dictionary else {}:
+		if str(k).is_valid_int() and (d.sizes[k] is float or d.sizes[k] is int) and is_finite(d.sizes[k]):
+			kept[str(k)] = float(d.sizes[k])
+	d.sizes = kept
 	for c: Dictionary in d.creatures:
 		c.blueprint = Blueprint.sanitize(c.blueprint)
 	for item in Catalog.starter_items():      # parti gratuite arrivate con un aggiornamento
@@ -104,7 +109,7 @@ static func fresh(player_name: String) -> LocalAccount:
 
 func _begin(player_name: String) -> void:
 	d = {"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "name": player_name, "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0,
-		"xp": 0, "dna": 0, "active": "", "owned": Array(Catalog.starter_items()), "creatures": [], "stats": {}, "progress": {}, "ledger": [], "commits": [], "matches": [], "history": {}}
+		"xp": 0, "dna": 0, "active": "", "owned": Array(Catalog.starter_items()), "creatures": [], "stats": {}, "progress": {}, "ledger": [], "commits": [], "matches": [], "history": {}, "sizes": {}}
 	record(int(Catalog.num("economy/starting_dna")), "grant", "signup", "signup:" + d.id)
 
 
@@ -195,7 +200,15 @@ func profile() -> Dictionary:
 		if e.type == "discovery":
 			found.append(e.reason)
 	return {"id": d.id, "name": d.name, "avatar": d.avatar, "guest": true, "local": true, "friend_code": "", "created": d.created, "xp": d.xp, "level": level(), "dna": d.dna, "active": d.active,
-		"privacy": {}, "owned": d.owned.duplicate(), "creatures": d.creatures.duplicate(true), "missions": missions, "achievements": ach, "stats": d.stats.duplicate(), "discovered": found}
+		"privacy": {}, "owned": d.owned.duplicate(), "creatures": d.creatures.duplicate(true), "missions": missions, "achievements": ach, "stats": d.stats.duplicate(), "sizes": d.sizes.duplicate(), "discovered": found}
+
+
+## Taglia mostrata della vita in corso in un mondo, da cui si riparte la volta dopo.
+func keep_size(stage: int, shown: float) -> void:
+	if shown > 0.0:
+		d.sizes[str(stage)] = roundf(shown)
+	else:
+		d.sizes.erase(str(stage))
 
 
 func _done(error: String = "") -> Dictionary:

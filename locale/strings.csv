@@ -58,14 +58,14 @@ ACHIEVEMENTS,Obiettivi,Achievements
 ACH_APEX,Superpredatore: 250 vittorie,Apex: 250 kills
 ACH_ARCHITECT,Architetto: 10 specie create,Architect: 10 species created
 ACH_BILLION,Oltre ogni misura: un miliardo di punti,Beyond measure: one billion points
-ACH_CHAMPION,Campione degli abissi: 50 minigiochi vinti,Champion of the deep: 50 minigames won
+ACH_CHAMPION,Campione degli abissi: 30 minigiochi vinti,Champion of the deep: 30 minigames won
 ACH_COLLECTOR,Collezionista: 40 sblocchi,Collector: 40 unlocks
-ACH_COLLECT_BOOST,Attrazione fatale: 200 potenziamenti,Fatal attraction: 200 power-ups
+ACH_COLLECT_BOOST,Attrazione fatale: 60 potenziamenti,Fatal attraction: 60 power-ups
 ACH_COLOSSUS,Colosso: massa 300,Colossus: mass 300
 ACH_ELDER,Antico: 30 minuti di vita,Elder: 30 minutes alive
 ACH_FIRST_BITE,Primo boccone,First bite
 ACH_GOURMAND,Gran bocca: 500 prede in un boccone,Big mouth: 500 prey in one bite
-ACH_GRAZER,Brucatore: 1.000 alghe,"Grazer: 1,000 algae"
+ACH_GRAZER,Brucatore: 300 alghe,Grazer: 300 algae
 ACH_HUNTER,Cacciatore: 25 vittorie,Hunter: 25 kills
 ACH_LEVIATHAN,Leviatano: massa 100.000,"Leviathan: mass 100,000"
 ACH_MILLIONAIRE,Milionario: 1.000.000 di punti,"Millionaire: 1,000,000 points"
@@ -577,6 +577,7 @@ FR_RIVALS,Rivali (max 8),Rivals (max 8)
 FR_ROOM,Stanza,Room
 FR_ROOM_N,Stanza %s,Room %s
 FR_SEARCH,Cerco la stanza...,Looking for the room...
+FR_SQUEEZE,Rete mobile: cerco un passaggio…,Mobile network: looking for a way through…
 FR_STYLE,"Se ospiti tu, si gioca","If you host, you play"
 FR_UNLISTED,La stanza non è più visibile agli altri: controlla la connessione. Chi è già dentro può continuare.,The room is no longer visible to others: check your connection. Players already inside can keep going.
 FR_YOU,tu,you
@@ -603,7 +604,7 @@ JOY_DYNAMIC,Sotto il dito,Under finger
 JOY_FIXED,Fisso,Fixed
 KILLS_N,%d vittorie,%d kills
 LEAVE_MATCH,Abbandona partita,Leave match
-LEAVE_TEXT,DNA ed esperienza raccolti finora restano tuoi. La massa di questa vita andrà persa.,DNA and experience earned so far are yours to keep. The mass of this life will be lost.
+LEAVE_TEXT,"DNA, esperienza e taglia restano tuoi: la prossima volta riparti da qui. Se ti stanno attaccando, però, uscire costa quanto morire.","DNA, experience and size stay yours: next time you start from here. But if you are under attack, leaving costs as much as dying."
 LEAVE_TITLE,Lasciare la partita?,Leave the match?
 LEDGER_EMPTY,Nessun movimento,No entries
 LEDGER_GRANT,DNA iniziale,Starting DNA
@@ -670,26 +671,26 @@ MISSION_B_SEAMOUNT,Resta 4 minuti sul Monte sommerso,Spend 4 minutes on the Seam
 MISSION_B_SEDIMENT,Sopravvivi 4 minuti nei sedimenti,Survive 4 minutes in the Sediment Plains
 MISSION_B_VOLCANIC,Sopravvivi 3 minuti alle Bocche idrotermali,Survive 3 minutes at the Hydrothermal Vents
 MISSION_D_ABILITIES,Usa 15 abilità,Use 15 abilities
-MISSION_D_ALGAE,Mangia 100 alghe,Eat 100 algae
-MISSION_D_BOOSTS,Prendi 12 potenziamenti,Grab 12 power-ups
-MISSION_D_DETRITUS,Mangia 40 detriti,Eat 40 detritus
+MISSION_D_ALGAE,Mangia 30 alghe,Eat 30 algae
+MISSION_D_BOOSTS,Prendi 4 potenziamenti,Grab 4 power-ups
+MISSION_D_DETRITUS,Mangia 15 detriti,Eat 15 detritus
 MISSION_D_DISTANCE,Nuota per una lunga distanza,Swim a long distance
 MISSION_D_GAMES,Gioca a 3 minigiochi,Play 3 minigames
 MISSION_D_HUNT,Sconfiggi 5 creature,Defeat 5 creatures
 MISSION_D_MASS,Raggiungi massa 90,Reach mass 90
-MISSION_D_PLANKTON,Mangia 80 particelle di plancton,Eat 80 plankton
+MISSION_D_PLANKTON,Mangia 20 particelle di plancton,Eat 20 plankton
 MISSION_D_SURVIVE,Sopravvivi 10 minuti in totale,Survive 10 minutes in total
 MISSION_E_EVOLVE10,Evolvi 10 volte in partita,Evolve 10 times during matches
 MISSION_E_SPEC,Sblocca una specializzazione,Unlock a specialization
-MISSION_G_GATHER,Raccogli 300 cibi con il party,Gather 300 food with your party
+MISSION_G_GATHER,Raccogli 90 cibi con il party,Gather 90 food with your party
 MISSION_G_PREDATOR,Sconfiggi un Predatore antico in party,Defeat an Ancient predator in a party
 MISSION_G_TOGETHER,Resta vicino al party per 10 minuti,Stay near your party for 10 minutes
 MISSION_INTRO_EVOLVE,Evolvi in una Camera Evolutiva,Evolve in an Evolution Chamber
 MISSION_INTRO_FEED,Mangia 10 particelle di cibo,Eat 10 pieces of food
 MISSION_INTRO_GROW,Raggiungi massa 25,Reach mass 25
 MISSION_INTRO_SURVIVE,Sopravvivi 3 minuti,Survive for 3 minutes
-MISSION_P_CHAMPION,Vinci 25 minigiochi,Win 25 minigames
-MISSION_P_COAST,Arriva alla Costa (massa 2.500),"Reach the Coast (mass 2,500)"
+MISSION_P_CHAMPION,Vinci 15 minigiochi,Win 15 minigames
+MISSION_P_COAST,Arriva alla Costa,Reach the Coast
 MISSION_P_DOMINANT,Diventa Dominante,Become Dominant
 MISSION_P_FISH,Cattura 25 pesci,Catch 25 fish
 MISSION_P_GIANT,Raggiungi la massa 300 nella goccia,Reach mass 300 in the droplet
@@ -698,7 +699,7 @@ MISSION_P_GULP,Mangia 60 prede in un solo boccone,Eat 60 prey in a single bite
 MISSION_P_HUNDRED,Raggiungi 100.000.000 di punti,"Reach 100,000,000 points"
 MISSION_P_LEVIATHAN,Diventa un Leviatano (massa 100.000),"Become a Leviathan (mass 100,000)"
 MISSION_P_MILLION,Raggiungi 1.000.000 di punti,"Reach 1,000,000 points"
-MISSION_P_OCEAN,Arriva nell'Oceano (massa 35.000),"Reach the Ocean (mass 35,000)"
+MISSION_P_OCEAN,Arriva nell'Oceano,Reach the Ocean
 MISSION_P_PARTS,Sblocca 20 elementi,Unlock 20 items
 MISSION_P_RINGS,Attraversa 100 anelli,Swim through 100 rings
 MISSION_P_ROAMER,Diventa un Pesciolino (massa 10.000),"Become a Fry (mass 10,000)"
@@ -707,8 +708,8 @@ MISSION_P_SPECIES,Crea 5 specie,Create 5 species
 MISSION_P_UNTOUCHED,Vivi 15 minuti senza morire,Live 15 minutes without dying
 MISSION_W_EVENTS,Partecipa a 8 eventi,Join 8 events
 MISSION_W_EXPLORE,Scopri 15 zone speciali,Discover 15 special zones
-MISSION_W_FEED,Mangia 1.500 particelle di cibo,"Eat 1,500 pieces of food"
-MISSION_W_GAMES,Vinci 10 minigiochi,Win 10 minigames
+MISSION_W_FEED,Mangia 400 particelle di cibo,Eat 400 pieces of food
+MISSION_W_GAMES,Vinci 5 minigiochi,Win 5 minigames
 MISSION_W_HUNT,Sconfiggi 40 creature,Defeat 40 creatures
 MISSION_W_PARTY,Ottieni 1.500 XP in party,"Earn 1,500 XP in a party"
 MODE_BROWSER,Elenco server,Server browser
@@ -760,6 +761,7 @@ NEED_BREATH,Branchie,Gills
 NEED_LIMBS,Pinne,Fins
 NEED_SPINE,Colonna vertebrale,Spine
 NEED_TAIL,Coda,Tail
+NET_LAN_BLOCKED,Per giocare con chi è sulla tua stessa Wi-Fi: Impostazioni di iPhone → Privacy e sicurezza → Rete locale → attiva MICROVOLUTION.,To play with people on your own Wi-Fi: iPhone Settings → Privacy & Security → Local Network → turn on MICROVOLUTION.
 NOTE_CLAIM,Premio pronto:,Reward ready:
 NOTIFICATIONS,Notifiche,Notifications
 NOT_READY,In attesa,Waiting
@@ -941,6 +943,24 @@ PART_TENTACLE_DECO,Tentacoli decorativi,Decorative tentacles
 PART_VEIL,Velo,Veil
 PART_VERTEBRAE,Vertebre,Vertebrae
 PART_VIBRATION_ORGAN,Organo vibratorio,Vibration organ
+PASS_B,Regioni esplorate,Regions explored
+PASS_B_D,Tocca una regione che manca per segnarla sulla mappa.,Tap a missing region to mark it on the map.
+PASS_D,"Prima di andare oltre bisogna conoscere questo mondo fino in fondo. Ciò che hai esplorato e vinto resta tuo, anche se muori o esci.","Before moving on, you have to know this world inside out. What you explored and won stays yours, even if you die or leave."
+PASS_FREE_D,Hai già superato questo mondo: per tornare nel successivo basta la taglia.,You already made it through this world: size alone takes you to the next one.
+PASS_G,Sfide superate,Challenges passed
+PASS_GUIDE,Portami al più vicino,Guide me to the nearest
+PASS_G_D,Arriva tra i primi tre in un minigioco o aiuta a battere un guardiano.,Finish in the top three of a minigame or help defeat a guardian.
+PASS_HERE,Segnato sulla mappa,Marked on the map
+PASS_LEFT_B,regioni da esplorare: %d,regions to explore: %d
+PASS_LEFT_G,sfide da superare: %d,challenges to pass: %d
+PASS_LEFT_Z,luoghi da scoprire: %d,places to find: %d
+PASS_MASS,Taglia,Size
+PASS_NO_GAME,Nessuna sfida nel mondo adesso: tra poco ne arriva una,No challenge in this world right now: one will come soon
+PASS_OPEN,Che cosa serve per il prossimo mondo,What the next world requires
+PASS_READY,"Sei grande abbastanza, ma non basta","You are big enough, but that's not all"
+PASS_TITLE,Prossimo mondo: %s,Next world: %s
+PASS_Z,Luoghi scoperti,Places found
+PASS_Z_D,"Zone fertili, zone contese e nicchie nascoste.","Fertile zones, contested zones and hidden niches."
 PATTERN_ASYMMETRIC,Asimmetrico,Asymmetric
 PATTERN_CAMO,A chiazze,Blotched
 PATTERN_CELLULAR,Cellulare,Cellular
@@ -984,6 +1004,7 @@ PING_RETREAT,Ritirata,Retreat
 PLAY_ALONE,Per ora ci sei solo tu.,It's just you for now.
 PLAY_GONE,%s è uscito,%s left
 PLAY_JOINED,%s è entrato in partita,%s joined the match
+PLAY_MISSED,"C'è già una partita aperta, ma la tua rete e quella di chi ospita non si parlano. Per ora ne apri una tua: con il Wi-Fi di solito si entra.","There's already an open match, but your network and the host's can't talk to each other. You're opening your own for now: on Wi-Fi it usually works."
 PLAY_OPEN,Partita aperta,Open match
 PLAY_OPEN_D,Partita aperta: chi preme «Gioca» può entrare qui.,"Open match: anyone who presses ""Play"" can join."
 PLAY_OPEN_N,Partita aperta  ·  %d giocatori,Open match  ·  %d players
@@ -1252,6 +1273,7 @@ TIER_SOVEREIGN,Sovrano degli oceani,Sovereign of the oceans
 TIER_TADPOLE,Girino,Tadpole
 TIER_TITAN,Titano,Titan
 TIP_1,Le Camere Evolutive sono segnate sulla minimappa: lì puoi cambiare corpo senza perdere la massa.,Evolution Chambers are marked on the minimap: change your body there without losing mass.
+TIP_10,Le sfide aspettano in punti lontani: apri la mappa e raggiungile prima che svaniscano.,Challenges wait in faraway spots: open the map and get there before they fade.
 TIP_2,Tra le alghe i predatori ti inseguono da meno lontano: è un buon rifugio quando sei piccolo.,Among the algae predators chase you from a shorter distance: a good shelter while you are small.
 TIP_3,Le spine difendono solo il lato su cui sono montate.,Spikes only protect the side they are mounted on.
 TIP_4,Una creatura grande è più lenta e consuma di più.,A bigger creature is slower and burns more energy.
@@ -1259,6 +1281,7 @@ TIP_5,Le nicchie rocciose nascoste sono accessibili solo finché sei piccolo.,Hi
 TIP_6,Gli eventi segnati in arancione offrono DNA extra a chi partecipa.,Events marked in orange give extra DNA to participants.
 TIP_7,Nel party gli attacchi non feriscono i compagni e l'esperienza aumenta.,In a party you cannot hurt teammates and you gain more experience.
 TIP_8,Le parti sbloccate restano tue: puoi riusarle in ogni creatura.,Unlocked parts are yours forever: reuse them in any creature.
+TIP_9,"Il cibo ricresce piano: quando una zona è vuota, nuota e cercane un'altra.","Food grows back slowly: when an area is empty, swim off and find another."
 TOAST_FRIEND_ON,%s è online,%s is online
 TOAST_INVITE,%s ti invita nel party,%s invites you to a party
 TOAST_REQUEST,%s vuole diventare tuo amico,%s wants to be your friend

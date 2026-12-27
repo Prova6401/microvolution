@@ -101,6 +101,7 @@ try:
     check("comandi in eccesso: nessun vantaggio di velocità", 0 < r.get("spostamento_3s", 0) <= r.get("limite_onesto_3s", 0), f"{r.get('spostamento_3s')} su {r.get('limite_onesto_3s')} unità")
     reps = {n: finish(p, 30) for n, p in honest.items()}
     check("i giocatori onesti giocano senza interruzioni", all(x.get("phase") in (3, 4) and x.get("travelled", 0) > 200 and not x.get("lost") for x in reps.values()), {n: x.get("travelled") for n, x in reps.items()})
+    print("   onesti:", json.dumps(reps, ensure_ascii=False)[:1500])
     check("compagni sincronizzati", all(x.get("mates") == 1 for x in reps.values()))
     m = http("GET", "/metrics", base=f"http://127.0.0.1:{HP}")
     check("comportamenti sospetti registrati", m["suspicious"] > 10, m["suspicious"])

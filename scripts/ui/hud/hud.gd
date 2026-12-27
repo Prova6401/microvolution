@@ -24,6 +24,7 @@ var _party_box: BoxContainer
 var _missions_box: VBoxContainer
 var _board_box: VBoxContainer
 var _badge: PlayerBadge
+var passage: PassageChip
 var _shade := ColorRect.new()           ## ombra ai bordi: dà risalto a ciò che sta sopra il mare, e avvisa quando la vita è poca
 var _danger := 0.0
 var _banner: VBoxContainer
@@ -173,6 +174,8 @@ func _build_desktop() -> void:
 	for c: Control in [UI.icon("dna", 16, UI.DNA), _gain, UI.gap(4), UI.icon("star", 16, UI.ACCENT_2), _xp_label]:
 		_badge.extra.add_child(c)
 	left.add_child(_badge)
+	_add_passage(20.0, true)
+	left.add_child(passage)
 	left.add_child(_boosts(44.0))
 	left.add_child(_party_box)
 	_missions_box = UI.vbox(6)
@@ -211,13 +214,19 @@ func _build_touch() -> void:
 	var people := HudBubble.button(24.0, "friends", tr("PLAY_WHO"), func() -> void: action.emit("party"))
 	_add_badge(people)
 	people.visible = NetworkManager.is_shared()
-	var buttons := UI.vbox(9, [pause, people])
+	_add_passage(24.0, false)
+	var buttons := UI.vbox(9, [pause, people, passage])
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var top := UI.hbox(UI.S3, [buttons, map])
 	top.alignment = BoxContainer.ALIGNMENT_END
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_child(top)
-	_solid = [people, pause, map]
+	_solid = [people, pause, passage, map]
+
+
+func _add_passage(radius: float, words: bool) -> void:
+	passage = PassageChip.new(radius, func() -> void: action.emit("passage"), words)
+	passage.client = client
 
 
 ## Quante persone vere ci sono: bollino blu sul tasto dei giocatori.
@@ -408,6 +417,7 @@ func _process(delta: float) -> void:
 		var n := client.people().size()
 		_people_badge.text = str(n)
 		(_people_badge.get_parent() as Control).visible = n > 1
+	passage.refresh()
 	_event()
 	_fill_missions()
 	if _net.visible:
@@ -424,12 +434,14 @@ func _process(delta: float) -> void:
 		_net.text = "   ".join(parts)
 
 
-## Quale evento mostrare: il gioco a cui sto partecipando, altrimenti il più vicino.
+## Quale evento mostrare: il gioco a cui sto partecipando, altrimenti il più vicino tra quelli cominciati qui attorno.
 func current_event() -> Dictionary:
 	var best := {}
 	var near := INF
 	for id: int in client.events:
 		var e: Dictionary = client.events[id]
+		if not client.around_me(e):
+			continue
 		var d := Vector2(e.x, e.y).distance_to(client.render_pos)
 		var g: Variant = e.get("game")
 		if g is Dictionary and float(g.get("s", 0.0)) > 0.0:

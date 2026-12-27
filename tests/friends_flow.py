@@ -7,6 +7,8 @@ copie locali (tests/cloud_mock.py): la prova non usa Internet. Durata: circa un 
   --asks             in partita: amicizia e party chiesti e accettati senza uscire, poi chi ospita se ne va
   --open             tre giocatori che premono solo "Gioca"
   --blocked          reti che rifiutano ogni collegamento diretto: tutto passa dal punto di appoggio (si unisce alle altre)
+  --mobile=RUOLI     quei giocatori (a, b, c) sono sui dati mobili, gli altri a casa: rete simulata da tests/carrier.py
+  --near             con --mobile: porte esterne in fila, come in molte reti vere (altrimenti a caso, il caso peggiore)
   --no-relay         senza punto di appoggio, come nelle versioni fino alla 0.5.1
   --older=CARTELLA   il giocatore B usa un'altra copia del progetto (una versione precedente che deve ancora incontrarsi)
   --live             usa la rubrica Supabase e i server STUN veri, sempre su questo PC
@@ -15,10 +17,13 @@ import os, subprocess, sys, tempfile, threading, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 from gd import godot, ROOT, FATAL, refresh_classes
 import cloud_mock
+from carrier import Carrier
 sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
 refresh_classes()
 tmp = tempfile.mkdtemp(prefix="mv_friends_")
-env = dict(os.environ, **cloud_mock.start("--blocked" in sys.argv, "--no-relay" not in sys.argv), MV_FLOW_DIR=tmp)
+mobile = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--mobile=")), "")
+carrier = Carrier("--near" in sys.argv) if mobile else None
+env = dict(os.environ, **cloud_mock.start("--blocked" in sys.argv, "--no-relay" not in sys.argv, carrier), MV_FLOW_DIR=tmp)
 if "--live" in sys.argv:      # rubrica Supabase e STUN veri, sempre su questo PC
     for k in ("MV_ROOMS_URL", "MV_ROOMS_KEY", "MV_ROOMS_STUN", "MV_ROOMS_RELAY"): env.pop(k)
     env["MV_FLOW_CODE"] = "T" + os.urandom(5).hex()
@@ -32,7 +37,7 @@ procs, killed, failed = {}, "" if sea or opened or mates or asks else None, 0
 try:
     for role in "ab" if sea or mates else "abc":
         game = [older if x == ROOT else x for x in GAME] if older and role == "b" else GAME
-        p = subprocess.Popen(game + ["--", f"{scene}_{role}", f"tag={short}_{role}"], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        p = subprocess.Popen(game + ["--", f"{scene}_{role}", f"tag={short}_{role}"], cwd=ROOT, env=dict(env, MV_ROOMS_STUN=carrier.stun_env()) if role in mobile else env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
         p.lines = []
         def read(p=p):
             for line in p.stdout:
@@ -54,12 +59,13 @@ try:
         p.reader.join(2)
         print(f"--- giocatore {role.upper()} (uscita {p.poll()})")
         for l in p.lines:
-            if l.startswith(("PASS", "FAIL", "FLOW")) or "ERROR" in l or ("res://" in l and "at:" in l): print(l.rstrip()[:220])
+            if l.startswith(("PASS", "FAIL", "FLOW", "FAN", "KNOCK")) or "ERROR" in l or ("res://" in l and "at:" in l): print(l.rstrip()[:220])
         bad = any(l.startswith("FAIL") or "SCRIPT ERROR" in l for l in p.lines)
         failed += 1 if bad or (role != killed and not (done and any("FLOW" in l and ": OK" in l for l in p.lines))) else 0
     if not killed and not sea and not opened and not mates and not asks: failed += 1; print("FAIL passaggio dell'host mai avvenuto")
 finally:
     for p in procs.values():
         if p.poll() is None: p.kill()
+if carrier: print("rete mobile simulata:", carrier.stats)
 print("FRIENDS FLOW:", "OK" if not failed else "FALLITO")
 sys.exit(1 if failed else 0)

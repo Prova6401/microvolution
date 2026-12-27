@@ -47,6 +47,10 @@ var _shake := 0.0
 var _hurt := 0.0
 var _danger := 0.0
 var _last_hit := -20.0
+var _news := {}                         ## ultimo passo verso il mondo successivo, da raccontare con l'avviso che arriva insieme
+var _path_seen := {}                    ## quanto era già stato fatto, per riconoscere le novità
+var _told_ready := false                ## in questa vita si è già detto che la taglia da sola non basta
+var _keep_timer := 0.0
 var _slow_tick := 0.0
 var _biome := ""
 var _dock_start := -1.0
@@ -146,7 +150,7 @@ func _show_loading() -> void:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l)
 	if SettingsManager.read("show_tips"):
-		var tip := UI.label("TIP_%d" % (randi() % 8 + 1), "body", UI.MUTED, true)
+		var tip := UI.label("TIP_%d" % (randi() % 10 + 1), "body", UI.MUTED, true)
 		tip.custom_minimum_size.x = 520
 		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(tip)
@@ -230,6 +234,10 @@ func _build() -> void:
 	controls.client = client
 	if NetworkManager.server_info.get("solo", "") != "":
 		SceneManager.toast(tr("PLAY_SOLO"), "offline", UI.WARN)
+	if LocalNet.blocked:
+		SceneManager.toast(tr("NET_LAN_BLOCKED"), "offline", UI.WARN)
+	elif int(NetworkManager.server_info.get("missed", 0)) > 0:
+		SceneManager.toast(tr("PLAY_MISSED"), "offline", UI.WARN)
 	_food = FoodView.new()
 	_space.add_child(_food)
 	creatures.setup(client)
@@ -364,6 +372,9 @@ func _begin_swell(seconds: float) -> void:
 func _enter_stage() -> void:
 	if _swell < 0.0:
 		_begin_swell(0.5)
+	AccountManager.keep_size(client.stage - 1, 0.0, true)      # quel mondo è finito: chi ci torna ricomincia
+	_path_seen = {}
+	_told_ready = false
 	_swell = _swell_s
 	_paint_surge(1.0, 0.0)
 	_waypoint = Vector2.INF
@@ -395,6 +406,20 @@ func _paint_surge(cover: float, open_: float) -> void:
 	m.set_shader_parameter("t", Time.get_ticks_msec() * 0.001)
 	m.set_shader_parameter("cover", cover)
 	m.set_shader_parameter("open_", open_)
+
+
+## La taglia c'è, il resto no: si dice che cosa manca.
+func _tell_ready() -> void:
+	var steps := Passage.progress(client.world, client.path, client.shown_mass())
+	if steps.is_empty() or steps.mass[0] < steps.mass[1] or Passage.open(client.world, client.path, client.shown_mass()):
+		return
+	_told_ready = true
+	var left := PackedStringArray()
+	for k: String in ["b", "z", "g"]:
+		if steps[k][0] < steps[k][1]:
+			left.append(tr("PASS_LEFT_" + k.to_upper()) % (int(steps[k][1]) - int(steps[k][0])))
+	_hud.banner(tr("PASS_READY"), "  ·  ".join(left), UI.WARN, 5.0)
+	_hud.passage.flash()
 
 
 func _update_swell(delta: float, me: CreatureLayer.Body) -> void:
@@ -489,6 +514,12 @@ func _process(delta: float) -> void:
 	if _loading and creatures.bodies.has(client.my_id):
 		_begin_play()
 	var time := client.server_time()
+	_keep_timer -= delta
+	if _keep_timer <= 0.0:
+		_keep_timer = 2.0
+		_keep()
+		if client.phase == GameClient.Phase.PLAYING and not _told_ready and client.morph < 0 and _swell < 0.0 and panel_id == "":
+			_tell_ready()
 	var me := creatures.body(client.my_id)
 	var alive := client.phase == GameClient.Phase.PLAYING and me != null
 	if NetworkManager.kind == NetworkManager.Kind.FRIENDS and client.phase in [GameClient.Phase.PLAYING, GameClient.Phase.DEAD]:      # a collegamento caduto resta l'ultimo stato buono
@@ -540,7 +571,7 @@ func _atmosphere(delta: float, alive: bool) -> void:
 	var murk := 1.0
 	for id: int in client.events:
 		var e: Dictionary = client.events[id]
-		if e.type == "murk" and client.render_pos.distance_to(Vector2(e.x, e.y)) < float(e.r):
+		if e.type == "murk" and not e.get("zz", false) and client.render_pos.distance_to(Vector2(e.x, e.y)) < float(e.r):
 			murk = 0.55
 	var want := clampf((1.0 - float(b.visibility) * murk) * 0.6 + (1.0 - light) * 0.3, 0.0, 0.45)      # il buio dà atmosfera, non nasconde chi ti attacca
 	_dark_now = lerpf(_dark_now, want if alive else want * 0.6, 1.0 - exp(-1.4 * delta))
@@ -671,7 +702,7 @@ func _act(id: String) -> void:
 		else:
 			open_panel("pause")
 		return
-	if id in ["map", "missions", "party"]:
+	if id in ["map", "missions", "party", "passage"]:
 		if panel_id == id:
 			close_panel()
 		elif panel_id == "":
@@ -714,7 +745,47 @@ func open_panel(id: String) -> void:
 		"party":
 			_people_key = _people()
 			_open("party", WorldPanels.social(self, close_panel), 700)
+		"passage": _open("passage", WorldPanels.passage(self, close_panel), 700 if not UI.touch() else 960)
 		"tools": _open("tools", UI.scroll(WorldPanels.sandbox(client)), 420, true, 0.9)
+
+
+## Dall'elenco del passaggio: il luogo diventa la meta, segnata sulla mappa e sullo schermo.
+func guide_to(p: Vector2) -> void:
+	if p == Vector2.INF:
+		return
+	_set_waypoint(p)
+	close_panel()
+	SceneManager.toast(tr("PASS_HERE"), "flag", UI.WARN)
+
+
+## Regioni, luoghi e sfide in più rispetto a prima.
+func _on_path() -> void:
+	var steps := Passage.progress(client.world, client.path, client.shown_mass())
+	_news = {}
+	for k: String in ["b", "z", "g"]:
+		if steps.has(k) and int(steps[k][0]) > int(_path_seen.get(k, 0)):
+			_news = {"k": k, "text": "%s  %s" % [tr("PASS_" + k.to_upper()), PassageChip.count_text(steps[k])], "until": client.server_time() + 1.0}
+		_path_seen[k] = int(steps[k][0]) if steps.has(k) else 0
+	if not _news.is_empty():
+		_hud.passage.flash()
+		if _news.k == "g":
+			SceneManager.toast(_news.text, "trophy", UI.WARN)
+
+
+func _news_or(k: String, text: String) -> String:
+	return str(_news.text) if _news.get("k", "") == k and client.server_time() < float(_news.until) else text
+
+
+## La taglia della vita in corso resta per la prossima volta. Chi esce mentre lo stanno attaccando perde quanto perderebbe morendo.
+func _keep(save: bool = false) -> void:
+	if client == null or client.world == null or client.mode == "sandbox" or not client.persistent:
+		return
+	var st := Catalog.stage(client.world.stage)
+	if client.phase == GameClient.Phase.PLAYING and client.morph < 0 and client.my_mass > 0.0:
+		var m := client.my_mass
+		if save and client.server_time() - _last_hit < 6.0 and client.my_health < 0.7:
+			m = SimWorld.reborn(st, m)
+		AccountManager.keep_size(client.world.stage, m * float(st.scale), save)
 
 
 func _pick_on_map(p: Vector2) -> void:
@@ -990,6 +1061,7 @@ func leave() -> void:
 	_leaving = true
 	controls.enabled = false
 	_freeze(false)
+	_keep(true)
 	NetworkManager.stop()
 	if back_to_editor():
 		SceneManager.go("editor", {"resume": true})
@@ -1028,8 +1100,10 @@ func _on_event(e: Dictionary) -> void:
 	match str(e.t):
 		"fx": _on_fx(e)
 		"death": _on_death(e)
+		"path": _on_path()
 		"dead":
 			_death = e
+			AccountManager.keep_size(client.world.stage, SimWorld.reborn(Catalog.stage(client.world.stage), float(e.get("max_mass", 0.0)) / client.world.scale) * client.world.scale, true)
 			controls.enabled = false
 			_dock_start = -1.0
 			AudioManager.sfx("death")
@@ -1044,6 +1118,7 @@ func _on_event(e: Dictionary) -> void:
 				_open("death", WorldPanels.death(_death, _death_context(), self), 720, false)
 		"respawned":
 			_death = {}
+			_told_ready = false
 			_life = {"t": 0.0, "kills": 0, "food": 0, "top": 0.0}
 			_docked = false
 			panel_id = ""
@@ -1084,12 +1159,12 @@ func _on_event(e: Dictionary) -> void:
 		"biome":
 			_set_biome(e.biome, e.fresh)
 		"zone":
-			_hud.banner(tr("ZONE_" + str(e.kind).to_upper()), tr("ZONE_%s_D" % str(e.kind).to_upper()), UI.WARN)
+			_hud.banner(tr("ZONE_" + str(e.kind).to_upper()), _news_or("z", tr("ZONE_%s_D" % str(e.kind).to_upper())), UI.WARN)
 			_hud.count("zones_found")
 		"event":
 			if e.on:
 				_add_zone(e.e)
-				if Vector2(e.e.x, e.e.y).distance_to(client.render_pos) < client.world.view_half(client.my_mass) * 7.0:      # quelli degli altri, lontani, restano sulla mappa
+				if client.around_me(e.e):      # quelli lontani o che ancora aspettano restano sulla mappa
 					AudioManager.sfx("event", -4.0)
 					_hud.banner(tr("EVENT_" + str(e.e.type).to_upper()), tr("EVENT_%s_D" % str(e.e.type).to_upper()), UI.WARN)
 			elif _zones.has(int(e.e.id)):
@@ -1333,13 +1408,13 @@ func _set_biome(id: String, fresh: bool) -> void:
 	_biome = id
 	AudioManager.ambience(Catalog.biomes[id].ambient)
 	if not first or fresh:
-		_hud.banner(tr("BIOME_" + id.to_upper()), tr("BIOME_FRESH") if fresh else tr("BIOME_%s_D" % id.to_upper()), Color(Catalog.biomes[id].accent))
+		_hud.banner(tr("BIOME_" + id.to_upper()), _news_or("b", tr("BIOME_FRESH") if fresh else tr("BIOME_%s_D" % id.to_upper())), Color(Catalog.biomes[id].accent))
 
 
 ## Aspetto dell'area di un evento. Gli anelli hanno un disegno proprio; il pesce d'oro si vede da sé.
 func _add_zone(e: Dictionary) -> void:
 	var type := str(e.type)
-	if not Catalog.events.types.has(type):
+	if not Catalog.events.types.has(type) or e.get("zz", false):
 		return
 	if type == "rings":
 		var course := RingCourse.new(e)

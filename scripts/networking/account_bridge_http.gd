@@ -36,6 +36,7 @@ func _checked(res: Dictionary) -> Dictionary:
 	if err != "":
 		return {"ok": false, "error": err}
 	res["blueprint"] = bp
+	res["paths"] = Passage.all(res.stats if res.get("stats") is Dictionary else {})
 	return res
 
 

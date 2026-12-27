@@ -87,6 +87,31 @@ func t_friends_room() -> bool:
 
 # --- blueprint ---------------------------------------------------------------------------
 
+## Quale strada provare secondo le due reti, e come si cerca un passaggio verso una rete mobile.
+func t_ways() -> bool:
+	var home := {"pub": "203.0.113.5:24560", "sym": false, "fan": 1, "lan": ["192.168.1.4:24560"], "v6": ""}
+	var mobile := {"pub": "198.51.100.9:40110", "sym": true, "fan": 1, "lan": ["10.0.0.7:24560"], "v6": "", "seen": [40110, 40111]}
+	var other := mobile.merged({"pub": "198.51.100.77:9000"}, true)
+	ok("casa e casa: collegamento normale", HostFinder.way_to(home, home.merged({"pub": "203.0.113.9:24560"}, true)) == HostFinder.Way.PLAIN)
+	ok("dai dati mobili verso casa: tanti passaggi", HostFinder.way_to(mobile, home) == HostFinder.Way.FAN)
+	ok("da casa verso i dati mobili: si bussa", HostFinder.way_to(home, mobile) == HostFinder.Way.KNOCK)
+	ok("due reti mobili: nessuna strada diretta", HostFinder.way_to(mobile, other) == HostFinder.Way.NONE)
+	ok("due reti mobili con IPv6: strada diretta", HostFinder.way_to(mobile.merged({"v6": "[2001:db8::1]:24560"}, true), other.merged({"v6": "[2001:db8::2]:24560"}, true)) == HostFinder.Way.PLAIN)
+	ok("stessa rete: sempre quella di casa", HostFinder.way_to(mobile, mobile) == HostFinder.Way.PLAIN and str(HostFinder.candidates(home, home, 4.0)[0][0]) == "192.168.1.4:24560")
+	ok("chi ha una versione vecchia non sa cercare", HostFinder.way_to(mobile, {"pub": "203.0.113.5:24560", "sym": false}) == HostFinder.Way.PLAIN)
+	for bad: Variant in [{}, {"pub": 7, "sym": "x", "lan": "no", "v6": null, "seen": {"a": 1}}, {"pub": "::", "lan": [null, 5, "ciao"]}]:
+		ok("indirizzi senza senso: nessun errore", HostFinder.way_to(home, bad) == HostFinder.Way.PLAIN and HostFinder.candidates(home, bad, 4.0) is Array)
+	var knock := PortFan.Knock.new(str(mobile.pub), mobile.seen)
+	var ports := range(400).map(func(_i: int) -> int: return knock.port())
+	ok("si bussa solo a porte possibili", ports.all(func(p: int) -> bool: return p > 1023 and p < 65536))
+	ok("metà dei colpi va vicino alle porte già viste", ports.filter(func(p: int) -> bool: return absi(p - 40110) < 260).size() >= 195, ports.filter(func(p: int) -> bool: return absi(p - 40110) < 260).size())
+	var strange := PortFan.Knock.new("198.51.100.9:65530", [NAN, "x", -5, 70000, INF])
+	ok("porte dichiarate a caso: nessun problema", range(300).all(func(_i: int) -> bool:
+		var p := strange.port()
+		return p > 1023 and p < 65536))
+	return true
+
+
 func t_blueprint_serialization() -> bool:
 	for i in 60:
 		var bp := Blueprint.sanitize(CreatureGenerator.random(i, 1 + i % 30))
@@ -138,6 +163,17 @@ func t_first_spawn() -> bool:
 		fed += 1 if sim.foods.ids_near(c.pos(), 700.0).size() >= 6 else 0
 		hard += 1 if int(Catalog.biomes[sim.world.biome_at(c.pos())].difficulty) > 3 else 0
 	ok("cibo vicino", fed >= 11, fed)
+	# Chi arriva in una partita già cominciata, con qualunque dieta, trova subito qualcosa per la sua bocca.
+	var worst := 99
+	for stage: int in [0, 2]:
+		var sim := _sim({"seed": 77 + stage, "stage": stage})
+		for i in 14:
+			var c := sim.add_player("g%d" % i, "G", CreatureGenerator.random(500 + i, 8 + stage * 6, ["hunter", "grazer", "omni"][i % 3], {}, stage), 5)
+			var good := Array(sim.foods.ids_near(c.pos(), 520.0 * sim.world.view)).filter(func(id: int) -> bool: return SimWorld.food_efficiency(c, Catalog.foods[Catalog.food_ids[sim.foods.type[id]]].kind) >= 0.6).size()
+			worst = mini(worst, good)
+			sim.remove_creature(c.id)
+		sim.dispose()
+	ok("nessuno comincia a digiuno", worst >= 3, worst)
 	ok("mai in un ambiente da esperti", hard == 0, hard)
 	return true
 
@@ -202,6 +238,50 @@ func t_stats() -> bool:
 
 
 # --- economia locale -----------------------------------------------------------------------
+
+## Dynamic Island, tacca e foro della fotocamera: i comandi ne stanno fuori anche se il telefono non li dichiara.
+func t_screen_edges() -> bool:
+	var f := func(said: Vector4, aspect: float, system: String) -> Vector4: return SettingsManager.safe_edges(said, aspect, system)
+	ok("iPhone che non dichiara la Dynamic Island", f.call(Vector4.ZERO, 852.0 / 393.0, "ios").x >= 59.0 and f.call(Vector4.ZERO, 852.0 / 393.0, "ios").z >= 59.0)
+	ok("iPhone che la dichiara", f.call(Vector4(59, 0, 59, 21), 852.0 / 393.0, "ios") == Vector4(59, 0, 59, 21))
+	ok("iPhone senza tacca", f.call(Vector4.ZERO, 16.0 / 9.0, "ios") == Vector4.ZERO)
+	ok("foro dichiarato a sinistra, angoli tondi a destra", f.call(Vector4(32, 0, 0, 0), 2.22, "android") == Vector4(38, 0, 18, 0))
+	ok("telefono girato: foro a destra", f.call(Vector4(0, 0, 32, 0), 2.22, "android") == Vector4(18, 0, 38, 0))
+	ok("foro non dichiarato", f.call(Vector4.ZERO, 2.22, "android").x >= 40.0 and f.call(Vector4.ZERO, 2.22, "android").z >= 40.0)
+	ok("tablet Android intero", f.call(Vector4.ZERO, 1.6, "android") == Vector4.ZERO)
+	return true
+
+
+## Come PortOpener, ma senza cercare davvero il router.
+class SlowPort extends PortOpener:
+	static var closed := 0
+	func _run() -> void:
+		OS.delay_msec(_port % 4)
+		external = "prova:%d" % _port
+	func close() -> void:
+		super()
+		closed += 1
+
+
+## Difetto della 0.6.0: chi ospitava e abbandonava la partita poteva vedere il gioco chiudersi di colpo, perché la porta del
+## router veniva richiusa da un oggetto già cancellato. Con il codice di allora questa prova manda in errore il motore.
+func t_leave_host() -> bool:
+	var ghosts := []
+	for i in 600:
+		var p := SlowPort.new()
+		p.open(i)
+		if i % 3 == 0:
+			OS.delay_usec(400)
+		if i % 5 != 4:
+			p.close_later()      # le altre vengono abbandonate, come se la partita sparisse senza salutare
+		ghosts.append(weakref(p))
+		p = null
+	ok("nessuna sparisce mentre un thread la usa", ghosts[599].get_ref() != null)
+	PortOpener.finish()
+	ok("tutte richiuse, una volta sola", SlowPort.closed == 600, SlowPort.closed)
+	ok("e poi liberate dalla memoria", ghosts.all(func(w: WeakRef) -> bool: return w.get_ref() == null))
+	return true
+
 
 ## Con «Gioca» chi ospita è uno sconosciuto: ricompense e mondi strani non devono fare danni.
 func t_stranger_host() -> bool:
@@ -347,32 +427,72 @@ func _real_size(stage: int) -> float:
 ## Difetto della 0.4: il cibo che sarebbe nato oltre il confine finiva ammucchiato lungo il bordo.
 func t_border() -> bool:
 	for stage: int in [0, Catalog.stages.size() - 1]:
+		var sim := _sim({"seed": 12, "stage": stage, "events": false})
+		var land := sim.pastures
 		var found := []
-		for spot: float in [0.0, 1.0, 2.0, 0.5, 1.5, 2.5]:      # tre volte al bordo, tre al largo
-			var sim := _sim({"seed": 12 + floori(spot), "stage": stage, "bots": 0, "fauna": 0, "events": false})
-			var c := sim.add_player("a", "A", Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("A"), stage)), 1)
-			var reach := 700.0 * sim.world.view
-			var here := Vector2(sim.world.radius - 60.0, 0.0) if spot == floorf(spot) else sim.world.resolve(Vector2(sim.world.radius * 0.5, 0.0), 40.0)
-			for k in 40:
-				c.motion.pos = here
-				c.energy = 50.0
-				_run(sim, 1.0)
+		for reach: float in [sim.world.radius - 60.0, sim.world.radius * 0.6]:      # al bordo e al largo
 			var n := 0
+			var water := 0.0
 			var glued := 0
-			for id in sim.foods.ids_near(here, reach):
-				if sim.foods.pos[id].distance_to(here) > reach:
+			for k in 60:
+				var key := land.plot_of(Vector2.from_angle(TAU * k / 60.0) * reach)
+				if land.plots.has(key):
 					continue
-				n += 1
-				if sim.foods.pos[id].length() > sim.world.radius - 45.0:
-					glued += 1
-			var water := 0
-			for k in 400:
-				if sim.world.within(here + Vector2.from_angle(k * 2.39996323) * reach * sqrt((k + 0.5) / 400.0), 0.0):
-					water += 1
-			found.append(n / (water / 400.0))
+				land._due = [key] as Array[Vector2i]
+				land.open_next()
+				n += land.count(key)
+				for x in 6:
+					for y in 6:
+						water += 1.0 / 36.0 if sim.world.within((Vector2(key) + Vector2(x + 0.5, y + 0.5) / 6.0) * land.side, 0.0) else 0.0
+				for x in 3:
+					for id in sim.foods.ids_near((Vector2(key) + Vector2(0.5, 0.5)) * land.side, land.side * 0.7):
+						glued += 1 if sim.foods.pos[id].length() > sim.world.radius - 45.0 else 0
+			found.append(n / water)
 			ok("niente cibo incollato al bordo (stadio %d)" % stage, glued == 0, [glued, n])
-			sim.dispose()
-		ok("al bordo c'è meno cibo che altrove (stadio %d)" % stage, found[0] + found[1] + found[2] < (found[3] + found[4] + found[5]) * 0.6 and found.min() >= 0.0 and found[3] + found[4] + found[5] > 20.0, found)
+		ok("al bordo c'è meno cibo che altrove (stadio %d)" % stage, found[0] < found[1] * 0.8 and found[1] > 1.5, found)
+		sim.dispose()
+	return true
+
+
+## Nessuno vive attorno al giocatore: creature, giganti, cibo ed eventi hanno un posto loro nella mappa.
+func t_scattered() -> bool:
+	for stage: int in [0, 2]:
+		var sim := SimWorld.new({"seed": 31, "stage": stage})
+		var c := sim.add_player("a", "A", Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("A"), stage)), 5)
+		c.protect_until = INF
+		_run(sim, 0.2)
+		var radius := sim.world.radius
+		var souls := sim.souls
+		ok("la mappa è abitata ovunque", souls.bots.size() > 300 and [0, 1, 2, 3].all(func(q: int) -> bool: return souls.bots.filter(func(s: Population.Soul) -> bool: return int((s.pos.angle() + PI) / (TAU / 4.0)) % 4 == q).size() > souls.bots.size() * 0.15), souls.bots.size())
+		ok("quasi tutti sono lontani", sim.creatures.size() < souls.bots.size() * 0.4, sim.creatures.size())
+		var top: Array = sim.leaderboard(8)
+		ok("in classifica c'è chi è dall'altra parte del mondo", top.filter(func(r: Dictionary) -> bool: return int(r.i) < 0).size() >= 4 and sim.above(0.1, c) >= souls.bots.size() * 0.9, top.map(func(r: Dictionary) -> int: return int(r.i)))
+		var far := sim.events.active.map(func(e: Dictionary) -> float: return e.pos.distance_to(c.pos()) / radius)
+		ok("gli eventi nascono sparsi e aspettano", far.size() >= 5 and far.max() > 0.8 and sim.events.active.all(func(e: Dictionary) -> bool: return e.asleep or e.pos.distance_to(c.pos()) < sim.world.view_half(c.mass) * 4.0), far)
+		# Chi incontro resta dov'è quando me ne vado: non mi viene riportato accanto.
+		var known := sim.creatures.values().filter(func(o: SimCreature) -> bool: return o.kind == SimCreature.Kind.BOT and o.soul != null)
+		ok("attorno c'è qualcuno", not known.is_empty())
+		if known.is_empty():
+			continue
+		var met: Population.Soul = known[0].soul
+		var label := met.name
+		var left_at := c.pos()
+		c.motion.pos = sim.world.resolve(-left_at.normalized() * radius * 0.7 if left_at.length() > radius * 0.2 else Vector2(radius * 0.7, 0.0), 40.0)
+		_run(sim, 6.0)
+		ok("allontanandosi torna lontano", met.live == 0 and (met.name != label or met.pos.distance_to(left_at) < radius * 0.35) and met.pos.distance_to(c.pos()) > sim.bubble(c.mass), [met.name, label, met.pos.distance_to(left_at)])
+		ok("nel posto nuovo c'è altra vita", sim.creatures.values().all(func(o: SimCreature) -> bool: return o == c or o.soul == null or o.pos().distance_to(c.pos()) < sim.bubble(c.mass) * 1.6))
+		# Il cibo mangiato non torna subito.
+		var key := sim.pastures.plot_of(c.pos())
+		for k: Vector2i in sim.pastures.plots:
+			if int(sim.pastures.plots[k].cap) > int(sim.pastures.plots[key].cap):
+				key = k
+		var cap := int(sim.pastures.plots[key].cap)
+		for id in sim.foods.ids_near((Vector2(key) + Vector2(0.5, 0.5)) * sim.pastures.side, sim.pastures.side * 0.49):
+			if sim.pastures.plot_of(sim.foods.pos[id]) == key:
+				sim.foods.remove(id)
+		_run(sim, 10.0)
+		ok("una zona svuotata resta povera", sim.pastures.count(key) <= maxi(roundi(cap * 0.35), 4), [sim.pastures.count(key), cap])
+		sim.dispose()
 	return true
 
 
@@ -460,7 +580,7 @@ func t_feeding_and_growth() -> bool:
 	var events := _run(sim, 2.0)
 	ok("mangiando si cresce", c.mass > 10.0 and c.life.food > 0, "massa %.1f, cibo %d" % [c.mass, c.life.food])
 	ok("mangiando si guadagnano DNA e XP", c.life.xp > 0.0 and c.life.dna >= 0.0)
-	c.mass = 24.9
+	c.mass = 79.9
 	sim.add_mass(c, 60.0)
 	events = _run(sim, 0.2)
 	ok("passaggio di stadio annunciato", events.any(func(e: Dictionary) -> bool: return e.t == "tier"), Progression.tier_of(c.mass))
@@ -479,6 +599,12 @@ func t_metamorphosis() -> bool:
 		ok("alla soglia si entra in un nuovo livello di crescita", Progression.tier_of(goal) > Progression.tier_of(goal - 1.0), goal)
 		c.mass = goal / float(here.scale) + 1.0
 		var events := _run(sim, 0.2)
+		ok("la taglia da sola non basta", not events.any(func(e: Dictionary) -> bool: return e.t == "ascend_begin"))
+		TestKit.travelled(c, sim.world, 1)
+		events = _run(sim, 0.2)
+		ok("manca una sfida: ancora no", not events.any(func(e: Dictionary) -> bool: return e.t == "ascend_begin"))
+		sim.trial(c)
+		events = _run(sim, 0.2)
 		ok("metamorfosi annunciata", events.any(func(e: Dictionary) -> bool: return e.t == "ascend_begin"))
 		var foe := sim.add_player("b", "B", body, 1)
 		foe.protect_until = 0.0
@@ -517,10 +643,40 @@ func t_metamorphosis() -> bool:
 	return true
 
 
+## Il cammino verso il mondo successivo: si può sempre completare, resta salvato e non si può inventare.
+func t_passage() -> bool:
+	for stage in Catalog.stages.size():
+		var st := Catalog.stage(stage)
+		for seed_value in [3, 71, 9042]:
+			var w := WorldDef.generate(seed_value, st.biomes[0] if st.has("biomes") else "surface", float(st.radius), stage)
+			var seen := {}
+			for i in 3000:
+				seen[w.biome_at(Vector2.from_angle(i * 2.39996) * w.radius * 0.96 * sqrt(i / 3000.0))] = seen.get(w.biome_at(Vector2.from_angle(i * 2.39996) * w.radius * 0.96 * sqrt(i / 3000.0)), 0) + 1
+			ok("ogni regione richiesta si trova nuotando", w.regions().size() >= 3 and w.regions().all(func(id: String) -> bool: return seen.get(id, 0) >= 15), [stage, seed_value, seen])
+			var steps := Passage.progress(w, Passage.empty(), 1.0)
+			ok("abbastanza luoghi per il passaggio" if stage < 4 else "l'ultimo mondo non ha un passaggio", steps.is_empty() if stage == 4 else steps.z[1] == int(st.path.zones) and w.hotspots.size() >= steps.z[1] * 1.5, [w.hotspots.size(), steps])
+	var world := WorldDef.generate(3, "meadow", 40000.0, 1)
+	var stats := {"world": 1.0, "w1_zones": 12.0, "w1_games": 2.0, "w1_b_lagoon": 1.0, "w0_zones": 3.0}
+	var p := Passage.from_stats(stats, 1)
+	ok("il profilo ricorda il cammino", p.z == 12 and p.g == 2 and p.b.has("lagoon") and not p.free and Passage.from_stats(stats, 0).free, p)
+	ok("un mondo già superato chiede solo la taglia", Passage.progress(world, Passage.from_stats(stats, 0), 5.0).size() == 1 and Passage.open(world, {"b": {}, "z": 0, "g": 0, "free": true}, 2500.0))
+	var bad := Passage.clean_all([{"b": {"lagoon": true, "../x": true, 7: 1}, "z": INF, "g": -4, "free": 1}, "no", null])
+	ok("un cammino falsificato viene ripulito", bad.size() == Catalog.stages.size() and bad[0].b.keys() == ["lagoon"] and bad[0].z >= 0 and bad[0].z <= 9999 and bad[0].g == 0 and not bad[0].free, bad[0])
+	var st1 := Catalog.stage(1)
+	ok("morire costa, ma non riporta all'inizio", SimWorld.reborn(st1, 800.0) > float(st1.start) * 1.5 and SimWorld.reborn(st1, 800.0) < 800.0 * 0.95 and SimWorld.reborn(st1, 0.0) == float(st1.start), SimWorld.reborn(st1, 800.0))
+	var acc := LocalAccount.fresh("Prova")
+	acc.keep_size(1, 1234.4)
+	acc.keep_size(2, 5000.0)
+	acc.keep_size(2, 0.0)
+	var again := LocalAccount.new()
+	ok("la taglia raggiunta resta nel profilo", again.read(JSON.parse_string(JSON.stringify(acc.d))) and again.d.sizes == {"1": 1234.0} and again.profile().sizes == {"1": 1234.0}, again.d.get("sizes"))
+	return true
+
+
 ## Nell'ultimo oceano non c'è un traguardo: i punti salgono sempre, la taglia si ferma solo quando il corpo riempirebbe lo schermo.
 func t_growth_endless() -> bool:
 	var last := Catalog.stages.size() - 1
-	var sea := SimWorld.new({"seed": 5, "stage": last, "bots": 60, "fauna": 0, "events": false})
+	var sea := SimWorld.new({"seed": 5, "stage": last, "bots": 10, "fauna": 0, "events": false})
 	var c := sea.add_player("a", "A", Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("A"), last)), 1)
 	var limit := Catalog.num("mass/size_limit")
 	var was := 0.0
@@ -551,14 +707,15 @@ func t_growth_endless() -> bool:
 	c.protect_until = INF
 	for i in 900:
 		sea.tick(0.05)
-	var rivals := sea.creatures.values().filter(func(o: SimCreature) -> bool: return o.rival_of == c.id)
+	var rivals := sea.souls.bots.filter(func(o: Population.Soul) -> bool: return o.rival_of == c.id)
 	ok("arrivano i rivali", rivals.size() == int(Catalog.num("mass/rivals")), rivals.size())
 	c.mass *= 1.5
 	for i in 600:
 		sea.tick(0.05)
-	rivals = sea.creatures.values().filter(func(o: SimCreature) -> bool: return o.rival_of == c.id)
-	ok("e tengono il passo", not rivals.is_empty() and rivals.all(func(o: SimCreature) -> bool: return o.mass > c.mass * 0.42 and not sea._can_swallow(c, o)), rivals.map(func(o: SimCreature) -> float: return o.mass / c.mass))
-	var masses := sea.creatures.values().filter(func(o: SimCreature) -> bool: return o.kind == SimCreature.Kind.BOT and o.rival_of == 0).map(func(o: SimCreature) -> float: return o.mass)
+	rivals = sea.souls.bots.filter(func(o: Population.Soul) -> bool: return o.rival_of == c.id)
+	ok("e tengono il passo", not rivals.is_empty() and rivals.all(func(o: Population.Soul) -> bool: return o.mass > c.mass * 0.42), rivals.map(func(o: Population.Soul) -> float: return o.mass / c.mass))
+	ok("ma non stanno tutti attorno a lui", rivals.any(func(o: Population.Soul) -> bool: return o.pos.distance_to(c.pos()) > sea.bubble(c.mass)))
+	var masses := sea.souls.bots.filter(func(o: Population.Soul) -> bool: return o.rival_of == 0).map(func(o: Population.Soul) -> float: return o.mass)
 	ok("taglie molto diverse tra loro", masses.max() > masses.min() * 6.0, [masses.min(), masses.max()])
 	sea.dispose()
 	return true
@@ -625,8 +782,18 @@ func t_boosts() -> bool:
 	# Ne compaiono da soli, fuori dalla vista, e solo chi gioca li prende.
 	var world := _sim({"seed": 4, "bots": 0, "fauna": 0, "events": false})
 	var p := world.add_player("a", "A", Blueprint.default_creature("A"), 1)
-	_run(world, 60.0)
-	ok("ne compaiono da soli", world._boost_ids.size() >= 2 and world._boost_ids.size() <= 6, world._boost_ids.size())
+	var found := 0
+	var plots := 0
+	for x in range(-6, 6):
+		for y in range(-6, 6):
+			var key := Vector2i(x, y)
+			if not world.pastures.plots.has(key):
+				world.pastures._due = [key] as Array[Vector2i]
+				world.pastures.open_next()
+			plots += 1
+			for f in world.foods.ids_near((Vector2(key) + Vector2(0.5, 0.5)) * world.pastures.side, world.pastures.side * 0.5):
+				found += 1 if Catalog.foods[Catalog.food_ids[world.foods.type[f]]].kind == "boost" else 0
+	ok("ce ne sono sparsi per la mappa, ma pochi", found >= 3 and found <= plots * 0.2, [found, plots])
 	var bot := world.spawn_custom(CreatureGenerator.random(2, 10, "grazer"), 12.0, p.pos(), SimCreature.Kind.BOT, AiBrain.Mode.DUMMY)
 	var id := world.add_food(bot.pos(), "magnet")
 	world._feed(bot)
@@ -718,10 +885,7 @@ func t_minigames() -> bool:
 				break
 			var to: Vector2 = e.pts[at] - c.pos()
 			var dir := to.normalized()
-			for r in sim.world.rocks_near(c.pos()):
-				var rel: Vector2 = c.pos() - sim.world.rocks[r].pos
-				if rel.length() < sim.world.rocks[r].r + c.radius() + 60.0 and rel.dot(dir) < 0.0:
-					dir = (dir + rel.normalized() + rel.normalized().orthogonal() * 1.2).normalized()
+			dir = TestKit.around_rocks(sim, c, dir)
 			for k in 2:
 				sim.step_motion(c, dir, true, 0.05)
 				c.energy = 60.0
@@ -738,9 +902,13 @@ func t_minigames() -> bool:
 		got = []
 		spent = 0.0
 		while spent < 75.0 and sim.creatures.has(e.boss):
-			var to := fish.pos() + fish.motion.vel * 0.3 - c.pos()
+			var dir := (fish.pos() + fish.motion.vel * 0.3 - c.pos()).normalized()
+			for r in sim.world.rocks_near(c.pos()):
+				var rel: Vector2 = c.pos() - sim.world.rocks[r].pos
+				if rel.length() < sim.world.rocks[r].r + c.radius() + 60.0 and rel.dot(dir) < 0.0:
+					dir = (dir + rel.normalized() + rel.normalized().orthogonal() * 1.2).normalized()
 			for k in 2:
-				sim.step_motion(c, to.normalized(), true, 0.05)
+				sim.step_motion(c, dir, true, 0.05)
 				c.energy = 60.0
 				got.append_array(_run(sim, 0.05))
 			spent += 0.1
@@ -835,15 +1003,17 @@ func t_one_bite() -> bool:
 		c.dir = Vector2.from_angle(c.motion.angle)
 		var events := _run(sea, 1.0)
 		ok("ingoiata in un boccone, senza attaccare", not prey.alive and events.any(func(e: Dictionary) -> bool: return e.t == "death" and e.cause == "swallow"), prey.health)
-		ok("un solo morso: tutti i punti della preda", absf(c.mass - before - small) < small * 0.03 + before * 0.004 and c.counters.get("swallowed", 0.0) == 1.0, [before, small, c.mass])
+		var got := small * float(sea.rules.feed) * sea.appetite(before)
+		ok("un solo morso: di un animale si prende la parte che nutre", absf(c.mass - before - got) < small * 0.03 + before * 0.004 and c.counters.get("swallowed", 0.0) == 1.0, [before, small, c.mass])
 		ok("nessun colpo ricevuto o dato: è un boccone", not events.any(func(e: Dictionary) -> bool: return e.t == "fx" and e.k == "hit"))
 		var other := sea.add_player("b", "B", Blueprint.sanitize(bp), 1)
 		other.protect_until = 0.0
 		other.mass = small
 		other.motion.pos = ahead.call(1.4)
 		other.health = other.stats.max_health(small)
+		before = c.mass
 		_run(sea, 0.1)
-		ok("un altro giocatore si mangia in un colpo solo, con tutti i suoi punti", not other.alive and c.mass > before + small * 1.94, [before, small, c.mass])
+		ok("un altro giocatore si mangia in un colpo solo, con tutti i suoi punti", not other.alive and c.mass > before + small * 0.97, [before, small, c.mass])
 		var hunter := sea.spawn_custom(bp, c.mass, Vector2(3000, 0), SimCreature.Kind.BOT, AiBrain.Mode.DUMMY)
 		ok("un animale del gioco non mangia mai un giocatore in un colpo solo", not sea._can_swallow(hunter, sea.add_player("d", "D", Blueprint.sanitize(bp), 1, "", small)))
 		sea.dispose()
@@ -874,7 +1044,7 @@ func t_food_reachable() -> bool:
 				if sim.foods.pos[id].distance_to(sim.world.rocks[i].pos) < sim.world.rocks[i].r - 6.0:
 					buried += 1
 					break
-		ok("cibo raggiungibile, non sepolto nei sassi (stadio %d)" % stage, total > 150 and buried <= total * 0.005, [buried, total])
+		ok("cibo raggiungibile, non sepolto nei sassi (stadio %d)" % stage, total > 40 and buried <= total * 0.005, [buried, total])
 		sim.dispose()
 	return true
 
@@ -1066,13 +1236,14 @@ func t_evolution_chamber() -> bool:
 func t_ecosystem_stability() -> bool:
 	var sim := _sim({"bots": 20, "fauna": 30, "seed": 3})
 	var p := sim.add_player("a", "A", Blueprint.default_creature("A"), 1)
-	var start := sim.creatures.size()
+	var start := sim.souls.bots.size() + sim.souls.herds.size()
 	for step in 6:
 		_run(sim, 5.0)
 		for c: SimCreature in sim.creatures.values():
 			ok("posizioni e valori finiti", c.motion.pos.is_finite() and is_finite(c.mass) and is_finite(c.health) and c.motion.pos.length() <= sim.world.radius + 1.0)
-	ok("popolazione mantenuta", absf(sim.creatures.size() - start) <= start * 0.35, "%d → %d" % [start, sim.creatures.size()])
-	ok("cibo presente", sim.foods.count > 100, sim.foods.count)
+	var now := sim.souls.bots.size() + sim.souls.herds.size()
+	ok("popolazione mantenuta", now == start and sim.creatures.size() > 5, "%d → %d, presenti %d" % [start, now, sim.creatures.size()])
+	ok("cibo presente", sim.foods.count > 10, sim.foods.count)
 	sim.dispose()
 	return true
 
@@ -1100,7 +1271,7 @@ func t_nobody_invisible() -> bool:
 		me.protect_until = INF
 		var others: Array[SimCreature] = []
 		for i in 24:
-			others.append(sim.spawn_custom(CreatureGenerator.random(100 + i, 8, "hunter", {}, 0), 14.0, me.motion.pos + Vector2(4000.0, 0.0), SimCreature.Kind.BOT, AiBrain.Mode.DUMMY))
+			others.append(sim.spawn_custom(CreatureGenerator.random(100 + i, 8, "hunter", {}, 0), 14.0, me.motion.pos + Vector2(2800.0, 0.0), SimCreature.Kind.BOT, AiBrain.Mode.DUMMY))
 		var unseen := 0
 		var checked := 0
 		for turn in 6:
@@ -1110,7 +1281,7 @@ func t_nobody_invisible() -> bool:
 				o.protect_until = INF
 				o.cover = 1.0
 				o.far = near and i % 3 == 0       # il conto dei lontani è in ritardo quando ci si muove in fretta
-				o.motion.pos = me.motion.pos + Vector2.from_angle(TAU * i / others.size()) * (420.0 if near else 4000.0)
+				o.motion.pos = me.motion.pos + Vector2.from_angle(TAU * i / others.size()) * (420.0 if near else 2800.0)
 				o.motion.vel = Vector2.ZERO
 			var stop := Time.get_ticks_msec() + 900
 			while Time.get_ticks_msec() < stop:

@@ -64,6 +64,13 @@ func lure(p: Vector2, until: float) -> void:
 	_lure_until = until
 
 
+## Continua un viaggio cominciato prima di comparire.
+func travel(p: Vector2, until: float) -> void:
+	goal = Goal.MIGRATE
+	target_pos = p
+	_goal_until = until
+
+
 func update(sim: SimWorld, c: SimCreature, dt: float) -> void:
 	if mode == Mode.DUMMY:
 		c.dir = Vector2.ZERO
