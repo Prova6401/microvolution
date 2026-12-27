@@ -255,12 +255,15 @@ func t_screen_edges() -> bool:
 ## Come PortOpener, ma senza cercare davvero il router.
 class SlowPort extends PortOpener:
 	static var closed := 0
+	static var _lock := Mutex.new()      # le porte si chiudono su più thread: senza, due somme insieme ne contano una
 	func _run() -> void:
 		OS.delay_msec(_port % 4)
 		external = "prova:%d" % _port
 	func close() -> void:
 		super()
+		_lock.lock()
 		closed += 1
+		_lock.unlock()
 
 
 ## Difetto della 0.6.0: chi ospitava e abbandonava la partita poteva vedere il gioco chiudersi di colpo, perché la porta del

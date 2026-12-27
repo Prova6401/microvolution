@@ -316,7 +316,7 @@ func _follow_leader(server: String) -> void:
 func _offer_tutorial() -> void:
 	await get_tree().create_timer(0.9).timeout
 	if is_inside_tree() and await SceneManager.confirm("TUT_TITLE", "TUT_TEXT", "TUT_START", false, "TUT_SKIP"):
-		SceneManager.go("world", {"offline": {"bots": 6, "difficulty": 0.6, "biome": "surface"}, "tutorial": true})
+		SceneManager.go("world", {"offline": {"bots": 6, "difficulty": 0.6, "biome": "surface", "plenty": 3.0}, "tutorial": true})
 	else:
 		SettingsManager.write("tutorial_done", true)
 

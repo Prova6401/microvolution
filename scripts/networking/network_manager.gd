@@ -75,7 +75,7 @@ func _start_host(p_kind: Kind, options: Dictionary, blueprint: Dictionary) -> vo
 	server = GameServer.new()
 	add_child(server)
 	server.setup(pair[0], AccountBridgeLocal.new(), {"seed": int(options.get("seed", randi() % 1000000)), "biome": options.get("biome", "surface"), "bots": int(options.get("bots", 4 if sandbox else int(Catalog.stage(0).bots))), "fauna": int(options.get("fauna", 12 if sandbox else int(Catalog.stage(0).fauna))),
-		"difficulty": float(options.get("difficulty", 1.0)), "rewards": not sandbox and AccountManager.local != null, "dev": sandbox, "mode": "sandbox" if sandbox else "offline", "max_players": 1, "radius": 3000.0 if sandbox else float(Catalog.stage(0).radius), "start_stage": stage})
+		"difficulty": float(options.get("difficulty", 1.0)), "rewards": not sandbox and AccountManager.local != null, "dev": sandbox, "mode": "sandbox" if sandbox else "offline", "max_players": 1, "radius": 3000.0 if sandbox else float(Catalog.stage(0).radius), "start_stage": stage, "plenty": float(options.get("plenty", 1.0))})
 	server_info = {"name": "MODE_SANDBOX" if sandbox else "MODE_OFFLINE", "region": "local"}
 	_make_client()
 	var hello := _hello(blueprint)

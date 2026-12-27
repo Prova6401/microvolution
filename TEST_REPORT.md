@@ -1,6 +1,46 @@
 # Rapporto delle prove
 
-Versione 0.6.0, 27/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito. **Nessuna prova della 0.6 su un telefono vero.**
+Versione 0.6.1, 27/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito. **Nessuna prova della 0.6.1 su un telefono vero.**
+
+## 0.6.1
+**Batteria completa (`python tests/run_all.py`):** 25 gruppi su 26 in 583 s. Il gruppo mancante, `first_run`, è fallito perché nel tutorial il cibo raro faceva durare troppo i primi sei bocconi. Ora il mare del tutorial è più ricco e la prova passa 3 volte su 3; dopo questa modifica sono stati ripetuti i gruppi senza finestra: 9 su 10 al primo giro. Il decimo aveva un errore nel conteggio della prova `leave_host`, non nel gioco: corretto, è passata 20 volte su 20.
+
+| Prova | Esito |
+|---|---|
+| Regole in Godot e nel backend (`parity`) | 1467 confronti, 0 differenze |
+| Ospite sui dati mobili, senza punto di appoggio (`--open --mobile=b --no-relay`) | 48 passaggi su 48 |
+| Chi ospita è sui dati mobili, senza punto di appoggio (`--open --mobile=a --no-relay --near`) | 48 su 48 |
+| Tutti e due sui dati mobili, con il punto di appoggio locale (`--open --mobile=a,b`) | 48 su 48 |
+| La stessa prova con la 0.6.0 sul telefono (`--older=`) | fallisce: resta da solo e apre una partita sua, come sull'iPhone dell'autore |
+| Uscita dalla partita per chi ospita, codice della 0.6.0 in un progetto isolato, 4.000 volte | il motore si chiude per errore di memoria in 4 giri su 6; gli altri 2 non finiscono |
+| La stessa con il codice nuovo | 6 giri su 6 senza errori; prova permanente `leave_host` |
+| Bordi dello schermo (`screen_edges`): iPhone che non dichiara la Dynamic Island, tacca, foro a destra e a sinistra, tablet | 8 verifiche; immagini di menu e partita guardate |
+| Tocco su un pulsante mentre la pagina si aggiorna (`store`) | con il codice della 0.6.0 va perso, ora arriva |
+| Due giocatori sul server dedicato (`online`) | falliva 2 volte su 3 sul tasto che accetta un amico; dopo la correzione del tocco 4 giri su 4 |
+| Vita sparsa: chi si allontana resta lontano, eventi lontani dai giocatori, zone svuotate che restano povere (`scattered`) | 17 verifiche |
+
+La rete mobile è **simulata** (`tests/carrier.py`): cambia porta a ogni destinazione e respinge chi non conosce. Mai provata con un operatore vero.
+
+**Durata dei mondi**, misurata con un giocatore automatico che esplora e va alle sfide (`tests/growth.tscn`). È una stima: una persona gioca meglio o peggio di lui.
+
+| Mondo | Misura | Stima per passare |
+|---|---|---|
+| Goccia | sette partite: 151, 201, 279, 614 e 619 punti su 300 a 14 minuti; 61 e 91 a 16 | da 12 a oltre 30 minuti, secondo la dieta e quante volte si muore |
+| Acque basse | 1.172 su 2.500 a 16 minuti | 45 minuti |
+| Costa | 4.070 (erbivoro) su 10.000 a 16 minuti; 7.335 (cacciatore) a 18 | 40–80 minuti |
+| Barriera | 24.600 (cacciatore) su 35.000 a 16 minuti, 9 luoghi su 45 e 1 sfida su 6 | oltre un'ora |
+
+**Quanto si vede** (`tests/spread.tscn`, nuotando dritto per 90 secondi): mediana di 1–3 creature e 0–6 bocconi sullo schermo, un terzo del tempo mare vuoto. La sfida più vicina è in media tra 20 secondi e 4 minuti di nuoto.
+
+| Mondo | Creature nella mappa | Passo di simulazione (0.6.0) |
+|---|---|---|
+| Goccia | 395 concorrenti, 356 branchi | 2,2 ms |
+| Costa | 2.917 concorrenti, 2.306 branchi | 2,4 ms (6,9) |
+| Oceano | 4.000 concorrenti, 6.000 branchi | 3,7 ms (8,0) |
+
+**Dynamic Island.** Nel codice del motore la finestra dell'iPhone è creata ignorando i bordi di sistema: è la spiegazione più probabile del difetto visto dall'autore, ma non è stata misurata su un iPhone. Il gioco ora non si affida più a quel valore.
+
+**Un errore durante le prove.** Una prova fuori rete ha raggiunto per sbaglio il servizio vero e ha aperto per circa due minuti una partita pubblica di nome "Nilo". Corretto: il gioco non chiama più la rete all'avvio. Controllato dopo: nessuna traccia rimasta nella rubrica.
 
 ## 0.6.0
 Batteria completa: 23 gruppi su 26 al primo giro, in 527 s. I tre caduti, rifatti da soli e superati:

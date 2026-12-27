@@ -23,6 +23,9 @@ func rebuild() -> void:
 		return
 	_pending = true
 	(func() -> void:
+		# Se il dito è già su un pulsante si aspetta che si alzi: rifacendo la pagina sotto al dito il tocco andrebbe perso.
+		while is_inside_tree() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			await get_tree().process_frame
 		_pending = false
 		if is_inside_tree() and is_visible_in_tree():
 			var focus := get_viewport().gui_get_focus_owner() as LineEdit

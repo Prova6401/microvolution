@@ -546,7 +546,8 @@ func metamorphose(to: int, first: bool = false) -> bool:
 	if first:
 		await passage_blocks()
 	TestKit.travelled(me(), NetworkManager.server.world_at(to - 1).world)
-	me().mass = float(from.ascend) / float(from.scale) * 0.9996
+	me().mass = float(from.ascend) / float(from.scale) * 0.9999
+	NetworkManager.server.world_at(to - 1).pastures.welcome(me())      # il cibo è raro: qui si prova l'ultimo boccone, non quanto ci vuole a trovarlo
 	await pause(0.5)
 	if not check("mangiando si supera il limite: %s" % Catalog.stage(to).id, await graze(func() -> bool: return w._swell >= 0.0, 40.0), "massa %.1f" % c.my_mass):
 		return false
@@ -663,9 +664,32 @@ func run_sea() -> bool:
 
 
 ## Proposta d'acquisto: su Android quando mancano DNA o livelli, mai su PC, e senza mai accreditare nulla.
+## L'elenco si aggiorna mentre il dito è già su un pulsante: il tocco deve arrivare lo stesso.
+func tap_during_rebuild() -> void:
+	SceneManager.go("menu", {"page": "profile"})
+	await screen_is("menu")
+	await pause(0.8)
+	var page: MenuPage = SceneManager.current.page
+	var b: BaseButton = page.find_children("*", "BaseButton", true, false).filter(func(x: BaseButton) -> bool: return x.is_visible_in_tree() and not x.disabled and _safe_rect().encloses(x.get_global_rect()))[-1]
+	var got := [false]
+	b.pressed.connect(func() -> void: got[0] = true)
+	var p := b.get_global_rect().get_center()
+	await mouse(p)
+	await mouse(p, true)
+	page.rebuild()
+	await pause(0.25)
+	if is_instance_valid(b):
+		await mouse(p, false)
+	check("un tocco arriva anche se la pagina si aggiorna in quel momento", got[0])
+	await mouse(Vector2(4, 4), false)
+	await pause(0.3)
+	check("poi la pagina si aggiorna", not is_instance_valid(b) or SceneManager.current.page != page)
+
+
 func run_store() -> bool:
 	OS.set_environment("MV_TEST_STORE", "android")
 	_hunter()
+	await tap_during_rebuild()
 	var dna := AccountManager.dna()
 	var level := AccountManager.level()
 	var bp: Dictionary = AccountManager.active_creature().blueprint
@@ -1056,7 +1080,8 @@ func run_online_a() -> bool:
 	await click("ACC_SAVED_IT", 8.0)
 	var after := [AccountManager.profile.id, AccountManager.profile.xp, AccountManager.dna(), AccountManager.profile.creatures.size()]
 	check("ospite registrato", not AccountManager.profile.guest, AccountManager.profile.name)
-	check("nulla è andato perso", before == after, "%s → %s" % [before.slice(1), after.slice(1)])
+	# L'ultima ricompensa della partita può arrivare anche adesso: si può solo guadagnare.
+	check("nulla è andato perso", before[0] == after[0] and range(1, 4).all(func(i: int) -> bool: return after[i] >= before[i]), "%s → %s" % [before.slice(1), after.slice(1)])
 	var user: String = _user
 	await AccountManager.logout()
 	SceneManager.go("onboarding", {"step": "account"})

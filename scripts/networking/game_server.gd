@@ -57,6 +57,8 @@ func _world_config(stage: int) -> Dictionary:
 		c["bots"] = roundi(float(def.bots) * float(config.get("bots", base.bots)) / float(base.bots))
 		c["fauna"] = roundi(float(def.fauna) * float(config.get("fauna", base.fauna)) / float(base.fauna))
 		c["biome"] = def.main
+	elif float(config.get("plenty", 1.0)) > 1.0:      # tutorial: mare ricco, per provare tutto senza cercare a lungo
+		c["food"] = float(Catalog.stage(0).food) * float(config.plenty)
 	return c
 
 

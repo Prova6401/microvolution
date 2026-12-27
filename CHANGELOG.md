@@ -11,8 +11,9 @@
 - **Il mare non gira più attorno a te.** Concorrenti, giganti e branchi hanno un posto loro in tutta la mappa e ci restano: chi si allontana non ricompare accanto. In classifica c'è chi domina davvero quel mondo, anche dall'altra parte.
 - **Eventi e sfide in punti a caso della mappa.** Aspettano che qualcuno arrivi, poi cominciano; se non arriva nessuno svaniscono. Le sfide si vedono sulla mappa, i tesori si trovano solo passandoci vicino.
 - **Il cibo è raro.** Cresce in alcune zone, molte acque sono quasi vuote, e ciò che si mangia ricresce in qualche minuto. Ogni boccone vale tre volte tanto. Missioni e obiettivi sul cibo abbassati di conseguenza.
-- Chi arriva trova sempre qualche boccone adatto alla sua dieta.
+- Nel tutorial il mare è più ricco, così i primi passi non richiedono lunghe ricerche. Chi arriva trova sempre qualche boccone adatto alla sua dieta.
 - I comandi a sinistra non finiscono più sotto la Dynamic Island, la tacca o il foro della fotocamera.
+- Corretto: nel menu un tocco poteva andare perso se l'elenco si aggiornava in quell'istante.
 - **Corretto: abbandonando una partita il gioco poteva chiudersi di colpo invece di tornare al menu.** Succedeva a chi ospitava, soprattutto su iPhone. Per lo stesso errore la porta aperta sul router poteva restare aperta fino alla scadenza.
 - Protocollo di rete 7: non si incontra con la 0.6.0.
 
