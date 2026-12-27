@@ -116,3 +116,7 @@ p99 tra 8,3 e 14,6 ms. Un passo di simulazione dura in media 3,7 – 6,3 – 6,0
 ### Terzo tentativo iOS, 27/12/2026
 - Run [52022896704](https://github.com/Prova6401/microvolution/actions/runs/52022896704): **ARCHIVE SUCCEEDED** con Xcode 26.6. Bundle ID, piattaforma iPhoneOS, famiglie iPhone/iPad, file eseguibile e PCK presenti: controlli superati.
 - Il packaging si è fermato solo sul comando `lipo -verify_arch`: ordine argomenti errato. Corretto per passare il percorso dell'eseguibile prima delle opzioni. IPA non ancora caricato; da ripetere la pipeline e poi provare su dispositivo fisico.
+
+### IPA della 0.6.0, 27/12/2026
+- Run [52105425250](https://github.com/Prova6401/microvolution/actions/runs/52105425250): riuscito, compreso il confronto delle regole.
+- File controllato: versione 0.6.0, iPhone e iPad, ARM64, archivio integro, schermata nuova presente. **Non firmato, non ancora installato né avviato su un dispositivo.**
