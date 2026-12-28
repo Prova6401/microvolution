@@ -1,3 +1,4 @@
+class_name PlayPage
 extends MenuPage
 ## Pagina Gioca: due tasti. "Gioca" entra nella partita aperta di chi sta già giocando, oppure ne apre una;
 ## "Amici" apre una partita privata con un codice.
@@ -38,18 +39,18 @@ func build() -> void:
 
 
 func _play() -> void:
-	_launch({"play": {"stage": start_stage}})
+	launch({"play": {"stage": start_stage}}, start_stage)
 
 
-## Ogni stadio vuole un corpo adatto: se manca, prima lo si crea nell'editor.
-func _launch(args: Dictionary) -> void:
-	if not AccountManager.form_for(start_stage).is_empty():
+## Ogni stadio vuole un corpo adatto: se all'essere in uso manca, prima lo si crea nell'editor.
+static func launch(args: Dictionary, stage: int) -> void:
+	if not AccountManager.form_for(stage).is_empty():
 		SceneManager.go("world", args)
 		return
-	var from := AccountManager.form_for(start_stage - 1)
+	var from := AccountManager.form_for(stage - 1)
 	if from.is_empty():
 		from = AccountManager.active_creature()
-	SceneManager.go("editor", {"blueprint": from.blueprint, "morph": start_stage, "then": args})
+	SceneManager.go("editor", {"blueprint": from.blueprint, "morph": stage, "then": args})
 
 
 func _creature_caption() -> Control:
@@ -130,7 +131,7 @@ func _friends() -> void:
 		SettingsManager.write("room_code", f.text)
 		SettingsManager.write("room_coop", state.coop)
 		SceneManager.close(root)
-		_launch({"friends": {"code": f.text, "coop": state.coop, "stage": start_stage}})
+		launch({"friends": {"code": f.text, "coop": state.coop, "stage": start_stage}}, start_stage)
 	f.text_submitted.connect(go)
 	v.add_child(UI.hbox(UI.S3, [UI.spacer(), UI.button("CANCEL", "", "normal", func() -> void: SceneManager.close(root)), UI.button("FR_ENTER", "play", "primary", go)]))
 

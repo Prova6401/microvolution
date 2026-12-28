@@ -91,9 +91,10 @@ export const lacks = (bp) => stages[bp.era].needs
   .filter((n) => (n.slender ? slenderness(bp.body.nodes) < n.slender - 0.001 : !bp.parts.some((p) => n.any.includes(p.id)))).map((n) => n.id);
 
 // Le forme di una stirpe nei vari stadi occupano un posto solo; di ogni stadio ce n'è una.
+export const lineOf = (bp) => bp.line ?? bp.id;
 export function hasRoom(creatures, bp, level) {
-  const kin = creatures.filter((c) => (c.line ?? c.id) === bp.line);
-  if (!kin.length) return new Set(creatures.map((c) => c.line ?? c.id)).size < creatureSlots(level);
+  const kin = creatures.filter((c) => lineOf(c) === lineOf(bp));
+  if (!kin.length) return new Set(creatures.map(lineOf)).size < creatureSlots(level);
   return !kin.some((c) => (c.era ?? 0) === bp.era);
 }
 

@@ -11,42 +11,72 @@ func build() -> void:
 		selected = AccountManager.profile.active
 	if AccountManager.creature(compare).is_empty():
 		compare = ""
-	header("NAV_CREATURES", [UI.label("%d / %d" % [list.size(), Progression.creature_slots(AccountManager.level())], "body", UI.MUTED), UI.button("BP_IMPORT", "import", "normal", _import), UI.button("CREATURE_NEW", "plus", "primary", _new)])
+	var beings := Progression.beings(list)
+	var slots := Progression.creature_slots(AccountManager.level())
+	header("NAV_CREATURES", [UI.label(tr("SLOTS_USED") % [beings.size(), slots], "body", UI.MUTED), UI.button("BP_IMPORT", "import", "normal", _import)])
 	var line := UI.hbox(UI.S4)
 	UI.expand(line, true)
 	add_child(line)
 	var left := panel(line, 1.0)
-	var grid := UI.flow(UI.S3)
-	left.add_child(grid)
 	var group := ButtonGroup.new()
-	for c: Dictionary in list:
-		grid.add_child(_card(c, group))
+	for forms in beings:      # chi ne aveva più di tre prima della 0.7 li conserva tutti
+		left.add_child(_slot(forms, group))
+	for i in range(beings.size(), slots):
+		left.add_child(_free_slot())
 	_details(panel(line, 1.15), AccountManager.creature(selected))
 
 
-func _card(c: Dictionary, group: ButtonGroup) -> Control:
+## Un posto occupato: figura, nome della specie, razza e stato.
+func _slot(forms: Array, group: ButtonGroup) -> Control:
 	var touch := UI.touch()
-	var v := UI.vbox(4 if not touch else 0, [CreatureDisplay.make(c.blueprint, Vector2(150, 96) if not touch else Vector2(120, 70), list_small()), UI.label(c.blueprint.name, "body"), UI.label(tr("LEVEL_LONG") % int(c.level), "caption", UI.MUTED)])
-	for i in [1, 2]:
-		(v.get_child(i) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if c.id == AccountManager.profile.active:
-		(v.get_child(2) as Label).text = tr("ACTIVE")
-		(v.get_child(2) as Label).add_theme_color_override("font_color", UI.ACCENT)
+	var c: Dictionary = forms[-1]
+	for f: Dictionary in forms:
+		if f.id == selected or (f.id == AccountManager.profile.active and c.id != selected):
+			c = f
+	var race := AccountManager.race(Progression.line_of(c))
+	var used := Progression.line_of(c) == AccountManager.line()
+	var on := forms.any(func(f: Dictionary) -> bool: return f.id == selected)      # sul fondo acceso i colori si leggono male
+	var tint: Color = UI.TEXT if on else Onboarding.PATH_COLORS.get(race, UI.WARN)
+	var title := UI.label(c.blueprint.name, "heading" if not touch else "body")
+	title.clip_text = true
+	var kind: Control = UI.hbox(6, [UI.icon("path_" + race, 20, tint), UI.label("DIET_" + race.to_upper(), "small", tint)]) if race != "" else UI.label("SLOT_NO_RACE", "small", tint)
+	var state := UI.label("ACTIVE" if used else tr("LEVEL_LONG") % int(c.level), "caption", UI.TEXT if on else (UI.ACCENT if used else UI.MUTED))
+	var info := UI.vbox(2, [title, kind, state])
+	UI.expand(info)
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	var b := GlassButton.new()
 	b.setup("")
 	b.toggle_mode = true
 	b.button_group = group
-	b.button_pressed = c.id == selected
-	b.set_content(v, Vector4(8, 8, 8, 9))
-	b.min_size(168 if not touch else 140)
+	b.button_pressed = on
+	b.set_content(UI.hbox(UI.S3, [CreatureDisplay.make(c.blueprint, Vector2(140, 92) if not touch else Vector2(96, 62)), info]), Vector4(10, 8, 12, 8))
 	b.pressed.connect(func() -> void:
 		selected = c.id
 		rebuild())
 	return b
 
 
-func list_small() -> bool:
-	return AccountManager.profile.creatures.size() <= 9
+func _free_slot() -> Control:
+	var touch := UI.touch()
+	var pic := UI.icon("plus", 34 if not touch else 26, UI.ACCENT)
+	pic.custom_minimum_size = Vector2(140, 92) if not touch else Vector2(96, 62)
+	var info := UI.vbox(2, [UI.label("SLOT_FREE", "body"), UI.label("SLOT_FREE_D", "caption", UI.MUTED, true)])
+	UI.expand(info)
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	var b := GlassButton.new()
+	b.setup("")
+	b.set_content(UI.hbox(UI.S3, [pic, info]), Vector4(10, 8, 12, 8))
+	b.pressed.connect(func() -> void: SceneManager.go("onboarding", {"step": "path", "being": true}))
+	return b
+
+
+## Nome di una forma tra altre: con il mondo in cui vive.
+static func _form_name(c: Dictionary) -> String:
+	return "%s · %s" % [c.blueprint.name, _world(c)]
+
+
+static func _world(c: Dictionary) -> String:
+	return TranslationServer.translate("STAGE_" + str(Catalog.stage(int(c.blueprint.get("era", 0))).id).to_upper())
 
 
 func _details(v: VBoxContainer, c: Dictionary) -> void:
@@ -73,13 +103,24 @@ func _details(v: VBoxContainer, c: Dictionary) -> void:
 	v.add_child(UI.hbox(UI.S2, [UI.label(tr("LEVEL_LONG") % int(c.level), "small", UI.ACCENT_2), Meter.make(float(xp[0]) / maxf(xp[1], 1.0), UI.ACCENT_2, 6)]))
 	if not touch:
 		_actions(v, c)
+	var forms: Array = AccountManager.profile.creatures.filter(func(o: Dictionary) -> bool: return Progression.line_of(o) == Progression.line_of(c))
+	if forms.size() > 1:
+		v.add_child(UI.label("SLOT_FORMS", "small", UI.MUTED))
+		var worlds := UI.flow(6)
+		for o: Dictionary in Progression.beings(forms)[0]:
+			var w := UI.button(_world(o), "", "primary" if o.id == c.id else "normal", func() -> void:
+				selected = o.id
+				rebuild())
+			w.set_padding(Vector4(12, 5, 12, 6))
+			worlds.add_child(w)
+		v.add_child(worlds)
 	v.add_child(UI.separator())
 	var others: Array = AccountManager.profile.creatures.filter(func(o: Dictionary) -> bool: return o.id != c.id)
 	if not others.is_empty():
 		v.add_child(UI.label("COMPARE_WITH", "small", UI.MUTED))
 		var f := UI.flow(6)
 		for o: Dictionary in others:
-			var b := UI.button(o.blueprint.name, "", "primary" if o.id == compare else "normal", func() -> void:
+			var b := UI.button(_form_name(o), "", "primary" if o.id == compare else "normal", func() -> void:
 				compare = "" if compare == o.id else o.id
 				rebuild())
 			b.set_padding(Vector4(12, 5, 12, 6))
@@ -93,10 +134,10 @@ func _details(v: VBoxContainer, c: Dictionary) -> void:
 
 func _actions(v: VBoxContainer, c: Dictionary) -> void:
 	var bp: Dictionary = c.blueprint
-	var active: bool = c.id == AccountManager.profile.active
+	var active := Progression.line_of(c) == AccountManager.line()
 	var acts := UI.flow(UI.S2)
 	if not active:
-		acts.add_child(UI.button("SET_ACTIVE", "check", "primary", func() -> void: SceneManager.check(await AccountManager.set_active(c.id), "CREATURE_ACTIVE")))
+		acts.add_child(UI.button("SET_ACTIVE", "check", "primary", _use.bind(c)))
 	acts.add_child(UI.button("EDIT", "pencil", "primary" if active else "normal", func() -> void: SceneManager.go("editor", {"blueprint": bp, "baseline": bp})))
 	acts.add_child(UI.button("ED_TEST", "test", "normal", func() -> void: SceneManager.go("world", {"sandbox": true, "blueprint": bp})))
 	for a: Array in [["copy", "DUPLICATE", _duplicate.bind(c)], ["history", "HISTORY", _history.bind(c)], ["share", "SHARE_CARD", _share.bind(c)], ["export", "BP_EXPORT", _export.bind(c)], ["trash", "DELETE", _delete.bind(c)]]:
@@ -104,24 +145,30 @@ func _actions(v: VBoxContainer, c: Dictionary) -> void:
 	v.add_child(acts)
 
 
+func _use(c: Dictionary) -> void:
+	if SceneManager.check(await AccountManager.set_active(c.id), "CREATURE_ACTIVE") and AccountManager.race() == "":
+		SceneManager.go("onboarding", {"step": "path"})      # nato prima della 0.7: sceglie adesso la razza
+
+
 func _room() -> bool:
-	if AccountManager.profile.creatures.size() >= Progression.creature_slots(AccountManager.level()):
+	if Progression.lines(AccountManager.profile.creatures) >= Progression.creature_slots(AccountManager.level()):
 		SceneManager.check({"error": "ERR_SLOTS"})
 		return false
 	return true
 
 
-func _new() -> void:
-	if _room():
-		SceneManager.go("editor", {"blueprint": Blueprint.default_creature(CreatureGenerator.random_name(RandomNumberGenerator.new()), AccountManager.path())})
-
-
 func _rename(c: Dictionary) -> void:
 	var n := await MenuPage.ask_text("RENAME", c.blueprint.name, "OK")
-	if n != "" and n != c.blueprint.name:
-		var bp: Dictionary = c.blueprint.duplicate(true)
+	if n == "" or n == c.blueprint.name:
+		return
+	var res := {}
+	for f: Dictionary in AccountManager.profile.creatures.filter(func(o: Dictionary) -> bool: return Progression.line_of(o) == Progression.line_of(c)):
+		var bp: Dictionary = f.blueprint.duplicate(true)      # il nome è della specie: vale per tutte le sue forme
 		bp.name = Blueprint.clean_name(n)
-		SceneManager.check(await AccountManager.save_creature(bp, false), "ED_SAVED")
+		res = await AccountManager.save_creature(bp, false)
+		if not res.get("ok", false):
+			break
+	SceneManager.check(res, "ED_SAVED")
 
 
 func _duplicate(c: Dictionary) -> void:
@@ -129,6 +176,7 @@ func _duplicate(c: Dictionary) -> void:
 		return
 	var bp: Dictionary = c.blueprint.duplicate(true)
 	bp.id = Blueprint.new_id()
+	bp.line = bp.id
 	bp.name = Blueprint.clean_name(str(bp.name).left(17) + " II")
 	selected = bp.id
 	SceneManager.check(await AccountManager.save_creature(bp, false), "CREATURE_DUPLICATED")
@@ -162,9 +210,8 @@ func _export(c: Dictionary) -> void:
 	SceneManager.toast(tr("BP_COPIED"), "copy")
 
 
+## Un modello della goccia diventa un essere nuovo; uno di un altro mondo diventa la forma dell'essere in uso in quel mondo.
 func _import() -> void:
-	if not _room():
-		return
 	var text := DisplayServer.clipboard_get()
 	var bp := Blueprint.from_text(text)
 	if bp.is_empty():
@@ -174,8 +221,16 @@ func _import() -> void:
 		bp = Blueprint.from_text(text)
 	if bp.is_empty():
 		SceneManager.check({"error": "ERR_BP_INVALID"})
-	else:
-		SceneManager.go("editor", {"blueprint": bp})
+		return
+	if int(bp.era) > 0:
+		var known := AccountManager.form_for(int(bp.era))
+		bp.line = AccountManager.line()
+		bp.name = AccountManager.active_creature().blueprint.name
+		if not known.is_empty():
+			bp.id = known.id
+	elif not _room():
+		return
+	SceneManager.go("editor", {"blueprint": bp})
 
 
 ## Compone la scheda in un viewport separato e la salva come PNG.

@@ -188,8 +188,10 @@ func _settle(res: Dictionary) -> void:
 static func contains(a: Dictionary, b: Dictionary) -> bool:
 	if float(a.get("xp", 0)) < float(b.get("xp", 0)) or a.get("ledger") is not Array or a.get("creatures") is not Array:
 		return false
-	if str(b.get("path", "")) != "" and str(a.get("path", "")) != str(b.path):
-		return false
+	var races: Dictionary = a.get("races") if a.get("races") is Dictionary else {}
+	for l: Variant in (b.get("races") as Dictionary) if b.get("races") is Dictionary else {}:
+		if str(races.get(l, "")) != str(b.races[l]):
+			return false
 	var got: Dictionary = a.get("upgrades") if a.get("upgrades") is Dictionary else {}
 	for t: Variant in (b.get("upgrades") as Dictionary) if b.get("upgrades") is Dictionary else {}:
 		if float(got.get(t, 0)) < float(b.upgrades[t]):

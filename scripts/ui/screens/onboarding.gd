@@ -16,6 +16,7 @@ var _lines: Label
 var _skip: GlassButton
 var _busy := false
 var _race := ""
+var _species := ""
 
 const PATH_COLORS := {"herb": Color("#8ff08a"), "omni": Color("#ffd27a"), "carn": Color("#ff8f7a")}
 
@@ -58,8 +59,8 @@ func _ready() -> void:
 		_box.add_child(_skip)
 	else:
 		_logo.reveal = 1.0
-		if step in ["path", "dna"] and AccountManager.path() != "":
-			_cell.set_blueprint(Blueprint.default_creature("Primordia", AccountManager.path()))
+		if step == "path" and not _is_new():
+			_cell.set_blueprint(AccountManager.active_creature().blueprint)
 		_show(step)
 
 
@@ -243,27 +244,44 @@ func _open_form(kind: String) -> void:
 		_enter()
 
 
-## Dopo l'accesso: prima di tutto la razza, se quest'account non l'ha ancora scelta.
+## Dopo l'accesso: prima di tutto la razza, se l'essere in uso non ce l'ha ancora.
 func _enter() -> void:
-	if AccountManager.path() == "":
+	if AccountManager.race() == "":
 		_show("path")
-	elif AccountManager.profile.creatures.is_empty():
-		_show("dna")
 	else:
 		SceneManager.go("menu", {})
 
 
-func _veteran() -> bool:
-	return not (AccountManager.profile.get("creatures", []) as Array).is_empty()
+func _first() -> bool:
+	return (AccountManager.profile.get("creatures", []) as Array).is_empty()
+
+
+## Si sta facendo nascere un essere; altrimenti si dà una razza a quello in uso, nato prima della 0.7.
+func _is_new() -> bool:
+	return _first() or get_meta("args", {}).get("being", false)
+
+
+## Nomi degli esseri che hanno già una razza.
+static func _named(race: String) -> String:
+	var names := PackedStringArray()
+	for l: Array in Progression.beings(AccountManager.profile.creatures):
+		if AccountManager.race(Progression.line_of(l[0])) == race:
+			names.append(l[0].blueprint.name)
+	return ", ".join(names)
 
 
 ## Le tre razze. Toccandone una se ne leggono pregi e difetti prima di confermare.
 func _step_path(v: VBoxContainer) -> void:
 	v.add_child(UI.label("PATH_TITLE", "title" if not UI.touch() else "heading"))
-	v.add_child(UI.label("PATH_INTRO_OLD" if _veteran() else "PATH_INTRO", "small", UI.MUTED, true))
+	var intro: String = "PATH_INTRO" if _first() else ("PATH_INTRO_NEW" if _is_new() else TranslationServer.translate("PATH_INTRO_OLD") % AccountManager.active_creature().blueprint.name)
+	v.add_child(UI.label(intro, "small", UI.MUTED, true))
 	for id: String in Catalog.balance.diets:
 		var key := "PATH_" + id.to_upper()
-		v.add_child(_choice_button("path_" + id, "DIET_" + id.to_upper(), key + "_S", _open_path.bind(id)))
+		var mine := _named(id)
+		var text: String = TranslationServer.translate(key + "_S")
+		v.add_child(_choice_button("path_" + id, "DIET_" + id.to_upper(), text if mine == "" else "%s. %s" % [text, TranslationServer.translate("PATH_YOURS") % mine], _open_path.bind(id)))
+	if not _first() and _is_new():
+		_foot.add_child(UI.hbox(UI.S3, [UI.button("BACK", "back", "normal", func() -> void: SceneManager.go("menu", {"page": "creatures"}))]))
 
 
 func _open_path(id: String) -> void:
@@ -297,12 +315,51 @@ func _step_race(v: VBoxContainer) -> void:
 func _choose_race() -> void:
 	if _busy:
 		return
+	if _is_new():      # diventa definitiva quando l'essere nasce, con il primo salvataggio nell'editor
+		AudioManager.sfx("evolve", -4.0)
+		_show("species")
+		return
 	_busy = true
-	var ok := SceneManager.check(await AccountManager.choose_path(_race))
+	var ok := SceneManager.check(await AccountManager.choose_race(AccountManager.line(), _race))
 	_busy = false
 	if ok:
 		AudioManager.sfx("evolve", -4.0)
-		_show("power")
+		if AccountManager.profile.races.size() == 1:
+			_show("power")
+		else:
+			SceneManager.go("menu", {})
+
+
+## Il nome dell'essere. Quello dell'account resta com'è.
+func _step_species(v: VBoxContainer) -> void:
+	v.add_child(UI.label("SPECIES_TITLE", "title" if not UI.touch() else "heading"))
+	v.add_child(UI.label(TranslationServer.translate("SPECIES_TEXT") % AccountManager.profile.name, "body" if not UI.touch() else "small", UI.MUTED, true))
+	if _species == "":
+		_species = CreatureGenerator.random_name(RandomNumberGenerator.new())
+	var f := UI.field(tr("SPECIES_NAME"))
+	f.max_length = 20
+	f.text = _species
+	f.text_changed.connect(func(t: String) -> void: _species = t)
+	UI.expand(f)
+	v.add_child(UI.hbox(UI.S2, [f, UI.icon_button("random", tr("SPECIES_RANDOM"), func() -> void:
+		_species = CreatureGenerator.random_name(RandomNumberGenerator.new())
+		f.text = _species, 52)]))
+	var go := func(_x: String = "") -> void:
+		var n := f.text.strip_edges()
+		if n == "" or Blueprint.clean_name(n) != n:
+			SceneManager.check({"error": "ERR_SPECIES_NAME"})
+			return
+		_species = n
+		if _first():
+			_show("power")
+		else:
+			_create()
+	f.text_submitted.connect(go)
+	_foot.add_child(UI.hbox(UI.S3, [UI.button("BACK", "back", "normal", func() -> void: _show("race")), UI.spacer(), UI.button("CONTINUE", "next", "primary", go)]))
+
+
+func _create() -> void:
+	SceneManager.go("editor", {"onboarding": _first(), "blueprint": Blueprint.default_creature(_species, _race)})
 
 
 ## Le regole nuove, in cinque righe: numeri, attacco, vista, potenziamenti, grandezza vera.
@@ -311,10 +368,10 @@ func _step_power(v: VBoxContainer) -> void:
 	for item: Array in [["heart", "POW_1", UI.DANGER], ["at_bite", "POW_2", UI.WARN], ["eye", "POW_3", UI.ACCENT], ["dna", "POW_4", UI.DNA], ["ruler", "POW_5", UI.ACCENT_2]]:
 		v.add_child(UI.hbox(UI.S3, [UI.icon(item[0], 26, item[2]), UI.expand(UI.label(item[1], "body" if not UI.touch() else "small", UI.TEXT, true))]))
 	_foot.add_child(UI.button("CONTINUE", "next", "primary", func() -> void:
-		if _veteran():
-			SceneManager.go("menu", {})
+		if _is_new():
+			_show("dna")
 		else:
-			_show("dna")))
+			SceneManager.go("menu", {})))
 
 
 func _step_name(v: VBoxContainer) -> void:
@@ -354,5 +411,4 @@ func _step_dna(v: VBoxContainer) -> void:
 	tw.tween_method(func(x: float) -> void: count.text = LocalizationManager.number(x), 0.0, float(AccountManager.dna()), 0.1 if UI.reduced_motion() else 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	for item: Array in [["dna", "ONB_DNA_1", UI.DNA], ["star", "ONB_DNA_2", UI.WARN], ["mass", "ONB_DNA_3", UI.ACCENT]]:
 		v.add_child(UI.hbox(UI.S3, [UI.icon(item[0], 26, item[2]), UI.expand(UI.label(item[1], "body", UI.TEXT, true))]))
-	v.add_child(UI.button("ONB_CREATE", "creature", "primary", func() -> void:
-		SceneManager.go("editor", {"onboarding": true, "blueprint": Blueprint.default_creature(AccountManager.profile.name, AccountManager.path())})))
+	v.add_child(UI.button("ONB_CREATE", "creature", "primary", _create))

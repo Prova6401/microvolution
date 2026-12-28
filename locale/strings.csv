@@ -72,7 +72,7 @@ ACH_MILLIONAIRE,Milionario: 1.000.000 di punti,"Millionaire: 1,000,000 points"
 ACH_NOMAD,Nomade: 500.000 unità percorse,"Nomad: 500,000 units travelled"
 ACH_SEAFARER,Fuori dalla goccia: massa 500,Out of the droplet: mass 500
 ACH_SYMBIOSIS,Simbiosi: un'ora in party,Symbiosis: an hour in a party
-ACTIVE,Attiva,Active
+ACTIVE,In uso,In use
 ASCEND_BEGIN,La goccia non ti contiene più,The droplet can't hold you anymore
 ASCEND_BEGIN_D,Stai diventando enorme: tieniti forte,You are becoming huge: hold on
 ASCEND_COAST,Costa rocciosa,Rocky coast
@@ -262,10 +262,9 @@ CONFIRM,Conferma,Confirm
 CONTINUE,Continua,Continue
 COPIED,Copiato,Copied
 COPY,Copia,Copy
-CREATURE_ACTIVE,Creatura attiva cambiata,Active creature changed
-CREATURE_DELETED,Specie eliminata,Species deleted
-CREATURE_DUPLICATED,Specie duplicata,Species duplicated
-CREATURE_NEW,Nuova specie,New species
+CREATURE_ACTIVE,Ora giochi con questo essere,You now play with this creature
+CREATURE_DELETED,Essere eliminato: il posto è libero,Creature deleted: the slot is free
+CREATURE_DUPLICATED,Specie duplicata in un altro posto,Species duplicated into another slot
 CREDITS_TEXT,"Realizzato con Godot Engine (licenza MIT). Carattere Open Sans (SIL Open Font License). Grafica, icone, musica ed effetti generati proceduralmente per questo gioco.","Made with Godot Engine (MIT license). Open Sans typeface (SIL Open Font License). Art, icons, music and effects generated procedurally for this game."
 CREDITS_TITLE,Microvolution · Crono Games Studio,Microvolution · Crono Games Studio
 DEATH_BY,Sconfitto da %s,Defeated by %s
@@ -275,7 +274,7 @@ DEATH_STARVATION,L'energia si è esaurita: resta vicino al cibo.,You ran out of 
 DEATH_TITLE,Il ciclo ricomincia,The cycle begins again
 DEATH_VOLATILE,Partita di allenamento: DNA ed esperienza non vengono salvati.,Training match: DNA and experience are not saved.
 DELETE,Elimina,Delete
-DELETE_TEXT,La creatura e la sua storia andranno perse. Le parti sbloccate restano tue.,The creature and its history will be lost. Unlocked parts stay yours.
+DELETE_TEXT,"Si perdono l'essere, tutte le sue forme e le sue vite in corso. Livello, DNA, potenziamenti e parti restano tuoi e il posto torna libero.","The creature, all its forms and its ongoing lives will be lost. Level, DNA, upgrades and parts stay yours and the slot becomes free."
 DELETE_TITLE,Eliminare %s?,Delete %s?
 DIET_CARN,Carnivoro,Carnivore
 DIET_CARN_D,"Attacco sempre doppio, crescita dimezzata. Mangia solo carne.","Attack always doubled, growth halved. Eats only meat."
@@ -323,7 +322,7 @@ ED_DELETE,Elimina (Canc),Delete (Del)
 ED_DEL_NODE,Elimina punto,Delete point
 ED_DEPTH,Profondità,Depth
 ED_DESELECT,Deseleziona,Deselect
-ED_DIET,Razza dell'account,Account race
+ED_DIET,Razza di questo essere,This creature's race
 ED_DUPLICATE,Duplica (Ctrl+D),Duplicate (Ctrl+D)
 ED_FINISH_FIRST,Completa la tua prima creatura per continuare,Finish your first creature to continue
 ED_FIT,Centra la creatura,Center creature
@@ -418,7 +417,7 @@ ERR_HOST_LEFT,Chi ospitava ha lasciato la partita,The host left the match
 ERR_INPUT,Dati non validi,Invalid data
 ERR_ITEM,Elemento sconosciuto,Unknown item
 ERR_JSON,Richiesta non valida,Invalid request
-ERR_LAST_CREATURE,Ti serve almeno un microrganismo per ricominciare dalla goccia,You need at least one microorganism to start again from the droplet
+ERR_LAST_CREATURE,Ti serve almeno un essere: creane un altro prima di eliminare questo,You need at least one creature: create another before deleting this one
 ERR_LEVEL,Livello insufficiente,Level too low
 ERR_LIMIT,Hai raggiunto il limite,You reached the limit
 ERR_LOGIN,Nome utente o password errati,Wrong username or password
@@ -438,7 +437,7 @@ ERR_PARTY_CODE,Codice party non valido,Invalid party code
 ERR_PARTY_FULL,Il party è pieno,The party is full
 ERR_PASSWORD,La password deve avere almeno 8 caratteri,The password needs at least 8 characters
 ERR_PASSWORD_WRONG,Password errata,Wrong password
-ERR_PATH_CHOSEN,La razza è già stata scelta e non si può cambiare.,The race has already been chosen and can't be changed.
+ERR_PATH_CHOSEN,La razza di questo essere è già stata scelta e non si può cambiare.,This creature's race has already been chosen and can't be changed.
 ERR_PRIVACY,Questo giocatore non accetta richieste,This player doesn't accept requests
 ERR_QUERY,Scrivi un codice o un nome,Type a code or a name
 ERR_RATE,Troppe richieste: attendi un momento,Too many requests: wait a moment
@@ -455,7 +454,8 @@ ERR_SERVER_GONE,Quel server non è più attivo,That server is no longer active
 ERR_SERVER_ID,Server non valido,Invalid server
 ERR_SESSION,Sessione non valida,Invalid session
 ERR_SIZE,Dati troppo grandi,Data too large
-ERR_SLOTS,Hai raggiunto il numero massimo di creature,You reached the maximum number of creatures
+ERR_SLOTS,I posti per gli esseri sono tutti occupati,All creature slots are taken
+ERR_SPECIES_NAME,"Scrivi un nome da 1 a 20 caratteri, senza simboli come < > { }","Type a name of 1 to 20 characters, without symbols like < > { }"
 ERR_STAT,Classifica inesistente,No such leaderboard
 ERR_STORE_OFF,I pagamenti non sono ancora attivi: non ti è stato addebitato nulla e non è stato aggiunto nulla.,Payments are not active yet: nothing was charged and nothing was added.
 ERR_STORE_UNAVAILABLE,Acquisti non attivi,Purchases not active
@@ -993,7 +993,7 @@ PATH_CARN_FOOD,Solo carne,Meat only
 PATH_CARN_PRO1,"Attacco doppio fin dall'inizio, e resta doppio dopo ogni potenziamento.","Double attack from the start, and it stays double after every upgrade."
 PATH_CARN_PRO2,Inghiotte in un boccone chi è molto più piccolo.,Swallows much smaller creatures in one bite.
 PATH_CARN_S,"Attacco doppio, cresce più piano, mangia solo carne","Double attack, grows more slowly, eats only meat"
-PATH_FOREVER,La scelta è definitiva: vale per tutto l'account.,This choice is final and applies to the whole account.
+PATH_FOREVER,La scelta è definitiva per questo essere. Con gli altri due posti potrai provare razze diverse.,This choice is final for this creature. Your other two slots can hold different races.
 PATH_GROWTH,Crescita,Growth
 PATH_HERB_CON1,"Solo piante: se uccide, la carne non lo nutre.","Only plants: meat doesn't feed it, even after a kill."
 PATH_HERB_CON2,Il suo attacco è la metà di quello di un carnivoro.,Its attack is half that of a carnivore.
@@ -1002,8 +1002,9 @@ PATH_HERB_PRO1,Cresce al doppio della velocità: raggiunge per primo le grandi d
 PATH_HERB_PRO2,Da grande è difficile mangiarlo in un boccone.,"Once large, it's hard to swallow in a single bite."
 PATH_HERB_PRO3,"Può combattere, e anche uccidere un carnivoro.","It can fight back, and even kill a carnivore."
 PATH_HERB_S,"Cresce il doppio più in fretta, mangia solo piante","Grows twice as fast, eats only plants"
-PATH_INTRO,È il tuo percorso evolutivo: si sceglie una volta sola e vale per sempre. Tocca una razza per scoprire vantaggi e svantaggi.,This is your evolutionary path: you choose it once and it lasts forever. Tap a race to see its strengths and weaknesses.
-PATH_INTRO_OLD,"Novità della 0.7: ogni account ha una razza, scelta una volta sola. Toccane una per scoprire vantaggi e svantaggi.","New in 0.7: every account has a race, chosen only once. Tap one to see its strengths and weaknesses."
+PATH_INTRO,"Puoi avere tre esseri, ognuno con la sua razza, scelta una volta sola alla nascita. Toccane una per scoprire pregi e difetti.","You can have three creatures, each with its own race, chosen once at birth. Tap one to see its strengths and weaknesses."
+PATH_INTRO_NEW,Può essere diversa da quella degli altri. Toccane una per scoprirla.,It can differ from the others. Tap one to find out more.
+PATH_INTRO_OLD,"Novità della 0.7: ogni essere ha una razza, scelta una volta sola. Scegli quella di %s.","New in 0.7: every creature has a race, chosen only once. Choose the one for %s."
 PATH_OMNI_CON1,Cresce a velocità normale: la metà di un erbivoro.,Grows at normal speed: half that of a herbivore.
 PATH_OMNI_CON2,Attacco normale: la metà di un carnivoro.,Normal attack: half that of a carnivore.
 PATH_OMNI_FOOD,Mangia tutto,Eats everything
@@ -1012,6 +1013,7 @@ PATH_OMNI_PRO2,Inghiotte in un boccone chi è molto più piccolo.,Swallows much 
 PATH_OMNI_S,Via di mezzo: mangia di tutto,The middle way: eats everything
 PATH_OTHERS,Guarda le altre,See the others
 PATH_TITLE,Quale razza vuoi essere?,Which race do you want to be?
+PATH_YOURS,È già di: %s,Already: %s
 PATTERN_ASYMMETRIC,Asimmetrico,Asymmetric
 PATTERN_BEE,Ape,Bee
 PATTERN_CAMO,A chiazze,Blotched
@@ -1259,6 +1261,15 @@ SHOP_SKINS_TEXT,"Solo estetica, nessun vantaggio in partita.","Cosmetic only, no
 SHOP_WEAR,Indossa,Wear
 SHOP_WORN,Indossata,Wearing
 SKIP,Salta,Skip
+SLOTS_USED,Posti %d / %d,Slots %d / %d
+SLOT_FORMS,Le sue forme nei vari mondi,Its forms in each world
+SLOT_FREE,Posto libero,Free slot
+SLOT_FREE_D,"Crea un altro essere, con il suo nome e la sua razza.","Create another creature, with its own name and race."
+SLOT_NO_RACE,Razza da scegliere,Race not chosen yet
+SPECIES_NAME,Nome della specie,Species name
+SPECIES_RANDOM,Un altro nome,Another name
+SPECIES_TEXT,È il nome di questo essere. Il tuo nome da giocatore resta %s.,This is the name of this creature. Your player name is still %s.
+SPECIES_TITLE,Dai un nome alla specie,Name your species
 SPEC_DETRITIVORE,Detritivoro,Detritivore
 SPEC_DETRITIVORE_D,Rende molto dai detriti e resiste all'ambiente.,Thrives on detritus and resists the environment.
 SPEC_FILTER,Filtratore,Filter feeder

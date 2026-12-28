@@ -32,9 +32,9 @@
     "cosmetic_slots_base": 12,
     "cosmetic_slots_per_level": 0.25,
     "cosmetic_slots_max": 32,
-    "creature_slots_base": 6,
-    "creature_slots_per_10_levels": 1,
-    "creature_slots_max": 20
+    "creature_slots_base": 3,
+    "creature_slots_per_10_levels": 0,
+    "creature_slots_max": 3
   },
   "blueprint": {
     "min_nodes": 3, "max_nodes": 10,

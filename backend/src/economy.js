@@ -1,7 +1,7 @@
 // Registro centralizzato del DNA. Nessun altro modulo modifica accounts.dna o accounts.xp.
 import { randomUUID } from 'node:crypto';
 import { balance, missions, achievements, biomes } from './data.js';
-import { levelFromXp, levelUpDna, itemInfo, starterItems, missionPeriod, activeMissions, TRACKS, PATHS, upgradeCost, onPath, validateBlueprint } from './rules.js';
+import { levelFromXp, levelUpDna, itemInfo, starterItems, missionPeriod, activeMissions, TRACKS, PATHS, upgradeCost, onPath, lineOf, validateBlueprint } from './rules.js';
 
 export class GameError extends Error {
   constructor(code, status = 400) { super(code); this.code = code; this.status = status; }
@@ -79,17 +79,30 @@ export function economy(db, clock = Date.now) {
     });
   }
 
-  // Il percorso evolutivo si sceglie una volta sola e vale per tutte le creature dell'account.
-  function choosePath(account, path) {
-    if (!PATHS.includes(path)) throw new GameError('ERR_ITEM');
+  // Razza di ogni essere, per stirpe. La bocca adatta è compresa nella scelta.
+  const races = (account) => JSON.parse(db.get('SELECT races FROM accounts WHERE id = ?', account)?.races ?? '{}');
+  const writeRaces = (account, all) => db.run('UPDATE accounts SET races = ? WHERE id = ?', JSON.stringify(all), account);
+  function setRace(account, line, race) {
+    writeRaces(account, { ...races(account), [line]: race });
+    db.run('INSERT OR IGNORE INTO inventory VALUES (?,?,?)', account, balance.diets[race].start, clock());
+  }
+  function dropRace(account, line) {
+    const all = races(account);
+    delete all[line];
+    writeRaces(account, all);
+  }
+
+  // Un essere nato prima della 0.7 sceglie la razza una volta sola; per quelli nuovi la decide il primo salvataggio.
+  function chooseRace(account, line, race) {
+    if (!PATHS.includes(race)) throw new GameError('ERR_ITEM');
     db.tx(() => {
-      if (db.get('SELECT path FROM accounts WHERE id = ?', account)?.path) throw new GameError('ERR_PATH_CHOSEN', 409);
-      db.run('UPDATE accounts SET path = ? WHERE id = ?', path, account);
-      db.run('INSERT OR IGNORE INTO inventory VALUES (?,?,?)', account, balance.diets[path].start, clock());
-      for (const c of db.all('SELECT id, blueprint FROM creatures WHERE account_id = ?', account)) {
-        const old = JSON.parse(c.blueprint);
-        const bp = onPath(old, path);
-        db.run('UPDATE creatures SET blueprint = ?, updated_at = ? WHERE id = ?', JSON.stringify(validateBlueprint(bp, owned(account), level(account)) ? { ...old, diet: path } : bp), clock(), c.id);
+      const forms = db.all('SELECT id, blueprint FROM creatures WHERE account_id = ?', account).map((c) => ({ id: c.id, old: JSON.parse(c.blueprint) })).filter((c) => lineOf(c.old) === line);
+      if (!forms.length) throw new GameError('ERR_CREATURE', 404);
+      if (Object.hasOwn(races(account), line)) throw new GameError('ERR_PATH_CHOSEN', 409);
+      setRace(account, line, race);
+      for (const { id, old } of forms) {
+        const bp = onPath(old, race);
+        db.run('UPDATE creatures SET blueprint = ?, updated_at = ? WHERE id = ?', JSON.stringify(validateBlueprint(bp, owned(account), level(account)) ? { ...old, diet: race } : bp), clock(), id);
       }
     });
   }
@@ -183,5 +196,5 @@ export function economy(db, clock = Date.now) {
 
   const discovered = (account) => db.all("SELECT reason FROM ledger WHERE account_id = ? AND type = 'discovery'", account).map((r) => r.reason);
 
-  return { record, addXp, signupGrant, owned, level, buy, upgrades, upgrade, choosePath, bump, missionList, claimMission, achievementList, claimAchievement, commitMatch, discovered };
+  return { record, addXp, signupGrant, owned, level, buy, upgrades, upgrade, chooseRace, setRace, dropRace, races, bump, missionList, claimMission, achievementList, claimAchievement, commitMatch, discovered };
 }

@@ -17,7 +17,7 @@ const DIETS: PackedStringArray = ["herb", "omni", "carn"]
 const PATH_PALETTES := {"herb": "moss", "omni": "lagoon", "carn": "coral"}
 
 
-## La prima creatura. path: razza scelta dall'account, che decide bocca e colori di partenza.
+## Il corpo con cui nasce un essere. path: la sua razza, che decide bocca e colori di partenza.
 static func default_creature(creature_name: String = "Primordia", path: String = "") -> Dictionary:
 	var d := _first(creature_name)
 	if DIETS.has(path):

@@ -41,18 +41,21 @@ func _ready() -> void:
 		else:
 			wanted.append(a)
 	AccountManager.create_local("Nilo")
-	if not "nopath" in OS.get_cmdline_user_args():
-		AccountManager.choose_path("omni")
 	AccountManager.local.add_xp(4200)
 	AccountManager.local.record(3000, "test", "test", "test")
-	AccountManager.save_creature(Blueprint.default_creature("Primordia"), true)
-	for i in 3:
-		var c := CreatureGenerator.random(40 + i * 7, 8, ["hunter", "grazer", "tank"][i])
+	AccountManager.save_creature(Blueprint.default_creature("Primordia", "omni"), true)
+	for i in 2:
+		var c := CreatureGenerator.random(40 + i * 7, AccountManager.local.level(), ["hunter", "grazer"][i])
 		for item in Blueprint.required_items(c):
 			if not AccountManager.local.d.owned.has(item):
 				AccountManager.local.d.owned.append(item)
-		AccountManager.save_creature(c, true)
+		var res: Dictionary = await AccountManager.save_creature(c, true)
+		if not res.ok:
+			print("SCRIPT creatura non salvata: ", res.error)
 	AccountManager.set_active(AccountManager.profile.creatures[1].id)
+	if "nopath" in OS.get_cmdline_user_args():      # come un profilo della 0.6
+		AccountManager.local.d.races = {}
+		AccountManager.refresh()
 	mark("profilo creato")
 	for id in wanted:
 		mark(id)
@@ -168,7 +171,7 @@ func shot_menu(page: String) -> void:
 
 func shot_onboarding(id: String) -> void:
 	SceneManager._busy = false
-	SceneManager.go("onboarding", {"step": "path" if id.begins_with("race-") else id})
+	SceneManager.go("onboarding", {"step": "path" if id.begins_with("race-") or id == "being" else id, "being": id == "being"})
 	await get_tree().create_timer(1.0).timeout
 	if id == "cinematic":
 		for t in [2.6, 4.0, 5.0]:

@@ -19,7 +19,7 @@ AFTER = [      # la prova di parità confronta ciò che scrivono le prove unitar
      ("backend", ["node", "--test", "test/"], os.path.join(ROOT, "backend")), ("security", [py, "tests/security_flow.py"], ROOT), ("relay", ["node", "tests/unit/relay.mjs"], ROOT)],
     [("net_smoke", [py, "tests/net_smoke.py"], ROOT)],
 ]
-VISUAL = [[flow("first_run", "fr"), flow("match", "fm"), flow("touch", "ft"), flow("store", "fb"), flow("leave", "fl"), flow("sea", "fs", 300),
+VISUAL = [[flow("first_run", "fr"), flow("veteran", "fv"), flow("match", "fm"), flow("touch", "ft"), flow("store", "fb"), flow("leave", "fl"), flow("sea", "fs", 300),
            *[(f"quit{i}", [py, "tools/gd.py", "--limit", "40", "--shot", "--", "res://tests/quit.tscn", "--", str(i), "0.1"], ROOT) for i in (0, 4)]]]      # una finestra alla volta: chi perde il fuoco perde i tasti premuti
 friends = lambda name, *args: (name, [py, "tests/friends_flow.py", *args], ROOT)
 ROOMS = [[("account", [py, "tests/account_flow.py"], ROOT)], [friends("open", "--open"), friends("friends")], [friends("mates", "--mates"), friends("friends_sea", "--sea")], [friends("asks", "--asks")]]

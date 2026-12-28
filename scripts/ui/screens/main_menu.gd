@@ -24,7 +24,7 @@ func _ready() -> void:
 	if AccountManager.profile.is_empty():
 		SceneManager.go.call_deferred("onboarding", {"step": "account"})
 		return
-	if AccountManager.path() == "":      # chi giocava prima della 0.7 sceglie la razza una volta sola
+	if AccountManager.race() == "":      # nessun essere, oppure uno nato prima della 0.7: qui si sceglie la razza
 		SceneManager.go.call_deferred("onboarding", {"step": "path"})
 		return
 	var args: Dictionary = get_meta("args", {})

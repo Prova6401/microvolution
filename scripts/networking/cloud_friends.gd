@@ -181,6 +181,6 @@ func join(friend: Dictionary) -> void:
 	while stage > 0 and (not AccountManager.stage_open(stage) or AccountManager.form_for(stage).is_empty()):
 		stage -= 1
 	if p.open:
-		SceneManager.go("world", {"play": {"code": p.room, "strict": true, "stage": stage}})
+		PlayPage.launch({"play": {"code": p.room, "strict": true, "stage": stage}}, stage)
 	else:
-		SceneManager.go("world", {"friends": {"code": p.room, "coop": p.coop, "strict": true, "stage": stage}})
+		PlayPage.launch({"friends": {"code": p.room, "coop": p.coop, "strict": true, "stage": stage}}, stage)

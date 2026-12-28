@@ -9,7 +9,11 @@ Versione 0.7.0, 28/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui
 | Regole in Godot e nel backend (`parity`) | 1.476 confronti, 0 differenze |
 | Backend, sicurezza, punto di appoggio, rete di base | passati |
 | Primo avvio con clic veri: scelta della razza, editor, tutorial fino alla crescita (`first_run`) | dopo le correzioni passa; prima falliva 3 volte su 5 per i due difetti descritti sotto |
+| Profilo della 0.6 aperto con la 0.7 (`veteran`): si sceglie la razza una volta, DNA, livello e creature restano, si compra un potenziamento | 10 passaggi su 10 |
 | Partita, tocco, negozio, uscita, dalla goccia all'oceano, chiusura | passati |
+| Partita aperta a tre con il motore finale (`--open --release`) | passata |
+| Installer Windows: installazione, avvio, disinstallazione | riuscite |
+| Pacchetti Mac, Android e Linux | controllati come file: versione, architetture, firma; mai avviati |
 | Account, partita aperta, amici, lista amici, amicizia e party in partita, amici in mondi diversi, reti che rifiutano il collegamento, server dedicato | 9 gruppi su 9, con i servizi locali |
 | Fotogrammi nella barriera, qualità alta | 227 al secondo, p99 5,6 ms |
 | Passo di simulazione | 2,6 ms nella goccia, 3,8 nell'oceano; picco 16 ms |

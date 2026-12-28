@@ -6,7 +6,7 @@ import { economy, GameError } from './economy.js';
 import { social } from './social.js';
 import { auth } from './auth.js';
 import { balance } from './data.js';
-import { levelFromXp, requiredItems, validateBlueprint, hasRoom } from './rules.js';
+import { levelFromXp, requiredItems, validateBlueprint, hasRoom, lineOf } from './rules.js';
 
 export function createApp(options = {}) {
   const clock = options.clock ?? Date.now;
@@ -36,21 +36,26 @@ export function createApp(options = {}) {
     if (!bp || typeof bp !== 'object') throw new GameError('ERR_BP_INVALID');
     return db.tx(() => {
       const level = eco.level(me);
-      const path = db.get('SELECT path FROM accounts WHERE id = ?', me).path;
-      if (path) bp = { ...bp, diet: path };
+      const old = db.get('SELECT account_id, blueprint FROM creatures WHERE id = ?', String(bp.id ?? ''));
+      if (old && old.account_id !== me) throw new GameError('ERR_CREATURE', 403);
+      if (old) bp = { ...bp, line: lineOf(JSON.parse(old.blueprint)) };      // una forma non passa a un altro essere
+      const line = String(lineOf(bp));
+      const races = eco.races(me);
+      if (Object.hasOwn(races, line)) bp = { ...bp, diet: races[line] };
+      const mine = creatures(me).map((c) => c.blueprint);
+      const born = !mine.some((c) => lineOf(c) === line);      // un essere nuovo: la razza con cui nasce resta la sua
       // Prima la struttura (con inventario ipotetico), poi l'acquisto, infine il controllo reale.
       const check = validateBlueprint(bp, { has: () => true }, level);
       if (check) throw new GameError(check);
+      if (!old && !hasRoom(mine, bp, level)) throw new GameError('ERR_SLOTS', 409);
+      if (born) eco.setRace(me, line, bp.diet);
       const missing = requiredItems(bp).filter((i) => !eco.owned(me).has(i));
       if (missing.length) {
         if (!buyMissing) throw new GameError('ERR_BP_OWNED', 403);
         eco.buy(me, missing);
       }
-      const old = db.get('SELECT account_id, blueprint FROM creatures WHERE id = ?', bp.id);
-      if (old && old.account_id !== me) throw new GameError('ERR_CREATURE', 403);
       const text = JSON.stringify({ ...bp, owner: me });
       if (!old) {
-        if (!hasRoom(creatures(me).map((c) => c.blueprint), bp, level)) throw new GameError('ERR_SLOTS', 409);
         db.run('INSERT INTO creatures (id, account_id, name, blueprint, schema_version, created_at, updated_at) VALUES (?,?,?,?,?,?,?)', bp.id, me, bp.name, text, bp.v, clock(), clock());
         eco.bump(me, 'species_created', 1);
       } else if (old.blueprint !== text) {
@@ -74,7 +79,7 @@ export function createApp(options = {}) {
     return {
       id: a.id, name: a.username, avatar: a.avatar, guest: !!a.guest, friend_code: a.friend_code, created: a.created_at, xp: a.xp, level: levelFromXp(a.xp), dna: a.dna,
       active: a.active_creature ?? '', settings: JSON.parse(a.settings), privacy: JSON.parse(a.privacy), owned: [...eco.owned(me)], creatures: creatures(me),
-      missions: eco.missionList(me), achievements: eco.achievementList(me), stats: Object.fromEntries(db.all('SELECT stat, value FROM stats WHERE account_id = ?', me).map((r) => [r.stat, r.value])), discovered: eco.discovered(me), path: a.path, upgrades: JSON.parse(a.upgrades),
+      missions: eco.missionList(me), achievements: eco.achievementList(me), stats: Object.fromEntries(db.all('SELECT stat, value FROM stats WHERE account_id = ?', me).map((r) => [r.stat, r.value])), discovered: eco.discovered(me), races: JSON.parse(a.races), upgrades: JSON.parse(a.upgrades),
     };
   }
   const withProfile = (me) => ({ profile: profile(me) });
@@ -113,14 +118,19 @@ export function createApp(options = {}) {
     'GET /v1/matches': (me) => ({ matches: db.all('SELECT server_id, started_at, updated_at, dna, xp, max_mass, kills FROM matches WHERE account_id = ? ORDER BY updated_at DESC LIMIT 30', me) }),
     'POST /v1/shop/buy': (me, b) => { eco.buy(me, b.items); return withProfile(me); },
     'POST /v1/upgrades/buy': (me, b) => { eco.upgrade(me, b.track, b.n ?? 1); return withProfile(me); },
-    'POST /v1/path': (me, b) => { eco.choosePath(me, b.path); return withProfile(me); },
     'POST /v1/creatures/save': (me, b) => { saveCreature(me, b.blueprint, b.buy === true); return withProfile(me); },
     'POST /v1/creatures/active': (me, b) => { own(me, b.id); db.run('UPDATE accounts SET active_creature = ? WHERE id = ?', b.id, me); return withProfile(me); },
+    'POST /v1/creatures/race': (me, b) => { eco.chooseRace(me, String(b.line ?? ''), b.race); return withProfile(me); },
+    // Si elimina l'essere con tutte le sue forme: il posto torna libero. Uno deve restare.
     'POST /v1/creatures/delete': (me, b) => db.tx(() => {
-      own(me, b.id);
-      if (!creatures(me).some((c) => c.id !== b.id && !c.blueprint.era)) throw new GameError('ERR_LAST_CREATURE', 409);
-      db.run('DELETE FROM creatures WHERE id = ?', b.id);
-      db.run('UPDATE accounts SET active_creature = (SELECT id FROM creatures WHERE account_id = ?1 LIMIT 1) WHERE id = ?1 AND active_creature = ?2', me, b.id);
+      const line = lineOf(JSON.parse(own(me, b.id).blueprint));
+      const all = creatures(me);
+      const gone = all.filter((c) => lineOf(c.blueprint) === line);
+      if (gone.length === all.length) throw new GameError('ERR_LAST_CREATURE', 409);
+      for (const c of gone) db.run('DELETE FROM creatures WHERE id = ?', c.id);
+      eco.dropRace(me, line);
+      const active = db.get('SELECT active_creature a FROM accounts WHERE id = ?', me).a;
+      if (!active || gone.some((c) => c.id === active)) db.run('UPDATE accounts SET active_creature = (SELECT id FROM creatures WHERE account_id = ?1 LIMIT 1) WHERE id = ?1', me);
       return withProfile(me);
     }),
     'POST /v1/creatures/history': (me, b) => { own(me, b.id); return { versions: db.all('SELECT version, blueprint, created_at FROM creature_versions WHERE creature_id = ? ORDER BY version DESC', b.id).map((v) => ({ version: v.version, created: v.created_at, blueprint: JSON.parse(v.blueprint) })) }; },

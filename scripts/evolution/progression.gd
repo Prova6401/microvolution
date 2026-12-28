@@ -61,6 +61,18 @@ static func line_of(c: Dictionary) -> String:
 	return str(c.blueprint.get("line", c.id))
 
 
+## Gli esseri dell'account in ordine di nascita: per ognuno le sue forme, dal primo mondo all'ultimo.
+static func beings(creatures: Array) -> Array[Array]:
+	var by := {}
+	for c: Dictionary in creatures:
+		(by.get_or_add(line_of(c), []) as Array).append(c)
+	var out: Array[Array] = []
+	for forms: Array in by.values():
+		forms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.blueprint.get("era", 0)) < int(b.blueprint.get("era", 0)))
+		out.append(forms)
+	return out
+
+
 static func has_room(creatures: Array, bp: Dictionary, level: int) -> bool:
 	var kin := creatures.filter(func(c: Dictionary) -> bool: return line_of(c) == str(bp.line))
 	if kin.is_empty():

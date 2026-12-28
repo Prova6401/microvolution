@@ -63,9 +63,15 @@ func level() -> int:
 	return int(profile.get("level", 1))
 
 
-## Percorso evolutivo scelto, "" se non ancora.
-func path() -> String:
-	return str(profile.get("path", ""))
+## Stirpe dell'essere in uso: tutte le sue forme nei vari mondi.
+func line() -> String:
+	var c := active_creature()
+	return Progression.line_of(c) if not c.is_empty() else ""
+
+
+## Razza di un essere, di solito quello in uso. "" se è nato prima della 0.7 e non l'ha ancora scelta.
+func race(of_line: String = line()) -> String:
+	return str(profile.get("races", {}).get(of_line, ""))
 
 
 func upgrades() -> Dictionary:
@@ -85,9 +91,9 @@ func stage_open(stage: int) -> bool:
 	return float(stats.get("world", 0.0)) >= stage or (stage == 1 and float(stats.get("ascensions", 0.0)) >= 1.0)
 
 
-## Massa di simulazione della vita in corso in un mondo: si riprende da lì. -1 se non ce n'è una.
+## Massa di simulazione della vita in corso dell'essere in uso in un mondo: si riprende da lì. -1 se non ce n'è una.
 func size_in(stage: int) -> float:
-	var size := float(profile.get("sizes", {}).get(str(stage), 0.0))
+	var size := float(profile.get("sizes", {}).get("%s:%d" % [line(), stage], 0.0))
 	return size / float(Catalog.stage(stage).scale) if size > float(Catalog.stage(stage).start) * float(Catalog.stage(stage).scale) else -1.0
 
 
@@ -101,20 +107,12 @@ func keep_size(stage: int, shown: float, save: bool = false) -> void:
 		local.save_to_disk()
 
 
-## Forma con cui vivere in uno stadio: quella della stirpe attiva, altrimenti l'ultima creata per quello stadio.
-## strict: solo la stirpe indicata. Vuoto se non esiste ancora: va fatta nell'editor.
-func form_for(stage: int, line: String = "", strict: bool = false) -> Dictionary:
-	if line == "":
-		line = str(active_creature().get("blueprint", {}).get("line", ""))
-	var best := {}
+## Forma con cui un essere (di solito quello in uso) vive in uno stadio. Vuoto se non esiste ancora: va fatta nell'editor.
+func form_for(stage: int, of_line: String = line()) -> Dictionary:
 	for c: Dictionary in profile.get("creatures", []):
-		if int(c.blueprint.era) != stage:
-			continue
-		if c.blueprint.line == line:
+		if int(c.blueprint.era) == stage and Progression.line_of(c) == of_line:
 			return c
-		if not strict and float(c.get("updated", 0.0)) >= float(best.get("updated", 0.0)):
-			best = c
-	return best
+	return {}
 
 
 func creature(id: String) -> Dictionary:
@@ -324,14 +322,14 @@ func upgrade(track: String, n: int = 1) -> Dictionary:
 	return _apply(local.upgrade(track, n) if local else await api.post("/v1/upgrades/buy", {"track": track, "n": n}))
 
 
-func choose_path(id: String) -> Dictionary:
-	return _apply(local.choose_path(id) if local else await api.post("/v1/path", {"path": id}))
+func choose_race(of_line: String, id: String) -> Dictionary:
+	return _apply(local.choose_race(of_line, id) if local else await api.post("/v1/creatures/race", {"line": of_line, "race": id}))
 
 
 func save_creature(bp: Dictionary, buy_missing: bool) -> Dictionary:
 	var clean := Blueprint.sanitize(bp)
-	if path() != "":
-		clean["diet"] = path()
+	if race(clean.line) != "":
+		clean["diet"] = race(clean.line)
 	return _apply(local.save_creature(clean, buy_missing) if local else await api.post("/v1/creatures/save", {"blueprint": clean, "buy": buy_missing}))
 
 

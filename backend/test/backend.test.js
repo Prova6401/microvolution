@@ -133,17 +133,37 @@ test('percorso evolutivo e potenziamenti', async (t) => {
   const { app, user, internal } = await boot();
   t.after(() => app.close());
 
-  await t.test('la razza si sceglie una volta sola e vale per tutte le creature', async () => {
+  await t.test('ogni essere ha la sua razza, scelta una volta sola', async () => {
     const u = await user('Razza');
+    const me = async () => (await u.get('/v1/profile')).profile;
     await u.post('/v1/creatures/save', { blueprint: bp() });
-    assert.equal((await u.get('/v1/profile')).profile.path, '');
-    assert.equal((await u.post('/v1/path', { path: 'drago' })).error, 'ERR_ITEM');
-    const r = await u.post('/v1/path', { path: 'carn' });
-    assert.equal(r.profile.path, 'carn');
-    assert.ok(r.profile.creatures.every((c) => c.blueprint.diet === 'carn'));
-    assert.equal((await u.post('/v1/path', { path: 'herb' })).error, 'ERR_PATH_CHOSEN');
-    const again = await u.post('/v1/creatures/save', { blueprint: { ...bp(), diet: 'herb', id: r.profile.creatures[0].id } });
-    assert.ok((again.profile ?? (await u.get('/v1/profile')).profile).creatures.every((c) => c.blueprint.diet === 'carn'));
+    const [first] = (await me()).creatures;
+    const line = first.blueprint.line;
+    assert.deepEqual((await me()).races, { [line]: first.blueprint.diet });
+    app.db.run("UPDATE accounts SET races = '{}' WHERE id = ?", u.id);      // come un essere nato prima della 0.7
+    assert.equal((await u.post('/v1/creatures/race', { line, race: 'drago' })).error, 'ERR_ITEM');
+    assert.equal((await u.post('/v1/creatures/race', { line: '__proto__', race: 'carn' })).error, 'ERR_CREATURE');
+    const r = await u.post('/v1/creatures/race', { line, race: 'carn' });
+    assert.deepEqual(r.profile.races, { [line]: 'carn' });
+    assert.equal(r.profile.creatures[0].blueprint.diet, 'carn');
+    assert.equal((await u.post('/v1/creatures/race', { line, race: 'herb' })).error, 'ERR_PATH_CHOSEN');
+    // Né salvando di nuovo, né fingendo che la stessa forma sia di un altro essere.
+    await u.post('/v1/creatures/save', { blueprint: { ...first.blueprint, diet: 'herb' } });
+    await u.post('/v1/creatures/save', { blueprint: { ...first.blueprint, diet: 'herb', line: bp().id } });
+    assert.deepEqual((await me()).races, { [line]: 'carn' });
+    assert.ok((await me()).creatures.every((c) => c.blueprint.diet === 'carn' && c.blueprint.line === line));
+    // Tre posti: ognuno con la sua razza. Eliminando un essere il posto torna libero, ma uno deve restare.
+    const other = (diet) => { const b = bp(); return { ...b, line: b.id, diet }; };
+    for (const diet of ['herb', 'omni']) assert.ok((await u.post('/v1/creatures/save', { blueprint: other(diet) })).ok);
+    assert.deepEqual(Object.values((await me()).races).sort(), ['carn', 'herb', 'omni']);
+    assert.equal((await u.post('/v1/creatures/save', { blueprint: other('herb') })).error, 'ERR_SLOTS');
+    assert.equal(Object.keys((await me()).races).length, 3);
+    await u.post('/v1/creatures/delete', { id: first.id });
+    const left = await me();
+    assert.deepEqual(Object.values(left.races).sort(), ['herb', 'omni']);
+    assert.ok(left.creatures.some((c) => c.id === left.active));
+    await u.post('/v1/creatures/delete', { id: left.creatures[0].id });
+    assert.equal((await u.post('/v1/creatures/delete', { id: left.creatures[1].id })).error, 'ERR_LAST_CREATURE');
   });
 
   await t.test('i potenziamenti costano sempre di più e non superano mai il livello', async () => {

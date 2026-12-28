@@ -10,7 +10,7 @@ signal history_changed
 
 const LIMIT := 120
 
-var path := AccountManager.path()      ## razza dell'account, "" se non ancora scelta
+var race := ""                       ## razza dell'essere: nell'editor non cambia mai
 var bp := {}
 var baseline := {}                   ## ultima versione salvata, per i confronti
 var owned := {}
@@ -28,7 +28,10 @@ var _key := ""
 
 func load_blueprint(d: Dictionary, p_baseline: Dictionary = {}) -> void:
 	bp = Blueprint.sanitize(d)
-	_keep_path()
+	race = AccountManager.race(bp.line)
+	if race == "":
+		race = str(bp.diet)
+	_keep_race()
 	baseline = p_baseline if not p_baseline.is_empty() else bp.duplicate(true)
 	shape = BodyShape.build(bp.body.nodes)
 	selection.clear()
@@ -50,7 +53,7 @@ func edit(fn: Callable, key: String = "", look_only: bool = false) -> void:
 	_key = key
 	fn.call()
 	bp = Blueprint.sanitize(bp)
-	_keep_path()
+	_keep_race()
 	if look_only:
 		look_changed.emit()
 	else:
@@ -58,10 +61,9 @@ func edit(fn: Callable, key: String = "", look_only: bool = false) -> void:
 		shape_changed.emit()
 
 
-## La razza è quella dell'account, qualunque modello si usi.
-func _keep_path() -> void:
-	if path != "":
-		bp["diet"] = path
+## Qualunque modello si usi, la razza resta quella dell'essere.
+func _keep_race() -> void:
+	bp["diet"] = race
 
 
 func end_group() -> void:

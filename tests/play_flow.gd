@@ -397,8 +397,7 @@ func run_first_run() -> bool:
 func run_match() -> bool:
 	SettingsManager.write("move_mode", "keys")      # il cursore reale di chi usa il PC non deve guidare la creatura
 	AccountManager.create_local("Nilo")
-	AccountManager.choose_path("omni")
-	AccountManager.save_creature(Blueprint.default_creature("Primordia"), true)
+	AccountManager.save_creature(Blueprint.default_creature("Primordia", "omni"), true)
 	SceneManager.go("world", {"offline": {"bots": 6, "difficulty": 0.6, "biome": "surface"}, "tutorial": true})
 	if not check("ingresso nel mondo", await enter_world()):
 		return false
@@ -480,24 +479,124 @@ func run_match() -> bool:
 
 
 ## Razza: si guardano pregi e difetti di una, si torna indietro, se ne conferma un'altra. Poi le regole nuove.
-func choose_race() -> void:
+## species: nome da dare a un essere nuovo, "" per uno che c'era già.
+func choose_race(species: String = "Nilus") -> void:
 	await click("DIET_CARN")
 	await pause(0.3)
-	check("la razza si spiega prima di confermare", SceneManager.current.step == "race" and find("CONFIRM") != null and AccountManager.path() == "")
+	check("la razza si spiega prima di confermare", SceneManager.current.step == "race" and find("CONFIRM") != null and AccountManager.race() == "")
 	await click("PATH_OTHERS")
 	await pause(0.3)
 	await click("DIET_OMNI")
 	await pause(0.3)
 	await click("CONFIRM")
-	check("razza scelta", await until(func() -> bool: return AccountManager.path() == "omni", 6.0), AccountManager.path())
+	if species == "":
+		check("razza scelta", await until(func() -> bool: return AccountManager.race() == "omni", 6.0), AccountManager.race())
+	else:
+		check("poi si dà un nome alla specie", await until(func() -> bool: return SceneManager.current.step == "species", 6.0))
+		await name_species(species)
 	await pause(0.3)
 	await click("CONTINUE")
 	await pause(0.3)
 
 
+## Il nome della specie, scritto con la tastiera al posto di quello proposto.
+func name_species(species: String) -> void:
+	await pause(0.3)
+	var f: LineEdit = SceneManager.current.find_children("*", "LineEdit", true, false)[0]
+	check("c'è già un nome proposto, diverso da quello dell'account", f.text != "" and f.text != AccountManager.profile.name, f.text)
+	f.grab_focus()
+	f.select_all()
+	await type(species)
+	await click("CONTINUE")
+
+
+## Chi aveva già un account: al primo avvio della 0.7 sceglie la razza, e ritrova livello, DNA, parti e creature.
+func run_veteran() -> bool:
+	AccountManager.create_local("Antico")
+	var d := AccountManager.local.d
+	d.xp = 60000
+	d.owned = Catalog.parts.keys().filter(func(id: String) -> bool: return id != "mouth_omni")
+	AccountManager.refresh()
+	var bp := Blueprint.default_creature("Vecchia", "herb")
+	bp.diet = "herb"
+	AccountManager.save_creature(bp, true)
+	var other := Blueprint.default_creature("Seconda", "carn")
+	AccountManager.save_creature(other, true)
+	d.erase("races")      # come un profilo della 0.6
+	d.erase("upgrades")
+	AccountManager.local.save_to_disk()
+	var dna := AccountManager.dna()
+	AccountManager.profile = {}
+	AccountManager.local = null
+	check("il vecchio profilo si apre", await AccountManager.restore() == "local" and AccountManager.dna() == dna and AccountManager.level() > 10, AccountManager.level())
+	SceneManager.go("menu", {})
+	if not check("prima di giocare si sceglie la razza", await until(func() -> bool: return SceneManager.current is Onboarding and SceneManager.current.step == "path", 8.0)):
+		return false
+	await pause(0.4)
+	await choose_race("")
+	check("poi si torna al menu", await screen_is("menu"))
+	await pause(0.5)
+	var p := AccountManager.profile
+	check("niente è andato perso", AccountManager.dna() == dna and p.creatures.size() == 2 and p.creatures[0].blueprint.name == "Vecchia", [dna, AccountManager.dna(), p.creatures.size()])
+	check("la creatura segue la razza scelta", p.creatures[0].blueprint.diet == "omni" and Blueprint.validate(Blueprint.sanitize(p.creatures[0].blueprint), AccountManager.local.d.owned.reduce(func(o: Dictionary, id: String) -> Dictionary: o[id] = true; return o, {}), AccountManager.level()) == "", p.creatures[0].blueprint.diet)
+	SceneManager.go("menu", {})
+	await pause(1.0)
+	check("la domanda non torna più", await screen_is("menu"))
+	# L'altro essere sceglie la sua quando lo si usa; nel terzo posto ne nasce uno nuovo, con il suo nome.
+	await click("NAV_CREATURES")
+	await pause(0.6)
+	await press_slot(1)
+	await click("SET_ACTIVE")
+	check("anche l'altro essere sceglie la sua razza", await until(func() -> bool: return SceneManager.current is Onboarding and SceneManager.current.step == "path", 6.0))
+	await pause(0.4)
+	await click("DIET_HERB")
+	await pause(0.3)
+	await click("CONFIRM")
+	check("due esseri, due razze", await screen_is("menu") and AccountManager.race() == "herb" and AccountManager.profile.races.values() == ["omni", "herb"], AccountManager.profile.races)
+	await pause(0.5)
+	await click("NAV_CREATURES")
+	await pause(0.6)
+	await press_slot(2)
+	check("il posto libero fa nascere un essere", await until(func() -> bool: return SceneManager.current is Onboarding and SceneManager.current.step == "path", 6.0))
+	await pause(0.4)
+	await click("DIET_CARN")
+	await pause(0.3)
+	await click("CONFIRM")
+	await pause(0.3)
+	await name_species("Dente")
+	check("poi si apre l'editor", await screen_is("editor"))
+	await pause(0.6)
+	await click("ED_CONFIRM")
+	check("nato: nome, razza e posto suoi, l'account tiene il suo nome", await screen_is("menu") and AccountManager.active_creature().blueprint.name == "Dente" and AccountManager.race() == "carn" and Progression.lines(AccountManager.profile.creatures) == 3 and AccountManager.profile.name == "Antico" and AccountManager.dna() == dna, [AccountManager.active_creature().blueprint.name, AccountManager.race(), AccountManager.dna()])
+	await click("NAV_CREATURES")
+	await pause(0.6)
+	check("tre posti pieni", find("SLOT_FREE") == null)
+	await snap("slots")
+	SceneManager.go("menu", {"page": "evolution"})
+	await pause(0.8)
+	var before := AccountManager.dna()
+	var buy := find(tr("UPG_BUY") % LocalizationManager.number(Upgrades.cost(1)))
+	check("pagina dei potenziamenti", buy != null)
+	if buy:
+		await mouse(buy.get_global_rect().get_center(), true)
+		await mouse(buy.get_global_rect().get_center(), false)
+		check("un potenziamento comprato con un clic", await until(func() -> bool: return AccountManager.upgrades().values() == [1] and AccountManager.dna() == before - Upgrades.cost(1), 3.0), AccountManager.upgrades())
+	return true
+
+
+## Preme il posto n della pagina delle creature.
+func press_slot(n: int) -> void:
+	var left: Node = SceneManager.current.page.find_children("*", "CreatureDisplay", true, false)[0]
+	while left is not GlassButton:
+		left = left.get_parent()
+	var b: Control = left.get_parent().get_child(n)
+	await mouse(b.get_global_rect().get_center(), true)
+	await mouse(b.get_global_rect().get_center(), false)
+	await pause(0.5)
+
+
 func _hunter(level_xp: int = 0) -> void:
 	AccountManager.create_local("Nilo")
-	AccountManager.choose_path("omni")
 	if level_xp > 0:
 		AccountManager.local.add_xp(level_xp)
 	var bp := Blueprint.default_creature("Primordia")
@@ -725,6 +824,7 @@ func tap_during_rebuild() -> void:
 	page.rebuild()
 	await pause(0.25)
 	if is_instance_valid(b):
+		await mouse(p, null, true)      # il cursore vero del PC può essere passato sopra la finestra
 		await mouse(p, false)
 	check("un tocco arriva anche se la pagina si aggiorna in quel momento", got[0])
 	await mouse(Vector2(4, 4), false)
@@ -862,8 +962,7 @@ func run_touch() -> bool:
 	SettingsManager.apply_scale()
 	await pause(0.4)
 	AccountManager.create_local("Nilo")
-	AccountManager.choose_path("omni")
-	AccountManager.save_creature(Blueprint.default_creature("Primordia"), true)
+	AccountManager.save_creature(Blueprint.default_creature("Primordia", "omni"), true)
 	SceneManager.go("menu", {"page": "play"})
 	await screen_is("menu")
 	var s := get_viewport().get_visible_rect().size
@@ -1232,8 +1331,7 @@ func run_online_b() -> bool:
 func join_room(player: String) -> bool:
 	SettingsManager.write("move_mode", "keys")
 	AccountManager.create_local(player)
-	AccountManager.choose_path("omni")
-	AccountManager.save_creature(Blueprint.default_creature(player), true)
+	AccountManager.save_creature(Blueprint.default_creature(player, "omni"), true)
 	SceneManager.go("menu", {"page": "play"})
 	await screen_is("menu")
 	await click("MODE_FRIENDS")
@@ -1408,8 +1506,7 @@ func _friend(role: String, player: String) -> bool:
 func _newcomer(player: String) -> void:
 	SettingsManager.write("move_mode", "keys")
 	AccountManager.create_local(player)
-	AccountManager.choose_path("omni")
-	AccountManager.save_creature(Blueprint.default_creature(player), true)
+	AccountManager.save_creature(Blueprint.default_creature(player, "omni"), true)
 
 
 func people(c: GameClient) -> int:

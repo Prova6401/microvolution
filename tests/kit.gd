@@ -12,6 +12,9 @@ static func veteran(stage: int, build: String = "hunter", seed_value: int = 77) 
 	AccountManager.refresh()
 	var bp := CreatureGenerator.random(seed_value + stage, 40, build, {}, stage)
 	bp.name = "Primordia"
+	if AccountManager.line() != "":      # una forma in più dell'essere in uso, non un altro essere
+		bp.line = AccountManager.line()
+		bp.id = AccountManager.form_for(stage).get("id", bp.id)
 	var res: Dictionary = await AccountManager.save_creature(bp, true)
 	return str(res.get("error", ""))
 

@@ -668,11 +668,22 @@ func t_passage() -> bool:
 	var st1 := Catalog.stage(1)
 	ok("morire costa, ma non riporta all'inizio", SimWorld.reborn(st1, 800.0) > float(st1.start) * 1.5 and SimWorld.reborn(st1, 800.0) < 800.0 * 0.95 and SimWorld.reborn(st1, 0.0) == float(st1.start), SimWorld.reborn(st1, 800.0))
 	var acc := LocalAccount.fresh("Prova")
+	acc.save_creature(Blueprint.default_creature("Una", "herb"), true)
+	acc.save_creature(Blueprint.default_creature("Due", "carn"), true)
+	var one := str(acc.d.creatures[0].blueprint.line)
+	var two := str(acc.d.creatures[1].blueprint.line)
 	acc.keep_size(1, 1234.4)
 	acc.keep_size(2, 5000.0)
 	acc.keep_size(2, 0.0)
+	acc.set_active(acc.d.creatures[1].id)
+	acc.keep_size(1, 77.0)
 	var again := LocalAccount.new()
-	ok("la taglia raggiunta resta nel profilo", again.read(JSON.parse_string(JSON.stringify(acc.d))) and again.d.sizes == {"1": 1234.0} and again.profile().sizes == {"1": 1234.0}, again.d.get("sizes"))
+	ok("ogni essere ricorda la sua taglia", again.read(JSON.parse_string(JSON.stringify(acc.d))) and again.d.sizes == {one + ":1": 1234.0, two + ":1": 77.0} and again.profile().sizes == again.d.sizes, again.d.get("sizes"))
+	var old: Dictionary = acc.d.duplicate(true)
+	old.sizes = {"1": 640.0, "x": 5.0}
+	old.races = {}
+	old.path = "omni"      # la prima 0.7 aveva una razza sola per tutto l'account
+	ok("taglia e razza dell'account passano all'essere in uso", again.read(old) and again.d.sizes == {two + ":1": 640.0} and again.d.races == {two: "omni"} and not again.d.has("path"), [again.d.sizes, again.d.races])
 	return true
 
 
@@ -984,10 +995,13 @@ func t_lines() -> bool:
 		form = form.duplicate(true)
 		form.id = Blueprint.new_id()
 		ok("una sola forma per stadio e stirpe", acc.save_creature(form, false).get("error", "") == "ERR_SLOTS")
-	var micro: Array = acc.d.creatures.filter(func(c: Dictionary) -> bool: return int(c.blueprint.get("era", 0)) == 0)
-	for c: Dictionary in micro:
+	ok("tre posti, a ogni livello", slots == 3 and Progression.creature_slots(200) == 3 and Progression.beings(acc.d.creatures).size() == 3)
+	acc.keep_size(0, 50.0)
+	ok("eliminando un essere vanno via tutte le sue forme", acc.delete_creature(one.id).get("ok", false) and acc.d.creatures.size() == 2 and not acc.d.races.has(one.line) and acc.d.sizes.is_empty() and acc.d.active == acc.d.creatures[0].id, acc.d.creatures.size())
+	ok("il posto torna libero", acc.save_creature(Blueprint.default_creature("Nuova", "carn"), false).get("ok", false))
+	for c: Dictionary in acc.d.creatures.duplicate():
 		acc.delete_creature(c.id)
-	ok("resta almeno un microrganismo", acc.d.creatures.any(func(c: Dictionary) -> bool: return int(c.blueprint.get("era", 0)) == 0))
+	ok("resta almeno un essere", acc.d.creatures.size() == 1 and acc.delete_creature(acc.d.creatures[0].id).error == "ERR_LAST_CREATURE")
 	return true
 
 
@@ -1023,23 +1037,32 @@ func t_one_bite() -> bool:
 	return true
 
 
-## Razza scelta una volta sola e potenziamenti comprati con il DNA, mai oltre il livello.
+## Razza scelta una volta sola per ogni essere e potenziamenti comprati con il DNA, mai oltre il livello.
 func t_path_and_upgrades() -> bool:
 	var acc := LocalAccount.new()
 	acc.create("Nilo")
 	acc.save_creature(Blueprint.default_creature("Prima"), true)
-	ok("razza inesistente rifiutata", acc.choose_path("drago").get("error", "") == "ERR_ITEM" and acc.profile().path == "")
-	ok("razza scelta", acc.choose_path("carn").get("error", "") == "" and acc.profile().path == "carn")
-	ok("la razza non si cambia più", acc.choose_path("herb").error == "ERR_PATH_CHOSEN" and acc.profile().path == "carn")
-	ok("le creature che c'erano seguono la razza", acc.d.creatures[0].blueprint.diet == "carn" and acc.d.creatures[0].blueprint.parts.any(func(p: Dictionary) -> bool: return p.id == "mouth_carn"))
-	var sly := Blueprint.default_creature("Furba")
+	var line := str(acc.d.creatures[0].blueprint.line)
+	ok("la razza è quella con cui l'essere nasce", acc.profile().races == {line: "herb"})
+	acc.d.races = {}      # come un essere della 0.6
+	ok("razza o essere inesistenti rifiutati", acc.choose_race(line, "drago").get("error", "") == "ERR_ITEM" and acc.choose_race("c_x", "carn").get("error", "") == "ERR_CREATURE" and acc.profile().races.is_empty())
+	ok("razza scelta", acc.choose_race(line, "carn").get("error", "") == "" and acc.profile().races == {line: "carn"})
+	ok("la razza non si cambia più", acc.choose_race(line, "herb").error == "ERR_PATH_CHOSEN" and acc.profile().races == {line: "carn"})
+	ok("il corpo segue la razza", acc.d.creatures[0].blueprint.diet == "carn" and acc.d.creatures[0].blueprint.parts.any(func(p: Dictionary) -> bool: return p.id == "mouth_carn"))
+	var before := int(acc.d.dna)
+	var second := Blueprint.default_creature("Seconda", "omni")
+	ok("un altro essere può avere un'altra razza, con la bocca compresa", acc.save_creature(second, false).get("error", "") == "" and acc.d.races[second.line] == "omni" and acc.d.dna == before and acc.d.owned.has("mouth_omni"))
+	var sly: Dictionary = second.duplicate(true)
 	sly.diet = "herb"
 	acc.save_creature(sly, true)
-	ok("una creatura non può avere un'altra razza", acc.d.creatures.all(func(c: Dictionary) -> bool: return c.blueprint.diet == "carn"))
+	ok("salvando di nuovo la razza non cambia", acc.find_creature(second.id).blueprint.diet == "omni")
+	sly.line = Blueprint.new_id()
+	acc.save_creature(sly, true)
+	ok("nemmeno fingendosi un altro essere", acc.find_creature(second.id).blueprint.diet == "omni" and acc.d.races.size() == 2 and Progression.line_of(acc.find_creature(second.id)) == second.line, acc.d.races)
 	# Al primo livello, anche con cento milioni di DNA, si arriva solo al grado 1.
 	acc.record(100_000_000, "test", "x", "x")
 	ok("si parte dal livello 1", acc.level() == 1)
-	var before := int(acc.d.dna)
+	before = int(acc.d.dna)
 	ok("grado 1 comprato", acc.upgrade("attack").get("error", "") == "" and acc.d.upgrades.attack == 1 and acc.d.dna == before - Upgrades.cost(1))
 	ok("grado 2 negato al livello 1", acc.upgrade("attack").error == "ERR_UPGRADE_LEVEL" and acc.d.upgrades.attack == 1)
 	acc.d.dna = 3
@@ -1055,7 +1078,7 @@ func t_path_and_upgrades() -> bool:
 	ok("gradi oltre il livello ripuliti", Upgrades.clean({"attack": 900, "health": -4, "x": 3, "armor": "7", "speed": NAN}, 12) == {"attack": 12})
 	acc.save_to_disk()
 	var again := LocalAccount.new()
-	ok("tutto resta dopo il riavvio", again.load_from_disk() and again.d.path == "carn" and again.d.upgrades.sight == lv)
+	ok("tutto resta dopo il riavvio", again.load_from_disk() and again.d.races[line] == "carn" and again.d.upgrades.sight == lv)
 	return true
 
 

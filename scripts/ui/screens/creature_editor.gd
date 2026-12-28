@@ -72,12 +72,13 @@ func _ready() -> void:
 		source = draft.bp
 		base = draft.baseline
 	if source.is_empty():
-		source = Blueprint.default_creature(AccountManager.profile.get("name", "Primordia"), AccountManager.path())
+		source = AccountManager.active_creature().get("blueprint", Blueprint.default_creature())
 	morph = int(args.get("morph", -1))
 	if morph >= 0:
 		source = _successor(Blueprint.sanitize(source))
 		base = {}
 	model.load_blueprint(source, base)
+	_sync_account()
 	_base_stats = StatsCalculator.compute(args.blueprint if morph >= 0 else model.baseline)
 	model.shape_changed.connect(_on_model)
 	model.look_changed.connect(_on_model)
@@ -98,7 +99,7 @@ func _ready() -> void:
 
 ## Il corpo di partenza della metamorfosi: la forma già creata per quello stadio, oppure quella attuale da trasformare.
 func _successor(from: Dictionary) -> Dictionary:
-	var known := AccountManager.form_for(morph, from.line, true)
+	var known := AccountManager.form_for(morph, from.line)
 	if not known.is_empty():
 		return known.blueprint
 	var out := from.duplicate(true)
@@ -109,6 +110,8 @@ func _successor(from: Dictionary) -> Dictionary:
 
 func _sync_account() -> void:
 	model.owned = AccountManager.owned()
+	if model.race != "":      # la bocca della razza è compresa: a chi nasce adesso arriva con il primo salvataggio
+		model.owned[str(Catalog.balance.diets[model.race].start)] = true
 	model.level = AccountManager.level()
 	model.dna = AccountManager.dna()
 
@@ -894,7 +897,7 @@ func _diet_page() -> void:
 		box = _page_box()
 	else:
 		_content.add_child(UI.scroll(box))
-	# La razza è dell'account: qui si legge soltanto.
+	# La razza è dell'essere, scelta quando è nato: qui si legge soltanto.
 	var race := str(model.bp.diet)
 	box.add_child(UI.label("ED_DIET", "small", UI.MUTED))
 	box.add_child(UI.hbox(UI.S3, [UI.icon("path_" + race, 30, Onboarding.PATH_COLORS[race]), UI.expand(UI.vbox(2, [UI.label("DIET_" + race.to_upper(), "body"), UI.label("DIET_%s_D" % race.to_upper(), "caption", UI.MUTED, true)]))]))

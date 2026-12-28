@@ -45,22 +45,49 @@ func read(raw: Variant) -> bool:
 	d.dna = int(d.dna)
 	d.xp = int(d.xp)
 	d.name = Blueprint.clean_name(str(d.get("name", "Cell"))).left(16)
-	d.merge({"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0, "active": "", "history": {}, "sizes": {}, "path": "", "upgrades": {}})
-	d.path = d.path if d.path is String and Catalog.balance.diets.has(d.path) else ""
+	d.merge({"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0, "active": "", "history": {}, "sizes": {}, "races": {}, "upgrades": {}})
 	d.upgrades = Upgrades.clean(d.upgrades, level())
-	var kept := {}
-	for k: Variant in (d.sizes as Dictionary) if d.sizes is Dictionary else {}:
-		if str(k).is_valid_int() and (d.sizes[k] is float or d.sizes[k] is int) and is_finite(d.sizes[k]):
-			kept[str(k)] = float(d.sizes[k])
-	d.sizes = kept
 	for c: Dictionary in d.creatures:
 		c.blueprint = Blueprint.sanitize(c.blueprint)
+	_sort_lives()
 	for item in Catalog.starter_items():      # parti gratuite arrivate con un aggiornamento
 		if not d.owned.has(item):
 			d.owned.append(item)
 	if d.ledger.size() >= 1500:
 		_square()
 	return true
+
+
+## Ogni essere (stirpe) ha la sua razza e le sue vite in corso. Prima erano dell'account: passano all'essere in uso.
+func _sort_lives() -> void:
+	var beings := {}
+	for c: Dictionary in d.creatures:
+		beings[Progression.line_of(c)] = true
+	var active := line_in_use()
+	var races := {}
+	for k: Variant in (d.races as Dictionary) if d.races is Dictionary else {}:
+		if beings.has(k) and Catalog.balance.diets.has(d.races[k]):
+			races[k] = d.races[k]
+	if races.is_empty() and active != "" and Catalog.balance.diets.has(d.get("path", "")):
+		races[active] = d.path
+	d.erase("path")
+	d.races = races
+	var sizes := {}
+	for k: Variant in (d.sizes as Dictionary) if d.sizes is Dictionary else {}:
+		var key := str(k) if str(k).contains(":") else "%s:%s" % [active, k]
+		if beings.has(key.get_slice(":", 0)) and key.get_slice(":", 1).is_valid_int() and (d.sizes[k] is float or d.sizes[k] is int) and is_finite(d.sizes[k]):
+			sizes[key] = float(d.sizes[k])
+	d.sizes = sizes
+
+
+## Stirpe dell'essere in uso, "" se non ce n'è ancora uno.
+func line_in_use() -> String:
+	var c := find_creature(str(d.active))
+	return Progression.line_of(c) if not c.is_empty() else ""
+
+
+func _forms(line: String) -> Array:
+	return d.creatures.filter(func(c: Dictionary) -> bool: return Progression.line_of(c) == line)
 
 
 ## Copia per l'account in rete: tutto tranne le versioni precedenti delle creature, che pesano molto e restano qui.
@@ -111,7 +138,7 @@ static func fresh(player_name: String) -> LocalAccount:
 
 func _begin(player_name: String) -> void:
 	d = {"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "name": player_name, "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0,
-		"xp": 0, "dna": 0, "active": "", "owned": Array(Catalog.starter_items()), "creatures": [], "stats": {}, "progress": {}, "ledger": [], "commits": [], "matches": [], "history": {}, "sizes": {}, "path": "", "upgrades": {}}
+		"xp": 0, "dna": 0, "active": "", "owned": Array(Catalog.starter_items()), "creatures": [], "stats": {}, "progress": {}, "ledger": [], "commits": [], "matches": [], "history": {}, "sizes": {}, "races": {}, "upgrades": {}}
 	record(int(Catalog.num("economy/starting_dna")), "grant", "signup", "signup:" + d.id)
 
 
@@ -204,15 +231,19 @@ func profile() -> Dictionary:
 		if e.type == "discovery":
 			found.append(e.reason)
 	return {"id": d.id, "name": d.name, "avatar": d.avatar, "guest": true, "local": true, "friend_code": "", "created": d.created, "xp": d.xp, "level": level(), "dna": d.dna, "active": d.active,
-		"privacy": {}, "owned": d.owned.duplicate(), "creatures": d.creatures.duplicate(true), "missions": missions, "achievements": ach, "stats": d.stats.duplicate(), "sizes": d.sizes.duplicate(), "discovered": found, "path": d.path, "upgrades": d.upgrades.duplicate()}
+		"privacy": {}, "owned": d.owned.duplicate(), "creatures": d.creatures.duplicate(true), "missions": missions, "achievements": ach, "stats": d.stats.duplicate(), "sizes": d.sizes.duplicate(), "discovered": found, "races": d.races.duplicate(), "upgrades": d.upgrades.duplicate()}
 
 
-## Taglia mostrata della vita in corso in un mondo, da cui si riparte la volta dopo.
+## Taglia mostrata della vita in corso dell'essere in uso in un mondo, da cui riparte la volta dopo.
 func keep_size(stage: int, shown: float) -> void:
+	var line := line_in_use()
+	if line == "":
+		return
+	var key := "%s:%d" % [line, stage]
 	if shown > 0.0:
-		d.sizes[str(stage)] = roundf(shown)
+		d.sizes[key] = roundf(shown)
 	else:
-		d.sizes.erase(str(stage))
+		d.sizes.erase(key)
 
 
 func _done(error: String = "") -> Dictionary:
@@ -270,17 +301,16 @@ func upgrade(track: String, n: int = 1) -> Dictionary:
 	return _done()
 
 
-## Il percorso evolutivo si sceglie una volta sola e vale per tutte le creature dell'account.
-func choose_path(id: String) -> Dictionary:
+## Razza di un essere nato prima della 0.7, scelta una volta sola. Per quelli nuovi la decide il primo salvataggio.
+func choose_race(line: String, id: String) -> Dictionary:
 	if not Catalog.balance.diets.has(id):
 		return _done("ERR_ITEM")
-	if d.path != "":
+	if _forms(line).is_empty():
+		return _done("ERR_CREATURE")
+	if d.races.has(line):
 		return _done("ERR_PATH_CHOSEN")
-	d.path = id
-	var mouth := str(Catalog.balance.diets[id].start)
-	if not d.owned.has(mouth):
-		d.owned.append(mouth)      # la bocca adatta è compresa nella scelta
-	for c: Dictionary in d.creatures:
+	_set_race(line, id)
+	for c: Dictionary in _forms(line):
 		var bp: Dictionary = Blueprint.on_path(c.blueprint, id)
 		if Blueprint.validate(bp, owned(), level()) == "":
 			c.blueprint = bp
@@ -288,6 +318,13 @@ func choose_path(id: String) -> Dictionary:
 			c.blueprint["diet"] = id
 		c.updated = Time.get_unix_time_from_system() * 1000.0
 	return _done()
+
+
+func _set_race(line: String, id: String) -> void:
+	d.races[line] = id
+	var mouth := str(Catalog.balance.diets[id].start)
+	if not d.owned.has(mouth):
+		d.owned.append(mouth)      # la bocca adatta è compresa nella scelta
 
 
 func find_creature(id: String) -> Dictionary:
@@ -300,22 +337,29 @@ func find_creature(id: String) -> Dictionary:
 func save_creature(raw: Dictionary, buy_missing: bool) -> Dictionary:
 	var bp := Blueprint.sanitize(raw)
 	bp["owner"] = d.id
-	if d.path != "":
-		bp["diet"] = d.path
+	var old := find_creature(bp.id)
+	if not old.is_empty():
+		bp["line"] = Progression.line_of(old)      # una forma non passa a un altro essere
+	var born := _forms(bp.line).is_empty()      # un essere nuovo: la razza con cui nasce resta la sua
+	bp["diet"] = d.races.get(bp.line, bp.diet)
 	var everything := owned()
 	for item in Blueprint.required_items(bp):
 		everything[item] = true
 	var error := Blueprint.validate(bp, everything, level())
 	if error != "":
 		return _done(error)
-	var old := find_creature(bp.id)
 	if old.is_empty() and not Progression.has_room(d.creatures, bp, level()):
 		return _done("ERR_SLOTS")
-	var missing := Blueprint.missing_items(bp, owned())
+	var have := owned()
+	if born:
+		have[str(Catalog.balance.diets[bp.diet].start)] = true
+	var missing := Blueprint.missing_items(bp, have)
 	if not missing.is_empty():
 		error = _buy(Array(missing)) if buy_missing else "ERR_BP_OWNED"
 		if error != "":
 			return _done(error)
+	if born:
+		_set_race(bp.line, bp.diet)
 	var now := Time.get_unix_time_from_system() * 1000.0
 	if old.is_empty():
 		d.creatures.append({"id": bp.id, "name": bp.name, "blueprint": bp, "created": now, "updated": now, "xp": 0, "seconds": 0, "best_mass": 0.0, "versions": 0})
@@ -340,15 +384,23 @@ func set_active(id: String) -> Dictionary:
 	return _done()
 
 
+## Elimina l'essere con tutte le sue forme: il posto torna libero. Uno deve restare.
 func delete_creature(id: String) -> Dictionary:
-	if find_creature(id).is_empty():
+	var c := find_creature(id)
+	if c.is_empty():
 		return _done("ERR_CREATURE")
-	var left: Array = d.creatures.filter(func(c: Dictionary) -> bool: return c.id != id)
-	if not left.any(func(c: Dictionary) -> bool: return int(c.blueprint.get("era", 0)) == 0):
-		return _done("ERR_LAST_CREATURE")      # senza un microrganismo non si potrebbe ricominciare
-	d.creatures = left
-	d.history.erase(id)
-	if d.active == id:
+	var line := Progression.line_of(c)
+	var gone := _forms(line)
+	if gone.size() == d.creatures.size():
+		return _done("ERR_LAST_CREATURE")
+	d.creatures = d.creatures.filter(func(o: Dictionary) -> bool: return Progression.line_of(o) != line)
+	for o: Dictionary in gone:
+		d.history.erase(o.id)
+	d.races.erase(line)
+	for key: String in d.sizes.keys():
+		if key.begins_with(line + ":"):
+			d.sizes.erase(key)
+	if find_creature(d.active).is_empty():
 		d.active = d.creatures[0].id
 	return _done()
 
