@@ -68,6 +68,13 @@ var prefix := ""
 var keyboard := 0.0
 
 
+func until_panel(w: Control, id: String) -> void:
+	for i in 300:
+		if w.panel_id == id:
+			return
+		await get_tree().process_frame
+
+
 func snap(name: String, wait: float = 0.7) -> void:
 	await get_tree().create_timer(wait).timeout
 	if keyboard > 0.0:
@@ -325,11 +332,20 @@ func shot_world(arg: String) -> void:
 			w.close_panel()
 	if parts.has("editor"):
 		me.motion.pos = NetworkManager.server.sim.world.chambers[0]
-		await snap("world_chamber", 1.6)
-		w._act("interact")
+		w.controls.enabled = false      # il puntatore vero non deve portarla via
 		w.client.input_dir = Vector2.ZERO
+		await snap("world_chamber", 1.6)
+		me.motion.pos = NetworkManager.server.sim.world.chambers[0]
+		me.motion.vel = Vector2.ZERO
+		w._act("interact")
 		await snap("world_docking", 1.4)
-		await snap("world_editor", 3.0)
+		await until_panel(w, "chamber")
+		await snap("world_hub", 0.6)
+		w.open_panel("upgrades")
+		await snap("world_upgrades", 0.7)
+		w.close_panel()
+		w.open_editor(false)
+		await snap("world_editor", 1.6)
 		(w._panel_root as CreatureEditor)._finish("")
 		await get_tree().create_timer(0.6).timeout
 	if parts.has("death"):

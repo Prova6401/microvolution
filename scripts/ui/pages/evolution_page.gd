@@ -1,9 +1,10 @@
 extends MenuPage
-## Evoluzione: i potenziamenti comprati con il DNA e l'albero delle parti (ricerca, filtri, anteprima, sblocco permanente).
+## Evoluzione: l'albero delle parti (ricerca, filtri, anteprima, sblocco permanente) e i gradi dei potenziamenti, che si
+## comprano solo in partita nelle Camere Evolutive.
 
 static var selected := "flag_double"
 static var view := {}
-static var tab := "upgrades"
+static var tab := "tree"
 
 const UpgradesPage := preload("res://scripts/ui/pages/upgrades_page.gd")
 
@@ -14,7 +15,7 @@ var _detail: VBoxContainer
 func build() -> void:
 	tab = args.get("tab", tab)
 	args.erase("tab")
-	var tabs := Segmented.new([["upgrades", "UPG_TITLE", "dna"], ["tree", "EVO_TREE", "evolution"]], tab, true)
+	var tabs := Segmented.new([["tree", "EVO_TREE", "evolution"], ["upgrades", "UPG_TITLE", "dna"]], tab, true)
 	tabs.selected.connect(func(t: String) -> void:
 		tab = t
 		rebuild())

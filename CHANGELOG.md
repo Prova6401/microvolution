@@ -1,11 +1,16 @@
 # Registro delle modifiche
 
 ## 0.7.0 — 28/12/2026
-- **Tre razze.** Alla prima partita si sceglie il percorso evolutivo, una volta sola per account: Erbivoro (cresce il doppio, solo piante), Onnivoro (via di mezzo, mangia di tutto), Carnivoro (attacco doppio, sempre; cresce la metà, solo carne). Prima di confermare si leggono pregi e difetti di ognuna. Chi aveva già un account sceglie al primo avvio della 0.7.
+- **Tre esseri per account.** Tre posti, ognuno con un nome della specie e una razza sua; il nome dell'account resta uno solo. Livello, DNA, parti e potenziamenti sono in comune.
+- **Tre razze.** Quando nasce un essere si sceglie il suo percorso evolutivo, per sempre: Erbivoro (cresce il doppio, solo piante), Onnivoro (via di mezzo, mangia di tutto), Carnivoro (attacco doppio, sempre; cresce la metà, solo carne). Prima di confermare si leggono pregi e difetti di ognuna. Un essere creato prima della 0.7 sceglie la prima volta che lo si usa.
 - **Attacco e vita in numeri.** Ogni creatura mostra vita e attacco sopra la barra. Si parte da un attacco di 1 circa e si arriva a oltre 1.000; la vita cresce in proporzione. Anche un piccolo può ferire un gigante.
 - **Si attacca quando si preme.** Il morso automatico è spento (si può riaccendere in Impostazioni → Comandi). Tenendo premuto l'anello si riempie: al rilascio parte un colpo potente. La risposta al tasto è immediata anche online.
 - **Nove tipi di attacco**, decisi da bocche e armi: morso, beccata, stretta, risucchio, trafittura, taglio, frustata, scossa, veleno. Hanno portata, ritmo ed effetti diversi.
-- **Potenziamenti senza fine.** Attacco, vita, corazza, velocità, vista, bocca ed energia si migliorano con il DNA. Ogni grado costa più del precedente; il limite è il livello dell'account, che ora arriva a 1.000. Dal menu Evoluzione o dalla pausa.
+- **Potenziamenti senza fine, un poco per volta.** Attacco, vita, corazza, velocità, vista, bocca ed energia si migliorano con il DNA. Attacco e vita salgono del 2% a grado: +100% al grado 50, +200% al 100. I primi gradi costano da 6 a 32 DNA. Il limite è il livello dell'account, che ora arriva a 1.000.
+- **Ci si potenzia solo nelle Camere Evolutive**, durante la partita. Dal menu principale si vedono i gradi, senza comprarli.
+- **La Camera più vicina è sempre indicata** da una freccia con la distanza; diventa verde, "Puoi potenziarti", quando bastano DNA e livello. Le Camere sono il 40-50% in più e si comincia sempre vicino a una.
+- **Filamenti di DNA** lungo la strada di chi esplora, circa uno al minuto. A chi sta fermo non arrivano.
+- Gli abitanti dei mondi avanzati sono più forti in proporzione ai nuovi potenziamenti.
 - **Campo visivo.** All'inizio si vede solo ciò che è vicino, il resto è buio. Occhi, sensi e potenziamenti lo allargano. Chi non si vede non viene nemmeno trasmesso.
 - **Grandezza vera** accanto ai punti: da 0,1 µm a 30 metri, attraverso 52 specie con cinque gradi ciascuna.
 - 19 parti nuove nell'albero evolutivo.
@@ -13,7 +18,7 @@
 - DNA più facile da ottenere, dal 30 al 35% in più.
 - Le piante ricrescono in fretta attorno agli erbivori, che non hanno prede.
 - Corretto: la cornice della minimappa era spostata rispetto alla mappa.
-- Protocollo di rete 8: non si incontra con la 0.6.
+- Protocollo di rete 9: per giocare insieme serve questa versione, anche rispetto alle prime copie della 0.7.
 
 ## 0.6.1 — 27/12/2026
 - **iPhone e dati mobili.** Chi gioca con i dati del telefono entra nelle partite aperte da una rete di casa, e può ospitarle: prima quasi tutte le reti cellulari facevano fallire il collegamento. I due giochi cercano da soli un passaggio diretto (qualche secondo in più all'ingresso).

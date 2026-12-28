@@ -191,9 +191,14 @@ func spawn_point(party: String = "") -> Vector2:
 	var a := _anchor()
 	var reach := bubble(a.z)
 	var fear := 900.0 * world.view
+	var near := Catalog.num("world/home_near") * world.view
 	for i in 20:
 		var p := _around(Vector2(a.x, a.y), 0.0 if players == 0 else reach * 0.3, reach * (0.3 if players == 0 else 0.7), 40.0)
+		var home := world.chambers[world.nearest_chamber(p)]
+		if i % 2 == 0:      # metà dei tentativi accanto alla Camera Evolutiva più vicina: chi comincia la trova subito
+			p = world.resolve(home + (p - home).normalized() * (world.chamber_r + rng.randf_range(0.35, 0.7) * near), 40.0)
 		var score := _welcoming(p) * 700.0 * world.view
+		score += (1.0 - smoothstep(near, near * 2.5, p.distance_to(home))) * 900.0 * world.view
 		for c: SimCreature in creatures.values():
 			if c.mass > float(rules.start) * 1.6:
 				var d := c.pos().distance_to(p)

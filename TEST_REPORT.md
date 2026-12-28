@@ -22,13 +22,15 @@ Per una modifica fatta dopo quelle prove (il conteggio delle pressioni veloci sp
 
 **Vita e attacco** (`tests/duel.tscn`): secondi per abbattere un avversario premendo di continuo, senza che si difenda.
 
-| Mondo | Vita | Attacco (carnivoro) | Pari taglia | Sei volte più grande | Con potenziamenti al grado 30: vita, attacco |
-|---|---|---|---|---|---|
-| Goccia | 16 | 3,7 (7,3) | 3,4 (1,3) | 10,3 (4,8) | 55, 12 (25) |
-| Acque basse | 93 | 25 (50) | 2,6 (2,0) | 8,6 (5,1) | 317, 86 (172) |
-| Costa | 265 | 67 (134) | 6,0 (3,1) | 16,1 (6,7) | 902, 227 (454) |
-| Barriera | 617 | 102 (204) | 8,2 (3,7) | 19,5 (9,0) | 2.097, 346 (693) |
-| Oceano | 1.018 | 184 (367) | 8,5 (4,5) | 21,2 (11,3) | 3.463, 624 (1.248) |
+| Mondo | Vita | Attacco (carnivoro) | Pari taglia | Sei volte più grande | Al grado 20: vita, attacco, pari taglia | Al grado 50: vita, attacco, pari taglia |
+|---|---|---|---|---|---|---|
+| Goccia | 16 | 3,7 (7,3) | 3,5 (1,3) | 6,1 (2,8) | 23, 5,1 (10), 1,4 (1,3) | 32, 7,3 (15), 1,3 (1,3) |
+| Acque basse | 93 | 25 (50) | 2,6 (2,0) | 8,6 (4,2) | 130, 35 (71), 2,0 (1,3) | 186, 50 (101), 2,0 (0,6) |
+| Costa | 265 | 67 (134) | 5,3 (2,3) | 11,8 (6,0) | 371, 94 (187), 3,0 (2,3) | 530, 134 (267), 2,3 (2,3) |
+| Barriera | 617 | 102 (204) | 5,2 (3,0) | 13,5 (7,5) | 863, 143 (285), 4,5 (2,2) | 1.233, 204 (407), 3,0 (1,5) |
+| Oceano | 1.018 | 184 (367) | 5,9 (3,0) | 14,0 (6,6) | 1.426, 257 (514), 4,5 (2,0) | 2.037, 367 (734), 3,0 (1,4) |
+
+**DNA trovato** (`tests/growth.tscn`, giocatore automatico, 10 minuti, quattro partite): 3.716 in tutto senza i filamenti, 4.417 con i filamenti (+19%). Il giocatore automatico non li cerca apposta. Le singole partite variano molto: in una su quattro con i filamenti ne ha trovato di meno.
 
 **Crescita delle razze** (`tests/growth.tscn`, giocatore automatico, primo mondo, 10 minuti, due mari diversi): erbivoro 497 e 487 punti, onnivoro 472 e 413, carnivoro 370 e 316. L'erbivoro arriva a 300 in 6 minuti, l'onnivoro in 8 o 9, il carnivoro in 8 o 10. Il rapporto ×2, ×1, ×0,5 vale per ogni boccone; nel tempo le distanze si accorciano, perché chi è più grande consuma di più e il carnivoro caccia meglio. Nella costa, in 5 minuti e in due mari, partendo da 2.500: erbivoro 4.192 e 5.141, onnivoro 4.938 e 3.447, carnivoro 3.222 e 3.486. In un mare l'onnivoro ha superato l'erbivoro. Sono poche partite, e il giocatore automatico non è una persona.
 

@@ -42,6 +42,10 @@ func tick() -> void:
 	for i in mini(3, _due.size()):
 		open_next()
 	_regrow()
+	if _sim.tick_count % 20 == 0:
+		for c: SimCreature in _sim._people:
+			if c.alive and not c.docked:
+				_strand(c)
 	if _sim.tick_count % int(Catalog.num("world/browse_ticks")) == 0:
 		for c: SimCreature in _sim._people:
 			if c.alive and float(c.stats.diet.meat) < 0.3:
@@ -250,6 +254,32 @@ func _sprout(c: SimCreature) -> void:
 			break
 	for i in _sim.rng.randi_range(2, 4) if type != "" else 0:
 		_drop(p + Vector2(_sim.rng.randfn(), _sim.rng.randfn()) * 58.0 * _sim.world.view, type)
+
+
+## Un filamento di DNA ogni tanto, appena oltre ciò che si vede e sulla strada di chi gioca. Solo a chi si muove: aspettare
+## fermi non serve.
+func _strand(c: SimCreature) -> void:
+	if _density <= 0.0:
+		return
+	var w: Dictionary = Catalog.balance.world
+	if c.strand_at < 0.0:
+		c.strand_at = _sim.time + float(w.strand_first_s)
+		c.strand_from = c.pos()
+	if _sim.time < c.strand_at:
+		return
+	var sight := _sim.world.view_half(c.mass) * minf(c.stats.field(), 1.0)
+	if c.strand_from.distance_to(c.pos()) < sight * 1.2:
+		return
+	var ahead := c.motion.vel.angle() if c.motion.vel.length() > 20.0 else _sim.rng.randf() * TAU
+	var p := c.pos() + Vector2.from_angle(ahead + _sim.rng.randfn() * 0.6) * sight * _sim.rng.randf_range(1.15, 1.6)
+	if not _sim.world.within(p, 300.0) or not _sim.world.is_open(p, 40.0):
+		return
+	var along := Vector2.from_angle(_sim.rng.randf() * TAU)
+	var n := int(w.strand_size) + _sim.world.stage
+	for i in n:
+		_drop(p + (along * (i - (n - 1) * 0.5) * 52.0 + along.orthogonal() * sin(i * 1.7) * 20.0) * _sim.world.view, "helix")
+	c.strand_at = _sim.time + float(w.strand_every_s) * _sim.rng.randf_range(0.75, 1.25)
+	c.strand_from = c.pos()
 
 
 ## Un appezzamento per volta: se manca qualcosa rispunta una chiazza, dove nessuno la vede nascere.

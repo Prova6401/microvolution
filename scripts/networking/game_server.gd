@@ -413,7 +413,9 @@ func _request(s: Session, msg: Dictionary) -> void:
 						_change_stage(s, s.morph)
 				else:
 					_event(s, {"t": "error", "error": str(got.get("error", "ERR_CREATURE"))})
-		"upgrade":      # potenziamenti comprati a partita in corso: valgono subito
+		"upgrade":      # potenziamenti comprati in una Camera Evolutiva: valgono subito
+			if c == null or not c.docked:
+				return
 			var got: Dictionary = await bridge.fetch_creature(s.account, str(s.blueprint.get("id", "")), msg)
 			if got.get("ok", false) and s.creature == c and c != null and c.alive:
 				s.level = int(got.get("level", s.level))

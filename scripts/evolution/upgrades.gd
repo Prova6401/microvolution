@@ -21,6 +21,14 @@ static func cost(n: int) -> int:
 	return roundi(float(u.cost_base) * n * pow(float(u.cost_growth), n - 1))
 
 
+## C'è almeno un grado alla portata, per DNA e per livello?
+static func ready(have: Dictionary, level: int, dna: int) -> bool:
+	for t in TRACKS:
+		if affordable(int(have.get(t, 0)), mini(level, int(have.get(t, 0)) + 1), dna) > 0:
+			return true
+	return false
+
+
 ## Quanti gradi si possono comprare con questo DNA partendo da from, senza superare il livello.
 static func affordable(from: int, level: int, dna: int) -> int:
 	var n := 0
@@ -30,10 +38,10 @@ static func affordable(from: int, level: int, dna: int) -> int:
 	return n
 
 
-## Moltiplicatore dato da un grado.
+## Moltiplicatore dato da un grado. Attacco e vita salgono sempre dello stesso passo: +100% al grado 50.
 static func gain(track: String, n: int) -> float:
 	var t: Dictionary = Catalog.balance.upgrades.tracks[track]
-	return 1.0 + float(t.k) * (float(n) if t.curve == "line" else log(1.0 + n))
+	return 1.0 + float(t.k) * (float(n) if t.curve == "line" else log(1.0 + n / float(Catalog.balance.upgrades.soft)))
 
 
 ## Gradi ripuliti: solo numeri interi possibili per quel livello.

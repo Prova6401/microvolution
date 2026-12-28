@@ -86,6 +86,8 @@ var ascend_at := -1.0       ## istante della metamorfosi; >= 0 mentre è in cors
 
 var brain: AiBrain
 var soul: Population.Soul     ## il suo posto nel mondo, se ne ha uno: ci torna quando nessuno lo guarda
+var strand_at := -1.0        ## quando gli spetta il prossimo filamento di DNA (solo giocatori)
+var strand_from := Vector2.INF
 var landed := -100.0        ## quando è entrato nel mondo (solo giocatori)
 var far := false            ## lontano da ogni giocatore: simulazione ridotta
 var girth := 0.0            ## raggio che racchiude tutto il corpo, aggiornato a ogni tick

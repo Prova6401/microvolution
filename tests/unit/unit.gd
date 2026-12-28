@@ -1414,6 +1414,49 @@ func t_evolution_chamber() -> bool:
 	return true
 
 
+## I potenziamenti rendono poco per volta: il doppio di attacco e vita arriva al grado 50, e i primi cinque quasi non si notano.
+func t_upgrade_pace() -> bool:
+	for t: String in ["attack", "health"]:
+		ok("%s: doppio al grado 50, triplo al 100" % t, is_equal_approx(Upgrades.gain(t, 50), 2.0) and is_equal_approx(Upgrades.gain(t, 100), 3.0), [Upgrades.gain(t, 50), Upgrades.gain(t, 100)])
+	for t in Upgrades.TRACKS:
+		ok("%s: cinque gradi danno al massimo il 10%%" % t, Upgrades.gain(t, 5) < 1.101 and Upgrades.gain(t, 5) > 1.03, Upgrades.gain(t, 5))
+	ok("i primi gradi costano poco", range(1, 6).all(func(n: int) -> bool: return Upgrades.cost(n) < 40))
+	ok("c'è qualcosa da comprare solo se bastano DNA e livello", Upgrades.ready({}, 1, 6) and not Upgrades.ready({}, 1, 5) and not Upgrades.ready({"attack": 1, "health": 1, "armor": 1, "speed": 1, "sight": 1, "feeding": 1, "energy": 1}, 1, 9999))
+	return true
+
+
+## Chi entra in un mondo ha una Camera Evolutiva vicina, e per strada trova DNA.
+func t_chamber_and_dna_near() -> bool:
+	for stage in Catalog.stages.size():
+		var sim := SimWorld.new({"seed": 40 + stage, "stage": stage, "bots": 6, "fauna": 20, "events": false})
+		var far := 0.0
+		for i in 12:
+			var p := sim.spawn_point()
+			far = maxf(far, p.distance_to(sim.world.chambers[sim.world.nearest_chamber(p)]) / (Catalog.num("world/home_near") * sim.world.view))
+		ok("stadio %d: si comincia vicino a una Camera" % stage, far < 1.6, far)
+		sim.dispose()
+	var sim := _sim({"stage": 0})
+	var c := sim.add_player("a", "A", Blueprint.sanitize(Blueprint.default_creature("A")), 5)
+	c.protect_until = INF
+	var helix := Catalog.food_ids.find("helix")
+	var count := func() -> int:
+		var n := 0
+		for id in sim.foods.ids_near(c.pos(), 6000.0):
+			n += int(sim.foods.type[id] == helix)
+		return n
+	sim.pastures._density = maxf(sim.pastures._density, 0.001)
+	var before: int = count.call()
+	_run(sim, 30.0)
+	ok("fermi non arriva DNA in regalo", count.call() <= before + 1, [before, count.call()])
+	var had: int = count.call()
+	var to := sim.world.resolve(c.pos() + Vector2.from_angle((-c.pos()).angle()) * sim.world.view_half(c.mass) * 1.6, 60.0)
+	c.motion.pos = to
+	_run(sim, 6.0)
+	ok("esplorando compare un filamento di DNA", count.call() >= had + 2, [had, count.call()])
+	sim.dispose()
+	return true
+
+
 func t_ecosystem_stability() -> bool:
 	var sim := _sim({"bots": 20, "fauna": 30, "seed": 3})
 	var p := sim.add_player("a", "A", Blueprint.default_creature("A"), 1)

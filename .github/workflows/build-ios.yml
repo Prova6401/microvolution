@@ -47,8 +47,8 @@ jobs:
           mkdir -p "$WORK" "$WORK/export" "$WORK/artifacts"
           BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
           PREFIX="Godot_v${GODOT_VERSION}-stable"
-          curl -fL --retry 3 "$BASE/${PREFIX}_macos.universal.zip" -o "$WORK/godot.zip"
-          curl -fL --retry 3 "$BASE/${PREFIX}_export_templates.tpz" -o "$WORK/templates.tpz"
+          curl -fsSL -C - --retry 6 --retry-delay 5 --retry-all-errors --speed-limit 50000 --speed-time 20 "$BASE/${PREFIX}_macos.universal.zip" -o "$WORK/godot.zip"
+          curl -fsSL -C - --retry 6 --retry-delay 5 --retry-all-errors --speed-limit 50000 --speed-time 20 "$BASE/${PREFIX}_export_templates.tpz" -o "$WORK/templates.tpz"
           printf '%s  %s\n' "$GODOT_EDITOR_SHA256" "$WORK/godot.zip" | shasum -a 256 -c -
           printf '%s  %s\n' "$GODOT_TEMPLATES_SHA256" "$WORK/templates.tpz" | shasum -a 256 -c -
           ditto -x -k "$WORK/godot.zip" "$WORK/editor"

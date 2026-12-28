@@ -44,7 +44,6 @@ static func pause(screen: Control) -> Control:
 		if NetworkManager.is_shared():
 			g.add_child(tile("PLAY_WHO", "friends", func() -> void: screen.open_panel("party")))
 		g.add_child(tile("SET_ACT_MAP", "map", func() -> void: screen.open_panel("map")))
-		g.add_child(tile("UPG_TITLE", "dna", func() -> void: screen.open_panel("upgrades")))
 		g.add_child(tile("NAV_MISSIONS", "missions", func() -> void: screen.open_panel("missions")))
 		g.add_child(tile("NAV_SETTINGS", "settings", func() -> void: screen.open_panel("settings")))
 		g.add_child(tile("TOUCH_EDIT", "drag", screen.edit_touch))
@@ -66,13 +65,26 @@ static func pause(screen: Control) -> Control:
 	v.add_child(UI.button("RESUME", "play", "primary", screen.close_panel))
 	if NetworkManager.is_shared():
 		v.add_child(UI.button("PLAY_WHO", "friends", "normal", func() -> void: screen.open_panel("party")))
-	v.add_child(UI.button("UPG_TITLE", "dna", "normal", func() -> void: screen.open_panel("upgrades")))
 	v.add_child(UI.button("NAV_MISSIONS", "missions", "normal", func() -> void: screen.open_panel("missions")))
 	v.add_child(UI.button("NAV_SETTINGS", "settings", "normal", func() -> void: screen.open_panel("settings")))
 	if screen.back_to_editor():
 		v.add_child(UI.button("BACK_EDITOR", "pencil", "normal", screen.leave))
 	else:
 		v.add_child(UI.button("LEAVE_MATCH", "exit", "danger", quit))
+	return v
+
+
+## Dentro una Camera Evolutiva: cambiare il corpo o potenziarsi, poi si torna in acqua.
+static func chamber(screen: Control) -> Control:
+	var v := UI.vbox(UI.S3 if UI.touch() else UI.S4)
+	v.add_child(UI.hbox(UI.S3, [UI.icon("chamber", 34, UI.ACCENT), UI.expand(UI.label("MAP_CHAMBER", "title")), MenuPage.dna_label(AccountManager.dna())]))
+	v.add_child(UI.label("CHAMBER_SAFE", "small", UI.MUTED, true))
+	var rich := Upgrades.ready(AccountManager.upgrades(), AccountManager.level(), AccountManager.dna())
+	var g := UI.grid(2, UI.S3)
+	g.add_child(tile("UPG_TITLE", "dna", func() -> void: screen.open_panel("upgrades"), "primary" if rich else "normal"))
+	g.add_child(tile("CHAMBER_BODY", "evolution", func() -> void: screen.open_editor(false), "normal"))
+	v.add_child(g)
+	v.add_child(UI.button("CHAMBER_LEAVE", "exit", "normal", screen.close_panel))
 	return v
 
 

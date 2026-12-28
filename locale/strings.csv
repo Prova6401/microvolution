@@ -230,6 +230,9 @@ CAT_PATTERN,Motivi,Patterns
 CAT_PROPULSION,Propulsione,Propulsion
 CAT_SENSORY,Sensi,Senses
 CAT_SUPPORT,Metabolismo,Metabolism
+CHAMBER_BODY,Cambia il corpo,Change your body
+CHAMBER_LEAVE,Torna in acqua,Back to the water
+CHAMBER_SAFE,Qui dentro nessuno ti può toccare e la vita si ricarica.,"Nobody can touch you in here, and your life refills."
 CHANGE,Cambia,Change
 CLAIM,Riscuoti,Claim
 CLAIMED,Premio riscosso,Reward claimed
@@ -599,6 +602,7 @@ GO_ONLINE,Passa online,Go online
 GRAD_LONG,Lungo il corpo,Along body
 GRAD_NONE,Nessuna,None
 GRAD_RADIAL,Dal centro,From center
+GUIDE_UPGRADE,Puoi potenziarti,Upgrade available
 HISTORY,Storia evolutiva,Evolutionary history
 HISTORY_OPEN,Apri nell'editor,Open in the editor
 HISTORY_TEXT,Apri una generazione passata per riportarla in vita nell'editor.,Open a past generation to bring it back in the editor.
@@ -1105,8 +1109,8 @@ PRIZE_PLACE,%dº posto,Place #%d
 PRIZE_WIN,Vittoria!,Victory!
 PROMPT_CHAMBER,Entra nella Camera Evolutiva,Enter the Evolution Chamber
 PROMPT_CHAMBER_T,Camera evolutiva,Evolution Chamber
-PROMPT_DOCKED,Apri l'editor,Open the editor
-PROMPT_DOCKED_T,Evolvi,Evolve
+PROMPT_DOCKED,Apri la Camera Evolutiva,Open the Evolution Chamber
+PROMPT_DOCKED_T,Evolvi o potenziati,Evolve or upgrade
 PROMPT_DOCKING,Attivazione %d%%: resta nella camera,Activating %d%%: stay inside
 PROMPT_DOCKING_T,Resta qui: %d%%,Stay here: %d%%
 PSTAT_ALGAE_EATEN,Alghe mangiate,Algae eaten
@@ -1435,9 +1439,9 @@ TUTS_CHARGE_D_TOUCH,"Tieni premuto il tasto rosso finché l'anello è pieno, poi
 TUTS_EAT,Mangia,Eat
 TUTS_EAT_D,Passa sopra il cibo indicato per assorbirlo: aumenta la massa e ricarica l'energia.,Swim over the marked food to absorb it: it adds mass and restores energy.
 TUTS_END,Ora tocca a te,Your turn now
-TUTS_END_D,"Esplora i biomi, completa le missioni e potenzia la tua creatura con il DNA: dal menu Evoluzione, o dalla pausa mentre giochi. Puoi continuare questa partita.","Explore the biomes, complete missions and upgrade your creature with DNA: from the Evolution menu, or from the pause menu while you play. You can keep playing this match."
+TUTS_END_D,"Esplora i biomi, completa le missioni e raccogli DNA. Per potenziarti segui la freccia: porta sempre alla Camera Evolutiva più vicina. Puoi continuare questa partita.","Explore the biomes, complete missions and gather DNA. To upgrade, follow the arrow: it always leads to the nearest Evolution Chamber. You can keep playing this match."
 TUTS_EVOLVE,Evolvi,Evolve
-TUTS_EVOLVE_D,"Modifica la creatura e conferma l'evoluzione, oppure esci quando vuoi.","Change your creature and confirm the evolution, or leave whenever you like."
+TUTS_EVOLVE_D,"Potenziati con il DNA o cambia il corpo, poi torna in acqua.","Upgrade with DNA or change your body, then go back to the water."
 TUTS_GROW,Cresci,Grow
 TUTS_GROW_D,Continua a mangiare fino a massa 15.,Keep eating until you reach mass 15.
 TUTS_MOVE,Nuota,Swim
@@ -1469,7 +1473,9 @@ UPG_FEEDING_D,Ogni boccone ti fa crescere di più,Every bite makes you grow more
 UPG_GRADE,Grado %d,Grade %d
 UPG_HEALTH,Vita,Life
 UPG_HEALTH_D,"Punti vita, a parità di grandezza","Life points, at the same size"
-UPG_INTRO,"Ogni parte migliora con il DNA, senza un tetto. Ogni grado costa più del precedente e vale per tutte le tue creature, in ogni mondo. Il grado massimo è il livello del tuo account.","Every part improves with DNA, with no ceiling. Each grade costs more than the last and applies to all your creatures, in every world. The highest grade is your account level."
+UPG_INTRO,"Ogni parte migliora con il DNA, un poco per volta e senza un tetto: attacco e vita raddoppiano al grado 50. Vale per tutte le tue creature, in ogni mondo. Il grado massimo è il livello del tuo account.","Every part improves with DNA, a little at a time and with no ceiling: attack and life double at grade 50. It applies to all your creatures, in every world. The highest grade is your account level."
+UPG_MENU,"I potenziamenti si comprano solo durante la partita, nelle Camere Evolutive: la freccia porta sempre alla più vicina.","Upgrades are bought only during a match, inside Evolution Chambers: the arrow always leads to the nearest one."
+UPG_NEXT,Prossimo grado: %s DNA,Next grade: %s DNA
 UPG_SIGHT,Vista,Sight
 UPG_SIGHT_D,Occhi e sensi: allarga il campo visivo,Eyes and senses: widens your field of view
 UPG_SPEED,Velocità,Speed

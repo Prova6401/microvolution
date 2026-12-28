@@ -24,7 +24,7 @@ export const PATHS = Object.keys(balance.diets);
 export const upgradeCost = (n) => Math.round(balance.upgrades.cost_base * n * Math.pow(balance.upgrades.cost_growth, n - 1));
 export function upgradeGain(track, n) {
   const t = balance.upgrades.tracks[track];
-  return 1 + t.k * (t.curve === 'line' ? n : Math.log(1 + n));
+  return 1 + t.k * (t.curve === 'line' ? n : Math.log(1 + n / balance.upgrades.soft));
 }
 
 // La stessa creatura sul percorso evolutivo scelto (Blueprint.on_path).

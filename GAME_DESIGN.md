@@ -4,7 +4,7 @@
 Scegliere una razza, mangiare, crescere, combattere o fuggire, entrare in una Camera Evolutiva, modificare la creatura, potenziarla con il DNA, ripartire. DNA, livello e taglia restano tra una partita e l'altra; morendo si perde una parte della taglia.
 
 ## Percorso evolutivo (`diets` in `data/balance.json`)
-Si sceglie una volta per account e vale per tutte le creature.
+Un account ha tre posti: tre esseri, ognuno con il suo nome e la sua razza, scelta alla nascita e definitiva. Le forme dello stesso essere nei vari mondi hanno la stessa razza. Livello, DNA, parti e potenziamenti sono dell'account.
 
 | | Erbivoro | Onnivoro | Carnivoro |
 |---|---|---|---|
@@ -18,7 +18,12 @@ L'erbivoro può uccidere un carnivoro ma non se ne nutre. In cambio le piante ri
 Vita e attacco crescono con la massa (`power_exponent`), con le parti e con i potenziamenti. Il tipo di attacco lo decidono bocca e armi: morso, beccata, stretta, risucchio, trafittura, taglio, frustata, scossa, veleno; ognuno ha portata, angolo, ritmo ed effetti suoi. Una pressione è un colpo. Tenendo premuto almeno 0,4 secondi il rilascio dà un colpo potente, fino a 2,6 volte il danno dopo 1,1 secondi, che costa energia. Un colpo non toglie mai più di una parte della vita di una persona (`max_hit_player`). Durata degli scontri: `tests/duel.tscn`.
 
 ## Potenziamenti permanenti (`upgrades` in `data/balance.json`)
-Attacco, vita, corazza, velocità, vista, bocca, energia. Nessun tetto, tranne il livello dell'account. Attacco, vita e corazza crescono in linea retta; gli altri rallentano, perché velocità e vista infinite romperebbero il gioco.
+Attacco, vita, corazza, velocità, vista, bocca, energia. Nessun tetto, tranne il livello dell'account. Attacco e vita crescono del 2% a grado, la corazza dell'1%, sempre in linea retta: il doppio arriva al grado 50. Gli altri rallentano, perché velocità e vista infinite romperebbero il gioco. Cinque gradi danno al massimo il 10%, così potenziarsi serve sempre e non rende banali gli scontri. Gli abitanti di ogni mondo hanno gradi propri (`wild`).
+
+Si comprano solo in partita, dentro una Camera Evolutiva: entrandoci si sceglie tra potenziarsi e cambiare il corpo. Una freccia indica sempre la Camera più vicina (`_guide_chamber`) e chi comincia nasce vicino a una (`home_near`).
+
+## DNA per strada (`strand_*` in `data/balance.json`)
+Circa ogni minuto, a chi si sposta compare un filamento di DNA appena oltre ciò che vede, nella direzione in cui va: tre eliche nella goccia, una in più per ogni mondo.
 
 ## Campo visivo (`sight` in `data/balance.json`)
 Attorno alla creatura si vede un cerchio, oltre è buio. Lo allargano occhi, sensi e potenziamento della vista. Il server manda solo ciò che sta dentro il cerchio o che i sensi percepiscono.
@@ -32,7 +37,7 @@ Attorno alla creatura si vede un cerchio, oltre è buio. Lo allargano occhi, sen
 | Per passare: sfide | 2 | 4 | 5 | 6 | — |
 | Taglia che resta morendo | 60% | 75% | 75% | 75% | 50% |
 | Raggio della mappa | 16.000 | 40.000 | 60.000 | 80.000 | 110.000 |
-| Camere Evolutive | 30 | 140 | 210 | 290 | 430 |
+| Camere Evolutive | 45 | 200 | 300 | 410 | 600 |
 | Massa mostrata / simulata | 1 | 3 | 18 | 72 | 250 |
 | Ambienti | Acque luminose, Foresta di alghe, Barriera corallina, Distesa di sedimenti, Bocche idrotermali, Abisso | Laguna di sabbia, Radici di mangrovia, Estuario, Prateria di posidonia | Scogliera, Estuario, Prateria di posidonia, Bosco di laminarie | Giardino di coralli, Bosco di gorgonie, Bosco di laminarie, Scarpata profonda, Mare dei sargassi | Mare aperto, Monte sommerso, Acque gelide, Scarpata profonda, Mare dei sargassi |
 

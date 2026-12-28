@@ -634,6 +634,19 @@ func _slow(alive: bool, time: float) -> void:
 	if _waypoint != Vector2.INF and _waypoint.distance_to(client.render_pos) < 220.0 * client.world.view:
 		_set_waypoint(Vector2.INF)
 	_guide_event()
+	_guide_chamber(alive and ch < 0 and not _docked)
+
+
+## La Camera Evolutiva più vicina è sempre indicata: è il solo posto dove ci si evolve e ci si potenzia durante la partita.
+func _guide_chamber(on: bool) -> void:
+	overlay.guides = overlay.guides.filter(func(g: Dictionary) -> bool: return not g.get("home", false))
+	if not on or overlay.guides.any(func(g: Dictionary) -> bool: return g.icon == "chamber"):
+		return
+	var i := client.world.nearest_chamber(client.render_pos)
+	if i < 0:
+		return
+	var rich := Upgrades.ready(AccountManager.upgrades(), AccountManager.level(), AccountManager.dna())
+	overlay.guides.push_front({"p": client.world.chambers[i], "icon": "chamber", "color": UI.DNA if rich else UI.ACCENT, "text": tr("GUIDE_UPGRADE" if rich else "MAP_CHAMBER"), "always": true, "home": true})
 
 
 ## Dove andare per l'evento mostrato in alto: prossimo anello, pesce d'oro o centro dell'area.
@@ -725,7 +738,7 @@ func _act(id: String) -> void:
 			_hud.toggle_board()
 		"interact":
 			if _docked:
-				open_editor(false)
+				open_panel("chamber")
 			elif client.world.chamber_at(client.render_pos) >= 0 and _dock_start < 0.0:
 				client.request({"r": "dock"})
 
@@ -754,7 +767,8 @@ func open_panel(id: String) -> void:
 			(page as MenuPage).args = {"done": func() -> void:
 				if client.phase == GameClient.Phase.PLAYING:
 					client.request({"r": "upgrade", "creature": _body_now()})}
-			_open("upgrades", page, 1160, true, 0.9)
+			_open("upgrades", page, 1160, true, 0.72)
+		"chamber": _open("chamber", WorldPanels.chamber(self), 640)
 		"map": _open("map", WorldPanels.map(client, creatures, overlay, _waypoint, _pick_on_map, close_panel), 900 if not UI.touch() else 1400, true, 0.94)
 		"party":
 			_people_key = _people()
@@ -842,12 +856,17 @@ func _open(id: String, content: Control, width: float, dismissable: bool = true,
 	UI.appear(p)
 	AudioManager.ui("open")
 	SceneManager._focus_first.call_deferred(content.get_instance_id())
-	_freeze(id not in ["death", "error"])
+	_freeze(id not in ["death", "error", "chamber", "upgrades"])
 
 
 func close_panel() -> void:
 	if panel_id in ["", "death", "error"]:
 		return
+	if panel_id == "upgrades":      # si aprono solo dentro una Camera Evolutiva: chiudendoli si torna lì
+		open_panel("chamber")
+		return
+	if panel_id == "chamber":
+		client.request({"r": "undock"})
 	if _panel_root:
 		_panel_root.queue_free()
 		_panel_root = null
@@ -1226,7 +1245,7 @@ func _on_event(e: Dictionary) -> void:
 		"docked":
 			_dock_start = -1.0
 			_docked = true
-			open_editor(false)
+			open_panel("chamber")
 		"undocked":
 			_docked = false
 		"ping":

@@ -157,6 +157,10 @@ func click(text: String, seconds: float = 6.0) -> bool:
 		b = find(text)
 	# Con altre finestre aperte il fuoco o il puntatore vero possono intromettersi a metà clic: solo in quel caso si ripete.
 	for attempt in 3:
+		if not is_instance_valid(b):      # la pagina si è ricostruita nel frattempo
+			b = find(text)
+			if b == null:
+				break
 		var got := [false]
 		var mark := func() -> void: got[0] = true
 		b.pressed.connect(mark, CONNECT_ONE_SHOT)
@@ -417,10 +421,24 @@ func run_match() -> bool:
 		if str(e.t) in ["dock_begin", "dock_cancel", "docked", "error"]:
 			seen.append([e.t, e.get("error", ""), roundi(me().motion.pos.distance_to(c.world.chambers[0])), snappedf(NetworkManager.server.sim.time - me().last_combat, 0.1)]))
 	await key(KEY_F)
-	check("camera evolutiva: attivazione e attracco", await until(func() -> bool: return w.panel_id == "editor", 8.0), [seen, me().dock_progress, w._dock_start, w.panel_id, w.controls.enabled])
+	check("camera evolutiva: attivazione e attracco", await until(func() -> bool: return w.panel_id == "chamber", 8.0), [seen, me().dock_progress, w._dock_start, w.panel_id, w.controls.enabled])
 	check("creatura intoccabile in attracco", me().docked)
 
-	# Evoluzione in partita.
+	# Potenziamento ed evoluzione in partita: solo qui dentro.
+	if w.panel_id == "chamber":
+		await pause(0.4)
+		await snap("chamber")
+		var had: Dictionary = me().upgrades.duplicate()
+		await click("UPG_TITLE")
+		await until(func() -> bool: return w.panel_id == "upgrades", 3.0)
+		await pause(0.4)
+		var price := Upgrades.cost(1)
+		await click(tr("UPG_BUY") % LocalizationManager.number(price))
+		check("potenziamento comprato nella Camera, valido subito", await until(func() -> bool: return me().upgrades != had and me().upgrades == AccountManager.upgrades(), 5.0), [had, me().upgrades, AccountManager.upgrades()])
+		await key(KEY_ESCAPE)
+		check("dai potenziamenti si torna alla Camera", await until(func() -> bool: return w.panel_id == "chamber", 3.0) and me().docked, w.panel_id)
+		await click("CHAMBER_BODY")
+		await until(func() -> bool: return w.panel_id == "editor", 3.0)
 	if w.panel_id == "editor":
 		await pause(0.5)
 		ed = w._panel_root
@@ -572,15 +590,10 @@ func run_veteran() -> bool:
 	await pause(0.6)
 	check("tre posti pieni", find("SLOT_FREE") == null)
 	await snap("slots")
-	SceneManager.go("menu", {"page": "evolution"})
+	SceneManager.go("menu", {"page": "evolution", "tab": "upgrades"})
 	await pause(0.8)
-	var before := AccountManager.dna()
-	var buy := find(tr("UPG_BUY") % LocalizationManager.number(Upgrades.cost(1)))
-	check("pagina dei potenziamenti", buy != null)
-	if buy:
-		await mouse(buy.get_global_rect().get_center(), true)
-		await mouse(buy.get_global_rect().get_center(), false)
-		check("un potenziamento comprato con un clic", await until(func() -> bool: return AccountManager.upgrades().values() == [1] and AccountManager.dna() == before - Upgrades.cost(1), 3.0), AccountManager.upgrades())
+	check("i gradi si vedono anche dal menu", SceneManager.current.page.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text in ["UPG_MENU", tr("UPG_MENU")]))
+	check("ma dal menu non si comprano", find(tr("UPG_BUY") % LocalizationManager.number(Upgrades.cost(1))) == null)
 	return true
 
 
