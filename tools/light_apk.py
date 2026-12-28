@@ -15,7 +15,7 @@ try:
     shutil.copytree(ROOT, copy, ignore=lambda d, names: [n for n in names if os.path.samefile(d, ROOT) and n in top])
     def shrink(path):
         new = path + ".new" + os.path.splitext(path)[1]
-        opts = ["-vf", "scale=1280:-2", "-c:v", "libtheora", "-q:v", "5", "-c:a", "copy"] if path.endswith(".ogv") else ["-c:a", "libvorbis", "-q:a", "0"]
+        opts = ["-vf", "scale=1280:-2", "-c:v", "libtheora", "-q:v", "4", "-c:a", "copy"] if path.endswith(".ogv") else ["-c:a", "libvorbis", "-q:a", "0"]
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, *opts, new], check=True)
         if os.path.getsize(new) < os.path.getsize(path): os.replace(new, path)
         else: os.remove(new)
