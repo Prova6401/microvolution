@@ -14,7 +14,7 @@ Versione 0.8.0, 28/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui
 | Stesso mondo su Windows e nel browser (`tests/worlds.py`) | 25 impronte su 25 |
 | Installer Windows: installazione in una cartella a parte, avvio, disinstallazione | nessun errore, nessun file rimasto |
 | Partita aperta con tre giochi e il motore finale (`friends_flow.py --open --release`) | superata |
-| Pacchetti Mac (universale, firmato ad hoc), Linux e Android (`versionCode` 12, stessa firma della 0.7) | controllati come file, mai avviati |
+| Pacchetti Mac (universale, firmato ad hoc), Linux, Android (`versionCode` 12, stessa firma della 0.7) e iOS (ARM64, senza firma) | controllati come file, mai avviati |
 | Versione per il browser (motore Chromium, schermo 844×390): primo avvio, nome, razza, partita | superata |
 | Fotogrammi al secondo, qualità alta, 0.7 → 0.8 (una misura ciascuno) | barriera 207 → 185, oceano 214 → 202 |
 | Passo di simulazione in un minuto, 0.7 → 0.8 (limite 50 ms) | goccia 4,4 → 3,8 ms, picco 19; oceano 5,5 → 6,8 ms, picco 29 |
