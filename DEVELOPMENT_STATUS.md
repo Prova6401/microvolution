@@ -1,10 +1,11 @@
 # Stato dello sviluppo
 
-Versione 0.7.0 (28/12/2026). Giocabile da soli, con chiunque prema "Gioca" e tra amici, in cinque mondi.
+Versione 0.8.0 (28/12/2026). Giocabile da soli, con chiunque prema "Gioca" e tra amici, in cinque mondi.
 
 Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto Supabase dal 26/12/2026.
 
 ## Completato e provato
+- **Genetica (0.8):** 48 caratteri permanenti, scelta nella metamorfosi, recupero delle scelte per i profili della 0.7, pagina Genoma, indicatori, mutazioni visibili, ambiente, carcasse, nutrienti, filtrazione, fotosintesi, concorrenti con un genoma. Dettagli, valori e misure in [GENETIC_EVOLUTION_UPDATE_REPORT.md](GENETIC_EVOLUTION_UPDATE_REPORT.md).
 - Razze, attacco e vita in numeri, colpo potente, potenziamenti legati al livello, campo visivo, grandezza vera, skin (prove unitarie, `play_flow -- first_run` e `match`, immagini guardate su schermo da telefono e da PC).
 - Primo avvio, editor, partita contro il computer, evoluzione in partita, morte e rientro, missioni, salvataggi: prove automatiche che usano la vera interfaccia.
 - Cinque mondi: passaggio dall'uno all'altro con cambio di corpo obbligatorio, caccia, mappa, morte e rientro, partenza diretta da un mondo già raggiunto (`play_flow -- sea`).
@@ -28,14 +29,15 @@ Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto 
 ## Non ancora provato
 - Il collegamento da una rete mobile vera e il permesso "Rete locale" su un iPhone vero.
 - Due telefoni tutti e due sui dati mobili: serve il punto di appoggio.
-- La 0.7 su un telefono vero: tutte le prove a tocco sono simulate su questo PC.
+- La 0.8 su un telefono vero: tutte le prove a tocco sono simulate su questo PC.
 - `/play` su un iPhone vero e con Safari.
 - Il punto di appoggio su Cloudflare: provato solo in locale, non ancora pubblicato.
 - Partita aperta o tra amici tra due case diverse, tramite Internet; UPnP su un router reale; modalità Rivali con più persone.
 - Prestazioni e passaggio tra i mondi su un telefono; proposta d'acquisto su un telefono vero.
 - Telefono e PC nella stessa partita.
 - Audio dalle casse e controller reali.
-- `backend/sql/postgres_001_init.sql` e i Dockerfile.
+- `backend/sql/postgres_001_init.sql`, `postgres_003_genetics.sql` e i Dockerfile.
+- La funzione `mv_acc_save` aggiornata, sul progetto Supabase vero: provata solo con la copia locale (`tests/cloud_mock.py`).
 
 - **APK e app Mac**: creati e controllati come file (firma, architetture, contenuto), mai avviati su un telefono o un Mac.
 
@@ -43,6 +45,7 @@ Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto 
 - Versione online vera (server sempre acceso e database): su richiesta, dopo la beta tra amici.
 
 ## Da fare
+- Eseguire `backend/sql/supabase_accounts.sql` sul progetto Supabase: fino ad allora i salvataggi della 0.8 funzionano, ma il servizio non controlla i caratteri genetici.
 - Ottimizzare l'invio degli aggiornamenti con 16 giocatori. Il resto è in [ROADMAP.md](ROADMAP.md).
 
 ## Blocchi esterni

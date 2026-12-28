@@ -18,6 +18,21 @@ var meal := 1.0                               ## resa del cibo (potenziamento de
 var sight := 0.0                              ## campo visivo guadagnato con i potenziamenti
 var grade := 1.0                              ## scala del mondo: attacco e vita seguono i punti mostrati
 var raised := false                           ## potenziamenti già applicati
+var bred := false                             ## caratteri genetici già applicati (vedi Genetics)
+var genes := PackedStringArray()              ## caratteri attivi in questo mondo
+var gene := {}                                ## effetti particolari dei caratteri: voce -> quanto
+var when := {}                                ## effetti con una condizione: statistica -> [[condizione, quanto], …]
+var needs := {}                                ## condizioni che i suoi caratteri tengono d'occhio
+var social := ""                              ## carattere che riconosce i compagni della stessa specie
+var prey := 0.0                               ## resa delle prede vive, in più o in meno
+var fixed := {}                               ## moltiplicatori genetici già dentro le statistiche, per i limiti comuni
+var taste := PackedFloat32Array()             ## resa di ogni alimento; vuoto = tutti uguali
+var swallow := 1.0                            ## rapporto di massa richiesto per inghiottire: sotto 1 bastano prede più grandi
+var swallow_guard := 1.0                      ## quanto è difficile inghiottirlo
+var strike_rest := 1.0                        ## pausa tra un colpo e l'altro
+var strike_cost := 1.0
+var sprint_cost := 1.0
+var filter_rate := 1.0                        ## particelle trattenute in un secondo
 var defense := 0.0
 var reflect := 0.0
 var vision := 1.0
@@ -88,6 +103,11 @@ static func heft(mass: float) -> float:
 func max_speed(mass: float) -> float:
 	var m: Dictionary = Catalog.balance.motion
 	return float(m.base_speed) * speed / pow(maxf(heft(mass), 1.0) / 10.0, float(m.speed_mass_exponent))
+
+
+## Prontezza nel cambiare andatura: chi è grande può anche andare forte, ma parte e si ferma più piano.
+func quickness(mass: float) -> float:
+	return accel / pow(maxf(heft(mass), 1.0) / 10.0, Catalog.num("motion/accel_mass_exponent"))
 
 
 func turn_rate(mass: float) -> float:

@@ -166,6 +166,35 @@ test('percorso evolutivo e potenziamenti', async (t) => {
     assert.equal((await u.post('/v1/creatures/delete', { id: left.creatures[1].id })).error, 'ERR_LAST_CREATURE');
   });
 
+  await t.test('i caratteri genetici: uno per passaggio, della razza giusta, nei mondi aperti, per sempre', async () => {
+    const u = await user('Genoma');
+    const me = async () => (await u.get('/v1/profile')).profile;
+    const pick = (line, step, trait) => u.post('/v1/creatures/genetics', { line, step, trait });
+    await u.post('/v1/creatures/save', { blueprint: { ...bp(), diet: 'herb' } });
+    const line = (await me()).creatures[0].blueprint.line;
+    assert.deepEqual((await me()).genetics, {});
+    assert.equal((await pick(line, 1, 'herb_algivore')).error, 'ERR_GENE_EARLY');
+    app.db.run("INSERT INTO stats VALUES (?, 'world', 3)", u.id);
+    assert.equal((await pick('__proto__', 1, 'herb_algivore')).error, 'ERR_CREATURE');
+    assert.equal((await pick(line, 1, 'carn_cannibal')).error, 'ERR_GENE');
+    assert.equal((await pick(line, 1, 'constructor')).error, 'ERR_GENE');
+    assert.equal((await pick(line, 2, 'herb_grazer')).error, 'ERR_GENE_ORDER');
+    assert.equal((await pick(line, '1', 'herb_algivore')).error, 'ERR_GENE');
+    assert.ok((await pick(line, 1, 'herb_algivore')).ok);
+    assert.equal((await pick(line, 1, 'herb_colonial')).error, 'ERR_GENE_CHOSEN');
+    for (const [step, id] of [[2, 'herb_grazer'], [3, 'herb_spined']]) assert.ok((await pick(line, step, id)).ok);
+    assert.equal((await pick(line, 4, 'herb_mega')).error, 'ERR_GENE_EARLY');
+    // Cambiare corpo non tocca il genoma, e il server di gioco lo riceve insieme alla creatura.
+    await u.post('/v1/creatures/save', { blueprint: { ...(await me()).creatures[0].blueprint, name: 'Altro' } });
+    assert.deepEqual((await me()).genetics, { [line]: { version: 1, traits: { 1: 'herb_algivore', 2: 'herb_grazer', 3: 'herb_spined' } } });
+    const c = (await me()).creatures[0];
+    // Un altro essere parte senza caratteri; eliminandone uno sparisce solo il suo genoma.
+    const second = bp();
+    await u.post('/v1/creatures/save', { blueprint: { ...second, line: second.id, diet: 'carn' } });
+    await u.post('/v1/creatures/delete', { id: c.id });
+    assert.deepEqual((await me()).genetics, {});
+  });
+
   await t.test('i potenziamenti costano sempre di più e non superano mai il livello', async () => {
     const u = await user('Forte');
     app.eco.record(u.id, 100_000_000, 'test', 'x', 'dono:' + u.id);

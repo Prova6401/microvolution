@@ -78,6 +78,37 @@ func upgrades() -> Dictionary:
 	return profile.get("upgrades", {})
 
 
+## Genoma di un essere, di solito quello in uso: {"1": carattere, …}.
+func genome(of_line: String = line()) -> Dictionary:
+	return profile.get("genetics", {}).get(of_line, {}).get("traits", {})
+
+
+## Mondo più avanzato per cui un essere ha già avuto un corpo.
+func stage_reached(of_line: String = line()) -> int:
+	var top := Genetics.listed(genome(of_line)).size()
+	for c: Dictionary in profile.get("creatures", []):
+		if Progression.line_of(c) == of_line:
+			top = maxi(top, int(c.blueprint.era))
+	return clampi(top, 0, Catalog.stages.size() - 1)
+
+
+## Caratteri che valgono per un corpo dell'account, nel mondo per cui è fatto. Per gli esseri altrui: nessuno.
+func traits_of(bp: Dictionary) -> PackedStringArray:
+	return Genetics.active(Genetics.listed(genome(str(bp.get("line", "")))), int(bp.get("era", 0)))
+
+
+## Statistiche di un corpo dell'account, caratteri compresi.
+func stats_of(bp: Dictionary) -> CreatureStats:
+	var st := StatsCalculator.compute(bp)
+	Genetics.apply(st, traits_of(bp), Genetics.STEPS)
+	return st
+
+
+## Caratteri che un essere deve ancora scegliere per vivere in un mondo, dal più antico.
+func missing_traits(stage: int, of_line: String = line()) -> PackedInt32Array:
+	return Genetics.missing(genome(of_line), stage)
+
+
 func dna() -> int:
 	return int(profile.get("dna", 0))
 
@@ -324,6 +355,10 @@ func upgrade(track: String, n: int = 1) -> Dictionary:
 
 func choose_race(of_line: String, id: String) -> Dictionary:
 	return _apply(local.choose_race(of_line, id) if local else await api.post("/v1/creatures/race", {"line": of_line, "race": id}))
+
+
+func choose_trait(of_line: String, step: int, id: String) -> Dictionary:
+	return _apply(local.choose_trait(of_line, step, id) if local else await api.post("/v1/creatures/genetics", {"line": of_line, "step": step, "trait": id}))
 
 
 func save_creature(bp: Dictionary, buy_missing: bool) -> Dictionary:

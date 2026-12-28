@@ -1,6 +1,6 @@
 // Regole di progressione e validazione. Funzioni pure, gemelle di scripts/evolution/progression.gd
 // e scripts/creatures/blueprint.gd: tests/rules_parity.py verifica che diano gli stessi risultati.
-import { balance, parts, looks, missions, stages } from './data.js';
+import { balance, parts, looks, missions, stages, genetics } from './data.js';
 
 const P = balance.progression;
 
@@ -29,6 +29,30 @@ export function upgradeGain(track, n) {
 
 // La stessa creatura sul percorso evolutivo scelto (Blueprint.on_path).
 export const onPath = (bp, path) => ({ ...bp, diet: path, parts: bp.parts.map((p) => (p.id === 'mouth_filter' ? { ...p, id: balance.diets[path].start } : p)) });
+
+// Caratteri genetici permanenti: gemelli di Genetics.clean, refuse e missing (scripts/evolution/genetics.gd).
+export const GENE_VERSION = 1;
+export const GENE_STEPS = 4;
+const trait = (id) => (typeof id === 'string' && Object.hasOwn(genetics.traits, id) ? genetics.traits[id] : null);
+export function cleanGenes(raw, diet, reached = GENE_STEPS) {
+  const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  const src = plain(raw) ? (Object.hasOwn(raw, 'traits') ? raw.traits : raw) : null;
+  const out = {};
+  if (!plain(src)) return out;
+  for (let step = 1; step <= Math.min(GENE_STEPS, reached); step++) {
+    const t = Object.hasOwn(src, String(step)) ? trait(src[step]) : null;
+    if (t && t.diet === diet && t.step === step) out[step] = src[step];
+  }
+  return out;
+}
+export function refuseGene(have, diet, step, id, reached) {
+  const t = trait(id);
+  if (!t || !Number.isInteger(step) || step < 1 || step > GENE_STEPS || t.step !== step || t.diet !== diet) return 'ERR_GENE';
+  if (step > reached) return 'ERR_GENE_EARLY';
+  if (Object.hasOwn(have, String(step))) return 'ERR_GENE_CHOSEN';
+  if (step > 1 && !Object.hasOwn(have, String(step - 1))) return 'ERR_GENE_ORDER';
+  return '';
+}
 
 export function itemInfo(item) {
   const own = (o, k) => (Object.hasOwn(o, k) ? o[k] : null);

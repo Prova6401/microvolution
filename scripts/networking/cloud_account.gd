@@ -192,6 +192,12 @@ static func contains(a: Dictionary, b: Dictionary) -> bool:
 	for l: Variant in (b.get("races") as Dictionary) if b.get("races") is Dictionary else {}:
 		if str(races.get(l, "")) != str(b.races[l]):
 			return false
+	var genetics: Dictionary = a.get("genetics") if a.get("genetics") is Dictionary else {}
+	for l: Variant in (b.get("genetics") as Dictionary) if b.get("genetics") is Dictionary else {}:
+		var mine: Variant = genetics.get(l, {}).get("traits", {})
+		for step: Variant in b.genetics[l].get("traits", {}):      # stesso passaggio, scelte diverse: decide il giocatore, mai un miscuglio
+			if mine is not Dictionary or str(mine.get(step, "")) != str(b.genetics[l].traits[step]):
+				return false
 	var got: Dictionary = a.get("upgrades") if a.get("upgrades") is Dictionary else {}
 	for t: Variant in (b.get("upgrades") as Dictionary) if b.get("upgrades") is Dictionary else {}:
 		if float(got.get(t, 0)) < float(b.upgrades[t]):
@@ -234,9 +240,22 @@ func keep_remote(backup: bool = true) -> bool:
 	return true
 
 
-## Scelta del giocatore: valgono i progressi di questo dispositivo.
+## Scelta del giocatore: valgono i progressi di questo dispositivo. I caratteri genetici già confermati in rete per lo
+## stesso essere restano quelli: sono permanenti, e cambiare dispositivo non è un modo per sceglierli di nuovo.
 func keep_device() -> bool:
+	if AccountManager.local and remote.get("doc") is Dictionary:
+		confirm_traits(AccountManager.local.d, remote.doc)
+		AccountManager.refresh()
 	return await push(true)
+
+
+static func confirm_traits(here: Dictionary, there: Dictionary) -> void:
+	for l: Variant in (there.get("genetics") as Dictionary) if there.get("genetics") is Dictionary else {}:
+		if here.races.has(l) and str(here.races[l]) == str(there.get("races", {}).get(l, "")):
+			var sure := Genetics.clean(there.genetics[l], str(here.races[l]))
+			if not sure.is_empty():
+				var mine: Dictionary = here.genetics.get(l, {}).get("traits", {})
+				here.genetics[l] = {"version": Genetics.VERSION, "traits": mine.merged(sure, true)}
 
 
 # --- accesso -----------------------------------------------------------------------------

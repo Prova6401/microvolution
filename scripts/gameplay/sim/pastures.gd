@@ -6,6 +6,7 @@ extends RefCounted
 var side := 900.0
 var plots := {}                         ## appezzamenti presenti: Vector2i -> {cap, next, spots}
 var _known := {}                        ## già visitati e lasciati: Vector2i -> [quanto restava, quando, ultimo potenziamento]
+var _broth := {}                        ## nutrienti degli appezzamenti lasciati diversi dal solito: Vector2i -> [quanti, quando]
 var _spots := {}                        ## Vector2i -> luoghi che ci cadono dentro
 var _due: Array[Vector2i] = []
 var _density := 0.0
@@ -130,6 +131,8 @@ func open_next() -> void:
 		last = float(was[2])
 		_known.erase(key)
 	var plot := {"cap": base + extra, "extra": extra, "next": _sim.time + rng.randf() * regrow / maxf((base + extra) / 3.5, 1.0), "spots": spots, "boost": last}
+	_dissolve(plot, mid, _broth.get(key, []))
+	_broth.erase(key)
 	plots[key] = plot
 	var left := roundi(base * share)
 	for i in 40:
@@ -299,9 +302,94 @@ func _regrow() -> void:
 		_clump(p, 4, true)
 
 
+# --- nutrienti disciolti ------------------------------------------------------------
+
+## Ogni appezzamento ha la sua concentrazione naturale: chi li assorbe li consuma, le carcasse decomposte li aumentano,
+## il tempo li riporta al valore di partenza. Esistono solo dove c'è qualcuno.
+func _dissolve(plot: Dictionary, mid: Vector2, was: Array) -> void:
+	var natural := WorldDef.biome_eco(_sim.world.biome_at(mid.limit_length(_sim.world.radius * 0.99)))[WorldDef.Eco.NUTRIENTS]
+	plot["rich"] = natural
+	plot["nut"] = natural
+	plot["nut_at"] = _sim.time
+	if not was.is_empty():
+		plot.nut = was[0]
+		plot.nut_at = was[1]
+
+
+func _settle(plot: Dictionary) -> void:
+	var back := 1.0 - exp(-(_sim.time - float(plot.nut_at)) / float(Catalog.genetics.nutrients.regrow_s))
+	plot.nut = lerpf(plot.nut, plot.rich, back)
+	plot.nut_at = _sim.time
+
+
+## Concentrazione qui, da 0 a 1 e poco oltre dove si è decomposto qualcosa di grosso.
+func nutrients(p: Vector2) -> float:
+	var plot: Variant = plots.get(plot_of(p))
+	if plot == null:
+		return 0.0
+	_settle(plot)
+	return plot.nut
+
+
+## Ne porta via una quantità; restituisce quanta ce n'era davvero.
+func drink(p: Vector2, amount: float) -> float:
+	var plot: Variant = plots.get(plot_of(p))
+	if plot == null:
+		return 0.0
+	var got := minf(amount, float(plot.nut))
+	plot.nut -= got
+	return got
+
+
+func enrich(p: Vector2, amount: float) -> void:
+	var plot: Variant = plots.get(plot_of(p))
+	if plot != null:
+		_settle(plot)
+		plot.nut = minf(float(plot.nut) + amount, maxf(float(Catalog.genetics.nutrients.cap), float(plot.nut)))
+
+
+# --- orientarsi ---------------------------------------------------------------------
+
+## Luogo naturale in cui ci si trova: un posto segnato sulla mappa o una Camera Evolutiva. INF se non ce n'è.
+func landmark(p: Vector2) -> Vector2:
+	var key := plot_of(p)
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			for h: Dictionary in _spots.get(key + Vector2i(x, y), []):
+				if p.distance_to(h.pos) < maxf(float(h.r), 260.0 * _sim.world.view) * 1.2:
+					return h.pos
+	var dock := _sim.world.chamber_at(p)
+	return _sim.world.chambers[dock] if dock >= 0 else Vector2.INF
+
+
+## Appezzamento con più piante entro una distanza (solo quelli aperti), INF se non ce n'è uno ricco.
+func greenest(p: Vector2, reach: float) -> Vector2:
+	var best := 5
+	var out := Vector2.INF
+	for key: Vector2i in plots:
+		if _gap(key, p) > reach:
+			continue
+		var n := 0
+		var sum := Vector2.ZERO
+		for y in _cells:
+			for x in _cells:
+				var list: Variant = _sim.foods.cells.get(Vector2i(key.x * _cells + x, key.y * _cells + y))
+				if list != null:
+					for id in (list as PackedInt32Array):
+						if Catalog.food_plant[_sim.foods.type[id]] == 1:
+							n += 1
+							sum += _sim.foods.pos[id]
+		if n > best:
+			best = n
+			out = sum / n
+	return out
+
+
 func _close(key: Vector2i) -> void:
 	var plot: Dictionary = plots[key]
 	_known[key] = [minf(count(key) / maxf(float(plot.cap), 1.0), 1.0), _sim.time, plot.boost]
+	if absf(float(plot.nut) - float(plot.rich)) > 0.05:
+		_broth[key] = [plot.nut, _sim.time]
 	plots.erase(key)
 	for y in _cells:
 		for x in _cells:

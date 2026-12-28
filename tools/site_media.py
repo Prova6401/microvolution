@@ -54,8 +54,8 @@ def swim():
 
 with ThreadPoolExecutor(6) as ex:
     list(ex.map(creature, PICK))
-    list(ex.map(scene, glob.glob(src("amb_*.png")) + glob.glob(src("editor_*.png"))))
-swim()
+    list(ex.map(scene, glob.glob(src("amb_*.png")) + glob.glob(src("editor_*.png")) + glob.glob(src("geni_*.png"))))
+if glob.glob(src("nuoto_*.png")): swim()
 preview()
 clips = [f for f in (src("partita_0.avi"), src("partita_3.avi"), src("partita_4.avi")) if os.path.exists(f)]
 if clips:      # tre mondi, nove secondi l'uno

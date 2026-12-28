@@ -45,7 +45,7 @@ func read(raw: Variant) -> bool:
 	d.dna = int(d.dna)
 	d.xp = int(d.xp)
 	d.name = Blueprint.clean_name(str(d.get("name", "Cell"))).left(16)
-	d.merge({"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0, "active": "", "history": {}, "sizes": {}, "races": {}, "upgrades": {}})
+	d.merge({"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0, "active": "", "history": {}, "sizes": {}, "races": {}, "upgrades": {}, "genetics": {}})
 	d.upgrades = Upgrades.clean(d.upgrades, level())
 	for c: Dictionary in d.creatures:
 		c.blueprint = Blueprint.sanitize(c.blueprint)
@@ -72,6 +72,12 @@ func _sort_lives() -> void:
 		races[active] = d.path
 	d.erase("path")
 	d.races = races
+	var genetics := {}      # un genoma per ogni essere che ha scelto la razza; ciò che non torna si scarta, il resto non si tocca
+	for k: Variant in (d.genetics as Dictionary) if d.get("genetics") is Dictionary else {}:
+		var genome := Genetics.clean(d.genetics[k], str(races.get(k, "")))
+		if not genome.is_empty():
+			genetics[k] = {"version": Genetics.VERSION, "traits": genome}
+	d.genetics = genetics
 	var sizes := {}
 	for k: Variant in (d.sizes as Dictionary) if d.sizes is Dictionary else {}:
 		var key := str(k) if str(k).contains(":") else "%s:%s" % [active, k]
@@ -138,7 +144,7 @@ static func fresh(player_name: String) -> LocalAccount:
 
 func _begin(player_name: String) -> void:
 	d = {"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "name": player_name, "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0,
-		"xp": 0, "dna": 0, "active": "", "owned": Array(Catalog.starter_items()), "creatures": [], "stats": {}, "progress": {}, "ledger": [], "commits": [], "matches": [], "history": {}, "sizes": {}, "races": {}, "upgrades": {}}
+		"xp": 0, "dna": 0, "active": "", "owned": Array(Catalog.starter_items()), "creatures": [], "stats": {}, "progress": {}, "ledger": [], "commits": [], "matches": [], "history": {}, "sizes": {}, "races": {}, "upgrades": {}, "genetics": {}}
 	record(int(Catalog.num("economy/starting_dna")), "grant", "signup", "signup:" + d.id)
 
 
@@ -231,7 +237,7 @@ func profile() -> Dictionary:
 		if e.type == "discovery":
 			found.append(e.reason)
 	return {"id": d.id, "name": d.name, "avatar": d.avatar, "guest": true, "local": true, "friend_code": "", "created": d.created, "xp": d.xp, "level": level(), "dna": d.dna, "active": d.active,
-		"privacy": {}, "owned": d.owned.duplicate(), "creatures": d.creatures.duplicate(true), "missions": missions, "achievements": ach, "stats": d.stats.duplicate(), "sizes": d.sizes.duplicate(), "discovered": found, "races": d.races.duplicate(), "upgrades": d.upgrades.duplicate()}
+		"privacy": {}, "owned": d.owned.duplicate(), "creatures": d.creatures.duplicate(true), "missions": missions, "achievements": ach, "stats": d.stats.duplicate(), "sizes": d.sizes.duplicate(), "discovered": found, "races": d.races.duplicate(), "upgrades": d.upgrades.duplicate(), "genetics": d.genetics.duplicate(true)}
 
 
 ## Taglia mostrata della vita in corso dell'essere in uso in un mondo, da cui riparte la volta dopo.
@@ -320,6 +326,26 @@ func choose_race(line: String, id: String) -> Dictionary:
 	return _done()
 
 
+## Mondo più avanzato aperto a questo profilo.
+func reached() -> int:
+	return clampi(maxi(int(d.stats.get("world", 0.0)), 1 if float(d.stats.get("ascensions", 0.0)) >= 1.0 else 0), 0, Catalog.stages.size() - 1)
+
+
+## Carattere genetico di un essere per un passaggio: uno solo, della sua razza, nell'ordine, e per sempre.
+func choose_trait(line: String, step: int, id: String) -> Dictionary:
+	if _forms(line).is_empty():
+		return _done("ERR_CREATURE")
+	if not d.races.has(line):
+		return _done("ERR_RACE_FIRST")
+	var have: Dictionary = d.genetics.get(line, {}).get("traits", {})
+	var error := Genetics.refuse(have, str(d.races[line]), step, id, reached())
+	if error != "":
+		return _done(error)
+	have[str(step)] = id
+	d.genetics[line] = {"version": Genetics.VERSION, "traits": have}
+	return _done()
+
+
 func _set_race(line: String, id: String) -> void:
 	d.races[line] = id
 	var mouth := str(Catalog.balance.diets[id].start)
@@ -397,6 +423,7 @@ func delete_creature(id: String) -> Dictionary:
 	for o: Dictionary in gone:
 		d.history.erase(o.id)
 	d.races.erase(line)
+	d.genetics.erase(line)
 	for key: String in d.sizes.keys():
 		if key.begins_with(line + ":"):
 			d.sizes.erase(key)

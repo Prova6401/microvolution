@@ -178,6 +178,49 @@ void creaturelle(int k, vec2 q, float t, float ph, inout vec3 c, inout float d, 
 	}
 }
 
+// Dal numero 38: carne decomposta, fitoplancton, alghe basse, neve marina.
+void sostanze(int k, vec2 q, float t, float ph, inout vec3 c, inout float d, inout float inner, inout float halo, inout bool solid) {
+	float r = length(q), a = atan(q.y, q.x);
+	if (k == 38) {                      // brandello con una costola, macchiato e coperto di puntini
+		solid = true;
+		d = r - 0.56 - 0.12 * sin(a * 3.0 + ph) - 0.07 * sin(a * 7.0 - ph) - 0.03 * sin(a * 13.0);
+		inner = 0.35 + 0.35 * sin(q.x * 7.0 + ph) * sin(q.y * 8.0);
+		c = mix(c, vec3(0.42, 0.5, 0.3), 0.6 * smoothstep(0.1, 0.5, sin(q.x * 5.0 + ph * 2.0) * sin(q.y * 4.6 - ph)));
+		for (int i = 0; i < 3; i++) {
+			float x = -0.28 + 0.28 * float(i);
+			float rib = seg(q, vec2(x - 0.06, -0.4), vec2(x + 0.06, 0.4)) - 0.05;
+			c = mix(c, vec3(0.93, 0.9, 0.78), smoothstep(0.03, -0.01, rib));
+			inner = mix(inner, 0.7, smoothstep(0.03, -0.01, rib));
+		}
+		d = min(d, length(q - vec2(0.72 * cos(t * 0.6 + ph), 0.72 * sin(t * 0.6 + ph))) - 0.05);
+	} else if (k == 39) {               // nuvoletta di cellule verdi, trasparenti
+		for (int i = 0; i < 8; i++) {
+			float f = float(i);
+			vec2 o = 0.62 * sqrt((f + 0.5) / 8.0) * vec2(cos(f * 2.4 + ph), sin(f * 2.4 + ph)) + 0.05 * vec2(sin(t + f), cos(t * 0.9 + f * 2.0));
+			float rr = 0.15 + 0.05 * mod(f, 3.0);
+			float e = length(q - o) - rr;
+			if (e < d) { d = e; inner = 0.2 + 0.9 * smoothstep(rr * 0.5, 0.0, length(q - o)) + 0.5 * smoothstep(0.04, 0.0, abs(e + 0.03)); }
+		}
+		halo = 0.45;
+	} else if (k == 40) {               // tappeto di alghe basse: cuscinetto di fili corti
+		solid = true;
+		float base = max(abs(q.x) - 0.78, abs(q.y - 0.5) - 0.16);
+		d = base;
+		inner = 0.1;
+		for (int i = 0; i < 9; i++) {
+			float f = float(i) - 4.0;
+			float top = 0.75 - 0.07 * abs(f) + 0.12 * fract(f * 0.37 + ph);
+			float e = seg(q, vec2(f * 0.17, 0.45), vec2(f * 0.21 + 0.06 * sin(t * 1.3 + f + ph), 0.45 - top)) - 0.075;
+			if (e < d) { d = e; inner = 0.25 + 0.6 * clamp((0.45 - q.y) / 0.9, 0.0, 1.0); }
+		}
+	} else {                            // neve marina: fiocco sfilacciato
+		float arm = pow(0.5 + 0.5 * cos(a * 7.0 + 1.6 * sin(r * 6.0 + ph)), 2.0);
+		d = r - 0.26 - 0.4 * arm - 0.05 * sin(a * 17.0 + ph);
+		inner = 0.75 * smoothstep(0.4, 0.0, r) + 0.3 * sin(q.x * 15.0 + ph) * sin(q.y * 13.0);
+		halo = 0.3;
+	}
+}
+
 // Dal numero 32: potenziamenti. Una bolla di vetro col suo simbolo, sempre dritta.
 vec4 boost(int k, vec2 q, float t, float ph, vec3 c) {
 	float r = length(q), a = atan(q.y, q.x), s = 1.0;
@@ -228,7 +271,9 @@ void vertex() {
 	else if (k == 17 || k == 27 || k == 28 || k == 29) turn = ph + 0.35 * sin(TIME * 0.8 + ph); // chi nuota guarda avanti
 	else if (k == 26) turn = 0.35 * sin(TIME * 0.6 + ph);                                   // medusa: campana in alto
 	else if (k >= 18 && k <= 25) turn = ph + 0.12 * sin(TIME * 0.5 + ph);                   // chi sta sul fondo quasi non si muove
-	if (k >= 32) turn = 0.0;
+	else if (k == 40) turn = (data.y - 0.5) * 0.7;                                          // alghe basse: attaccate al fondo
+	else if (k == 38) turn = ph + 0.12 * sin(TIME * 0.4 + ph);                              // carne decomposta: pesa
+	if (k >= 32 && k < 38) turn = 0.0;
 	VERTEX = rot(turn) * VERTEX * (1.0 + (k >= 8 ? 0.02 : 0.06) * sin(TIME * 2.0 + ph));
 	VERTEX *= data.z * grow;
 }
@@ -341,6 +386,8 @@ void fragment() {
 			if (e < d) { d = e; inner = 0.25 + smoothstep(0.17, 0.02, length(p - o + 0.06)) * 1.1 + 0.4 * smoothstep(-0.07, 0.0, e); }
 		}
 		halo = 0.6;
+	} else if (k >= 38) {
+		sostanze(k, p, TIME, ph, c, d, inner, halo, solid);
 	} else if (k >= 14) {
 		creaturelle(k, p, TIME, ph, c, d, inner, halo, solid);
 	} else {                            // elica di DNA
@@ -365,5 +412,5 @@ void fragment() {
 	} else {
 		COLOR = vec4(mix(c * 1.15 + 0.1, col + spec, body), max(body * 0.94, h) * tint.a);
 	}
-	if (k >= 32) COLOR = boost(k, p, TIME, ph, tint.rgb);
+	if (k >= 32 && k < 38) COLOR = boost(k, p, TIME, ph, tint.rgb);
 }

@@ -142,6 +142,8 @@ func _wake(e: Dictionary, who: SimCreature) -> void:
 		if def.has(pair[0]):
 			for i in int(def[pair[1]]):
 				_sim.add_food(_sim.scatter(p, Vector2(rng.randfn(), rng.randfn()) * float(e.r) * float(def.get("tight", 0.45)), 12.0), def[pair[0]])
+	if def.has("carcass"):
+		_sim.carcasses.fall(p, float(e.r), int(def.carcass))
 	for i in int(def.get("boosts", 0)):
 		_sim.add_boost(_sim.scatter(p, Vector2(rng.randfn(), rng.randfn()) * float(e.r) * 0.42, 30.0))
 	match type:

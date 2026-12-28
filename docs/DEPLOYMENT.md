@@ -10,6 +10,6 @@ Rimandato: nella beta le partite sono ospitate dai giocatori e non richiedono se
 Copie di sicurezza: il volume `db` contiene account ed economia. Client e server devono avere la stessa versione di protocollo.
 
 ## Supabase (rubrica, account, classifiche)
-Nell'editor SQL del progetto eseguire in ordine, una volta: `backend/sql/supabase_rooms.sql`, `supabase_accounts.sql`, `supabase_play.sql`, `supabase_friends.sql`. Sul progetto attuale sono già attivi. Si possono rieseguire senza perdere dati; l'editor avvisa di "operazioni distruttive" per le cancellazioni scritte dentro le funzioni. Dopo ogni modifica: `python tests/cloud_abuse.py`.
+Nell'editor SQL del progetto eseguire in ordine, una volta: `backend/sql/supabase_rooms.sql`, `supabase_accounts.sql`, `supabase_play.sql`, `supabase_friends.sql`. Sul progetto attuale sono già attivi, ma `supabase_accounts.sql` è cambiato con la 0.8 (genoma nel profilo) e **la versione nuova non è ancora stata eseguita lì**: finché non lo si fa il gioco salva lo stesso, senza il controllo sul genoma. Si possono rieseguire senza perdere dati; l'editor avvisa di "operazioni distruttive" per le cancellazioni scritte dentro le funzioni. Dopo ogni modifica: `python tests/cloud_abuse.py`.
 
 Con il piano gratuito Supabase mette in pausa i progetti senza attività per una settimana: i dati restano, ma va riattivato dal pannello. Nel frattempo il gioco funziona da soli.

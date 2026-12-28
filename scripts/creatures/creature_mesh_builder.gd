@@ -32,12 +32,13 @@ var _ang := 0.0
 var _extra := 0.0
 
 
-static func build(d: Dictionary, shape: BodyShape, detail: float = 1.0) -> ArrayMesh:
+## genes: caratteri genetici attivi; aggiungono segni propri senza toccare il progetto.
+static func build(d: Dictionary, shape: BodyShape, detail: float = 1.0, genes: PackedStringArray = []) -> ArrayMesh:
 	var b := CreatureMeshBuilder.new()
-	return b._run(d, shape, detail)
+	return b._run(d, shape, detail, genes)
 
 
-func _run(d: Dictionary, shape: BodyShape, detail: float) -> ArrayMesh:
+func _run(d: Dictionary, shape: BodyShape, detail: float, genes: PackedStringArray) -> ArrayMesh:
 	_shape = shape
 	_detail = detail
 	for key: String in d.colors:
@@ -46,14 +47,17 @@ func _run(d: Dictionary, shape: BodyShape, detail: float) -> ArrayMesh:
 	parts.sort_custom(func(a: PartInstance, b: PartInstance) -> bool:
 		return a.def.layer * 10 + a.depth * 11 < b.def.layer * 10 + b.depth * 11)
 	_aura()
+	GeneLooks.draw(self, genes, true)
 	var body_done := false
 	for inst in parts:
 		if not body_done and inst.def.layer * 10 + inst.depth * 11 > 0:
 			_body()
+			GeneLooks.draw(self, genes, false)
 			body_done = true
 		_part(inst)
 	if not body_done:
 		_body()
+		GeneLooks.draw(self, genes, false)
 
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)

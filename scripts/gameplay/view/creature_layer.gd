@@ -54,6 +54,7 @@ func _known(id: int) -> void:
 		bodies[id] = b
 	b.entity = e
 	b.version = e.version
+	b.view.genes = e.genes
 	b.view.set_blueprint(e.blueprint)
 
 
@@ -103,6 +104,8 @@ func update(delta: float, view_rect: Rect2, time: float) -> void:
 		var target := 1.0
 		if e.flags & SimCreature.Flag.PROTECTED:
 			target = 0.72 + 0.2 * sin(time * 9.0)
+		elif e.signs & Biology.Sign.HIDDEN:      # mimetico: si confonde un poco, ma resta sempre visibile
+			target = 0.78
 		b.fade = lerpf(b.fade, target, 1.0 - exp(-8.0 * delta))
 		b.on_screen = view_rect.grow(b.radius * 3.5).has_point(e.pos)
 		b.view.visible = b.on_screen

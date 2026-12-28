@@ -47,6 +47,7 @@ func _init(m: EditorModel) -> void:
 
 
 func _rebuild() -> void:
+	view.genes = AccountManager.traits_of(model.bp)
 	view.set_blueprint(model.bp, model.shape)
 	_insts = Blueprint.expand(model.bp)
 	if _drag == "":

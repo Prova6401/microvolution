@@ -26,6 +26,9 @@ def expected():
     keys |= {"BPSHAPE_" + k for k in ("SPINDLE", "DROP", "ORB", "WORM", "MANTA", "HOURGLASS", "BEAN", "CLUB", "TADPOLE", "LARVA", "LANCELET", "BULKY", "EELET", "HERRING", "BREAM", "PUFFER", "PIKE", "TUNA", "EEL", "SHIELD", "PLACODERM", "LAMPREY", "LOBEFIN", "BOXFISH", "TUNNY", "SHARK", "BLUESHARK", "SUNFISH", "GROUPER")}
     keys |= {p + s["id"].upper() + e for s in d("stages")["list"] for p, e in (("STAGE_", ""), ("STAGE_", "_D"))} | {p + s["id"].upper() + e for s in d("stages")["list"][1:] for p, e in (("ASCEND_", ""), ("ASCEND_", "_D"), ("ASCEND_TO_", ""), ("ASCEND_TO_", "_D"))}
     keys |= {"NEED_" + n["id"].upper() for s in d("stages")["list"] for n in s["needs"]}
+    gen = d("genetics")
+    keys |= {"GENE_" + k.upper() + s for k in gen["traits"] for s in ("", "_D", "_P")} | {"GFX_" + k.upper() for k in gen["effects"]} | {"GIF_" + k.upper() for k in gen["conditions"]}
+    keys |= {"ROLE_" + t["role"].upper() + s for t in gen["traits"].values() for s in ("", "_D")} | {"SYN_" + s["id"].upper() for s in gen["synergies"]}
     keys |= {"MCAT_" + m["cat"].upper() for m in d("missions").values()} | {"PRESENCE_" + k for k in ("ONLINE", "OFFLINE", "PARTY", "GAME", "EDITOR", "MATCHMAKING")} | {"PRIV_" + k for k in ("HIDDEN", "NO_INVITES", "NO_REQUESTS", "NO_JOIN")}
     keys |= {"PSTAT_" + k for k in "FOOD_EATEN KILLS MAX_MASS BEST_LIFE_S SURVIVAL_S DISTANCE EVOLUTIONS SPECIES_CREATED PARTS_UNLOCKED ZONES_FOUND EVENTS_JOINED PARTY_XP XP ALGAE_EATEN".split()}
     for f in glob.glob(os.path.join(ROOT, "scripts", "**", "*.gd"), recursive=True):

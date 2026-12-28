@@ -3,6 +3,8 @@ extends Control
 ## Schermata di gioco: collega sessione di rete, resa del mondo, comandi e interfaccia.
 ## Args: {play:{stage}} | {online, prefs} | {friends:{code, coop, biome}} | {offline:{...}} | {sandbox, blueprint, back} ; tutorial
 
+const TIPS := 16                        ## consigli TIP_1…TIP_16 mostrati durante il caricamento
+
 var client: GameClient
 var controls := PlayerControls.new()
 var overlay := WorldOverlay.new()
@@ -41,6 +43,7 @@ var _sandbox_box: Control
 
 var _cam := Vector2.ZERO
 var _zoom := 1.0
+var _light := -1.0                      ## luce nel punto in cui ci si trova, riletta cinque volte al secondo
 var _sight := 0.5                      ## campo visivo, come parte di mezzo schermo
 var _dark_now := 0.0
 var _shake := 0.0
@@ -150,7 +153,12 @@ func _show_loading() -> void:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l)
 	if SettingsManager.read("show_tips"):
-		var tip := UI.label("TIP_%d" % (randi() % 10 + 1), "body", UI.MUTED, true)
+		# Chi ha già un carattere genetico riceve spesso un consiglio che lo riguarda.
+		var genes := AccountManager.traits_of(bp)
+		var tip := UI.label("TIP_%d" % (randi() % TIPS + 1), "body", UI.MUTED, true)
+		if not genes.is_empty() and randf() < 0.5:
+			var one := genes[randi() % genes.size()]
+			tip = GeneView.plain("%s: %s" % [Genetics.title(one), Genetics.play(one)], "body", UI.MUTED)
 		tip.custom_minimum_size.x = 520
 		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(tip)
@@ -214,6 +222,12 @@ func _still() -> Texture2D:
 func _failed(error: String) -> void:
 	if _leaving:
 		return
+	if error == "ERR_GENES_MISSING":      # partite in cui si entra senza passare dalla scelta: la si fa adesso, poi si riprova
+		var body := AccountManager.creature(str(_args.get("blueprint", AccountManager.active_creature().get("blueprint", {})).get("id", "")))
+		var to := maxi(int((body if not body.is_empty() else AccountManager.active_creature()).get("blueprint", {}).get("era", 0)), int((_args.get("play", _args.get("friends", _args.get("offline", {}))) as Dictionary).get("stage", 0)))
+		if to > 0 and not AccountManager.missing_traits(to).is_empty():
+			SceneManager.go("genes", {"stage": to, "then": _args})
+			return
 	controls.enabled = false
 	if _loading:
 		_loading.queue_free()
@@ -310,6 +324,9 @@ func _build() -> void:
 	_ready_world = true
 	if client.morph >= 0:
 		_begin_swell(0.5)      # metamorfosi lasciata a metà: si riprende dall'editor
+	get_tree().create_timer(6.0).timeout.connect(func() -> void:
+		if is_inside_tree() and client:
+			_hint_genes())
 	if _args.get("tutorial", false):
 		_tutorial = Tutorial.new()
 		add_child(_tutorial)
@@ -569,7 +586,8 @@ func _process(delta: float) -> void:
 
 func _atmosphere(delta: float, alive: bool) -> void:
 	var b: Dictionary = Catalog.biomes[_biome if _biome != "" else client.world.main_biome]
-	var light := float(b.light_level)
+	var light := client.world.light_at(client.render_pos) if _light < 0.0 or _slow_tick <= 0.0 else _light
+	_light = light
 	var murk := 1.0
 	for id: int in client.events:
 		var e: Dictionary = client.events[id]
@@ -578,7 +596,7 @@ func _atmosphere(delta: float, alive: bool) -> void:
 	var want := clampf((1.0 - float(b.visibility) * murk) * 0.6 + (1.0 - light) * 0.3, 0.0, 0.45)      # il buio dà atmosfera, non nasconde chi ti attacca
 	_dark_now = lerpf(_dark_now, want if alive else want * 0.6, 1.0 - exp(-1.4 * delta))
 	if client.my_stats:
-		_sight = lerpf(_sight, client.my_stats.field(light) * murk, 1.0 - exp(-2.0 * delta))
+		_sight = lerpf(_sight, client.my_stats.field(light) * murk * float(client.bio.get("si", 1.0)), 1.0 - exp(-2.0 * delta))
 	var full := Catalog.num("sight/full")
 	var blind := (1.0 - smoothstep(full * 0.88, full, _sight)) if alive else 0.0      # da morti si vede tutto
 	var reach := _sight * size.x * 0.5
@@ -634,7 +652,44 @@ func _slow(alive: bool, time: float) -> void:
 	if _waypoint != Vector2.INF and _waypoint.distance_to(client.render_pos) < 220.0 * client.world.view:
 		_set_waypoint(Vector2.INF)
 	_guide_event()
+	_guide_genes(alive)
 	_guide_chamber(alive and ch < 0 and not _docked)
+
+
+## Fiuto e territorio: una freccia verso ciò che si sente ma non si vede, e il segno del proprio luogo quando se ne è fuori.
+## Spiegazioni date una volta sola, quando servono: un carattere per volta all'inizio di una partita, il resto al primo incontro.
+func _hint(id: String, title: String, text: String, color: Color) -> bool:
+	var seen: Array = SettingsManager.read("hints")
+	if seen.has(id) or not SettingsManager.read("show_tips"):
+		return false
+	SettingsManager.write("hints", seen + [id])
+	_hud.banner(title, text, color, 5.5)
+	return true
+
+
+func _hint_genes() -> void:
+	if (_tutorial and is_instance_valid(_tutorial)) or panel_id != "" or not client.entities.has(client.my_id):
+		return
+	for id: String in client.entities[client.my_id].genes:
+		if _hint(id, Genetics.title(id), Genetics.play(id), GeneView.tint(id)):
+			return
+
+
+func _guide_genes(alive: bool) -> void:
+	overlay.guides = overlay.guides.filter(func(g: Dictionary) -> bool: return not g.get("gene", false))
+	overlay.home = Vector2.INF
+	if not alive:
+		return
+	var smell: Array = client.bio.get("sm", [])
+	if smell.size() == 3:
+		var meat := int(smell[2]) == 0
+		overlay.guides.append({"p": Vector2(smell[0], smell[1]), "icon": "skull" if meat else "leaf", "color": Color("ffb38a") if meat else Color("7fe08a"), "text": tr("SMELL_CARCASS" if meat else "SMELL_PLANT"), "always": false, "gene": true})
+	var nest: Array = client.bio.get("hm", [])
+	if nest.size() == 2:
+		var at := Vector2(nest[0], nest[1])
+		overlay.home = at
+		if at.distance_to(client.render_pos) > float(Catalog.genetics.home.radius):
+			overlay.guides.append({"p": at, "icon": "home_zone", "color": UI.WARN, "text": tr("LIVE_HOME"), "always": false, "gene": true})
 
 
 ## La Camera Evolutiva più vicina è sempre indicata: è il solo posto dove ci si evolve e ci si potenzia durante la partita.
@@ -723,7 +778,7 @@ func _act(id: String) -> void:
 		else:
 			open_panel("pause")
 		return
-	if id in ["map", "missions", "party", "passage"]:
+	if id in ["map", "missions", "party", "passage", "genome"]:
 		if panel_id == id:
 			close_panel()
 		elif panel_id == "":
@@ -762,6 +817,10 @@ func open_panel(id: String) -> void:
 		"pause": _open("pause", WorldPanels.pause(self), 420 if not UI.touch() else 640)
 		"settings": _open("settings", WorldPanels.page("res://scripts/ui/pages/settings_page.gd", close_panel), 1160, true, 0.9)
 		"missions": _open("missions", WorldPanels.page("res://scripts/ui/pages/missions_page.gd", close_panel), 1160, true, 0.9)
+		"genome":
+			var page := WorldPanels.page("res://scripts/ui/pages/genome_page.gd", close_panel)
+			(page as MenuPage).args = {"client": client}
+			_open("genome", page, 1220, true, 0.9)
 		"upgrades":
 			var page := WorldPanels.page("res://scripts/ui/pages/upgrades_page.gd", close_panel)
 			(page as MenuPage).args = {"done": func() -> void:
@@ -1049,13 +1108,26 @@ func open_editor(after_death: bool) -> void:
 	_hud_visible(false)
 
 
-## La goccia non ci contiene più: si riapre l'editor e se ne esce solo con un corpo adatto al mondo successivo.
+## La goccia non ci contiene più: prima il carattere genetico, poi un corpo adatto al mondo successivo.
 func open_morph() -> void:
 	if _panel_root:
 		_panel_root.queue_free()
 	panel_id = "editor"
 	controls.enabled = false
 	var bp: Dictionary = client.entities[client.my_id].blueprint if client.entities.has(client.my_id) and client.entities[client.my_id].blueprint.has("id") else AccountManager.active_creature().blueprint
+	if not AccountManager.missing_traits(client.morph, str(bp.line)).is_empty():
+		var pick := GeneChoice.new()
+		pick.set_meta("args", {"embedded": true, "blueprint": bp, "line": str(bp.line), "stage": client.morph})
+		pick.theme = theme
+		UI.full(pick)
+		_panel_root = pick
+		pick.quit.connect(leave)
+		pick.done.connect(open_morph, CONNECT_DEFERRED)
+		add_child(pick)
+		UI.appear(pick)
+		_world_visible(false)
+		_hud_visible(false)
+		return
 	var ed := CreatureEditor.new()
 	ed.set_meta("args", {"embedded": true, "blueprint": bp, "morph": client.morph})
 	ed.theme = theme
@@ -1130,6 +1202,8 @@ func _on_food_removed(id: int, eater: int) -> void:
 		AudioManager.sfx("eat_rare" if def.rare else "eat", -3.0 if def.rare else -9.0, 1.0 if def.rare else randf_range(0.85, 1.2))
 		_hud.count("food_eaten")
 		_hud.count(def.stat)
+		if def.tags.has("carcass"):
+			_hint("carrion", tr("FOOD_CARRION"), tr("HINT_CARRION"), Color("ffb38a"))
 		if def.rare:
 			_fx.burst(p, 14, c, 120.0, 7.0, 0.8)
 			overlay.float_text(p, "+%d DNA" % int(def.dna), UI.DNA)
@@ -1407,6 +1481,18 @@ func _on_fx(e: Dictionary) -> void:
 				_shake = maxf(_shake, 0.3)
 		"cloud":
 			_fx.cloud(p, float(Catalog.abilities.cloud.range) + float(e.r), float(Catalog.abilities.cloud.duration), Color(0.36, 0.22, 0.5) if b == null else Color(b.entity.blueprint.colors.s).darkened(0.35))
+		"gene":      # un carattere genetico è scattato: colpo dall'agguato, aggancio a un corpo più grande
+			var sort := str(e.g)
+			var c: Color = {"ambush": Color("ffd23d"), "host": Color("ff9fb0")}.get(sort, UI.ACCENT)
+			var r := (b.radius if b else 20.0)
+			_fx.ring(p, r * 0.4, r * (2.6 if sort == "ambush" else 1.5), Color(c, 0.9), 0.4, maxf(4.0, r * 0.14))
+			_fx.burst(p, 14 if sort == "ambush" else 8, c, r * 6.0, maxf(5.0, r * 0.16), 0.5)
+			if mine:
+				AudioManager.sfx("ab_grab" if sort == "host" else "boost", -5.0, 0.8 if sort == "host" else 1.35)
+				controls.vibrate(0.4, 0.08)
+				overlay.float_text(p, tr("LIVE_AMBUSH" if sort == "ambush" else "LIVE_HOST") + "!", c, 24)
+			else:
+				AudioManager.at("ab_grab", s, -9.0)
 		"heal":
 			_fx.ring(p, float(e.r), float(Catalog.abilities.heal.range), Color(UI.DNA, 0.75), 0.7, 5.0)
 			_fx.burst(p, 18, UI.DNA, 130.0, 6.0, 0.9)

@@ -45,7 +45,7 @@ class Trigger:
 static func hold(sim: SimWorld, c: SimCreature, held: bool) -> void:
 	var power := c.trigger.update(sim.time, held, sim.time < c.stun_until)
 	c.charge_from = c.trigger.from
-	if power > 0.0 and (launch(sim, c, power) or (power > 1.0 and c.energy < cost(true) and launch(sim, c))):
+	if power > 0.0 and (launch(sim, c, power) or (power > 1.0 and c.energy < cost(c.stats, true) and launch(sim, c))):
 		c.trigger.fired()
 
 
@@ -68,25 +68,25 @@ static func impulse(stats: CreatureStats, mass: float, world: WorldDef, style: S
 	return float(cb.lunge) * float(Catalog.attacks[style].lunge) * (float(cb.charge_lunge) if heavy else 1.0) * minf(stats.speed, 1.2) * minf(world.sight_scale(mass), 1.7)
 
 
-static func rest(style: String, heavy: bool) -> float:
-	return float(Catalog.attacks[style].cooldown) * (1.3 if heavy else 1.0)
+static func rest(stats: CreatureStats, style: String, heavy: bool) -> float:
+	return float(Catalog.attacks[style].cooldown) * (1.3 if heavy else 1.0) * stats.strike_rest
 
 
-static func cost(heavy: bool) -> float:
-	return Catalog.num("combat/charge_energy" if heavy else "combat/bite_energy")
+static func cost(stats: CreatureStats, heavy: bool) -> float:
+	return Catalog.num("combat/charge_energy" if heavy else "combat/bite_energy") * stats.strike_cost
 
 
 static func launch(sim: SimWorld, c: SimCreature, power: float = 1.0) -> bool:
 	var t := sim.time
 	var heavy := power > 1.0
-	if not c.alive or c.docked or t < c.stun_until or t < float(c.cooldowns.get("bite", 0.0)) or c.energy < cost(heavy):
+	if not c.alive or c.docked or t < c.stun_until or t < float(c.cooldowns.get("bite", 0.0)) or c.energy < cost(c.stats, heavy):
 		return false
 	c.combo = c.combo + 1 if t - c.combo_time < 2.2 else 0
 	c.combo_time = t
 	var id := style_of(c.stats, c.combo, heavy)
 	var def: Dictionary = Catalog.attacks[id]
-	c.energy -= cost(heavy)
-	c.cooldowns["bite"] = t + rest(id, heavy) * (1.0 if c.kind == SimCreature.Kind.PLAYER else 1.5)
+	c.energy -= cost(c.stats, heavy)
+	c.cooldowns["bite"] = t + rest(c.stats, id, heavy) * (1.0 if c.kind == SimCreature.Kind.PLAYER else 1.5)
 	c.swing = id
 	c.swing_power = power
 	c.swing_until = t + float(def.window) + (0.1 if heavy else 0.0)
@@ -132,7 +132,7 @@ static func resolve(sim: SimWorld, c: SimCreature) -> void:
 
 
 static func _land(sim: SimWorld, a: SimCreature, b: SimCreature, def: Dictionary, from: Vector2) -> void:
-	if sim._can_swallow(a, b):
+	if sim._can_swallow(a, b, a.swing_power > 1.0):
 		sim._swallow(a, b)
 		return
 	var cb: Dictionary = Catalog.balance.combat
@@ -159,12 +159,17 @@ static func _land(sim: SimWorld, a: SimCreature, b: SimCreature, def: Dictionary
 		if def.has(kind):
 			var last := float(def[kind + "_s"])
 			var dps := done * float(def[kind]) * (1.0 - b.stats.resist) / last
+			if kind == "poison":
+				Biology.poison(sim, b, done * float(def[kind]) / last, last, a.id)
+				continue
 			var old: Array = b.wounds.get(kind, [0.0, 0.0, 0])
 			b.wounds[kind] = [maxf(dps, float(old[0])), sim.time + last, a.id]
-	# Difese attive: aculei e spine restituiscono parte del danno a chi le tocca.
+	Biology.landed(sim, a, b, done)
+	# Difese attive: aculei e spine restituiscono parte del danno a chi le tocca. Il danno restituito non ne genera altro.
 	var back := b.stats.sector_reflect[StatsCalculator.sector_of((from - b.pos()).rotated(-b.motion.angle))]
-	if back > 0.02 and b.alive:
-		var hurt := minf(back * (float(cb.spike_reflect) * done + float(cb.spike_power) * b.stats.attack_power(b.mass)), a.stats.max_health(a.mass) * 0.2)
+	var spines := Biology.thorns(b)
+	if (back > 0.02 or spines > 0.0) and b.alive:
+		var hurt := minf(back * (float(cb.spike_reflect) * done + float(cb.spike_power) * b.stats.attack_power(b.mass)) + spines * done, a.stats.max_health(a.mass) * float(Catalog.genetics.thorns.cap))
 		a.health -= hurt
 		a.damagers[b.id] = [float((a.damagers.get(b.id, [0.0, sim.time]) as Array)[0]) + hurt, sim.time]
 		sim.out.append({"t": "fx", "k": "hit", "id": a.id, "p": from, "v": snappedf(hurt, 0.1), "a": b.id})

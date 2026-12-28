@@ -2,7 +2,7 @@ class_name Protocol
 extends RefCounted
 ## Formato dei messaggi. Binario per i flussi ad alta frequenza, JSON per i messaggi rari.
 
-const VERSION := 9
+const VERSION := 10
 
 # client -> server
 const HELLO := 1
@@ -75,7 +75,7 @@ static func quantize(c: SimCreature, time: float) -> PackedInt32Array:
 		roundi(c.motion.pos.x * POS_K), roundi(c.motion.pos.y * POS_K),
 		posmod(roundi(c.motion.angle / TAU * 256.0), 256), clampi(roundi(c.motion.vel.length() * 0.35), 0, 255),
 		quantize_mass(c.mass), clampi(ceili(c.health / c.stats.max_health(c.mass) * 255.0), 0, 255),
-		c.flags(time), c.bp_version, c.boost_bits(time)])
+		c.flags(time), c.bp_version, c.boost_bits(time) | c.bio.signs << 8])
 
 
 static func dequantize_pos(q: PackedInt32Array) -> Vector2:

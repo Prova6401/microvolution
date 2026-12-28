@@ -357,3 +357,54 @@ func shot_world(arg: String) -> void:
 	if parts.has("tutorial"):
 		await snap("world_tutorial", 0.1)
 	await NetworkManager.stop()
+
+
+## Scelta del carattere. Arg: mondo di arrivo[,carattere aperto], per esempio "2,carn_ambusher". Mostra anche il recupero di quelli mancanti.
+func shot_genes(arg: String) -> void:
+	var parts := arg.split(",")
+	SceneManager._busy = false
+	SceneManager.go("genes", {"stage": int(parts[0])})
+	await get_tree().create_timer(1.0).timeout
+	var c: GeneChoice = SceneManager.current
+	if parts.size() > 1:
+		c._open(parts[1] if parts[1] != "" else Genetics.options(c._diet(), c.step)[0])
+	await snap("genes_%s" % ("cards" if parts.size() == 1 else "detail"))
+
+
+## Il genoma dal menu, con i caratteri indicati (o nessuno). Arg: carattere,carattere…
+func shot_genome(arg: String) -> void:
+	SceneManager._busy = false
+	var bp: Dictionary = AccountManager.active_creature().blueprint
+	if arg != "":
+		AccountManager.local.d["genetics"] = {bp.line: {"v": 1, "traits": TestKit.genome(arg.split(","))}}
+		AccountManager.refresh()
+	SceneManager.go("menu", {"page": "evolution", "tab": "genome"})
+	await snap("genome_menu", 1.4)
+	if arg != "":
+		SceneManager.modal(GeneView.sheet(arg.split(",")[0], "", {}), 600)
+		await snap("genome_sheet")
+		SceneManager.close_all()
+
+
+## In partita: indicatori accanto al gioco e genoma con le condizioni del luogo. Arg: mondo,bioma,carattere,carattere…
+func shot_traits(arg: String) -> void:
+	var parts := arg.split(",")
+	var stage := int(parts[0])
+	SceneManager._busy = false
+	var race := parts[2].get_slice("_", 0)
+	var line := AccountManager.line()
+	AccountManager.local.d.races[line] = race
+	AccountManager.local.d["genetics"] = {line: {"v": 1, "traits": TestKit.genome(parts.slice(2))}}
+	AccountManager.refresh()
+	mark("corpo: %s" % await TestKit.veteran(stage, {"carn": "hunter", "omni": "drifter", "herb": "grazer"}[race]))
+	SceneManager.go("world", {"offline": {"biome": parts[1], "seed": 4242, "bots": 10, "stage": stage}})
+	await get_tree().create_timer(1.0).timeout
+	var w: WorldScreen = SceneManager.current
+	while w._loading or w.client == null:
+		await get_tree().process_frame
+	var me: SimCreature = NetworkManager.server.sessions.values()[0].creature
+	me.protect_until = INF
+	await snap("traits_hud", 6.0)
+	w.open_panel("genome")
+	await snap("traits_panel", 1.0)
+	await NetworkManager.stop()

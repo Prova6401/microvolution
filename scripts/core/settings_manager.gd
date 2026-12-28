@@ -11,7 +11,7 @@ const DEFAULTS := {
 	"text_scale": 1.0, "hud_scale": 1.0, "high_contrast": false, "reduced_motion": false, "reduced_particles": false, "reduced_glow": false, "color_mode": "default",
 	"move_mode": "cursor", "invert_y": false, "deadzone": 0.18, "aim_smooth": 0.0, "shake": 1.0, "zoom": 1.0, "vibration": true,
 	"touch": "auto", "joystick": "dynamic", "touch_size": 1.0, "touch_alpha": 0.8, "touch_spots": {}, "left_handed": false, "auto_attack": false,
-	"show_names": true, "show_minimap": true, "show_fps": false, "show_tips": true, "bindings": {}, "muted": [], "tutorial_done": false, "intro_seen": false, "palettes": [],
+	"show_names": true, "show_minimap": true, "show_fps": false, "show_tips": true, "bindings": {}, "muted": [], "tutorial_done": false, "hints": [], "intro_seen": false, "palettes": [],
 }
 ## Ogni profilo imposta gli stessi parametri che il profilo Personalizzato espone uno per uno.
 const QUALITY := {
@@ -24,7 +24,7 @@ const QUALITY := {
 const ACTIONS := {
 	"move_up": [KEY_W, -1], "move_down": [KEY_S, -1], "move_left": [KEY_A, -1], "move_right": [KEY_D, -1],
 	"sprint": [KEY_SPACE, JOY_BUTTON_A], "attack": [-MOUSE_BUTTON_LEFT, JOY_BUTTON_X], "ability_1": [KEY_Q, JOY_BUTTON_LEFT_SHOULDER], "ability_2": [KEY_E, JOY_BUTTON_RIGHT_SHOULDER], "ability_3": [KEY_R, JOY_BUTTON_Y],
-	"interact": [KEY_F, JOY_BUTTON_B], "map": [KEY_M, JOY_BUTTON_BACK], "missions": [KEY_J, JOY_BUTTON_DPAD_UP], "party": [KEY_P, JOY_BUTTON_DPAD_LEFT], "wheel": [KEY_C, JOY_BUTTON_DPAD_DOWN],
+	"interact": [KEY_F, JOY_BUTTON_B], "map": [KEY_M, JOY_BUTTON_BACK], "missions": [KEY_J, JOY_BUTTON_DPAD_UP], "party": [KEY_P, JOY_BUTTON_DPAD_LEFT], "genome": [KEY_G, -1], "wheel": [KEY_C, JOY_BUTTON_DPAD_DOWN],
 	"leaderboard": [KEY_TAB, JOY_BUTTON_DPAD_RIGHT], "pause": [KEY_ESCAPE, JOY_BUTTON_START], "accept": [KEY_Y, JOY_BUTTON_RIGHT_STICK], "decline": [KEY_N, JOY_BUTTON_LEFT_STICK], "debug": [KEY_F3, -1],
 }
 

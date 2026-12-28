@@ -79,7 +79,7 @@ export function createApp(options = {}) {
     return {
       id: a.id, name: a.username, avatar: a.avatar, guest: !!a.guest, friend_code: a.friend_code, created: a.created_at, xp: a.xp, level: levelFromXp(a.xp), dna: a.dna,
       active: a.active_creature ?? '', settings: JSON.parse(a.settings), privacy: JSON.parse(a.privacy), owned: [...eco.owned(me)], creatures: creatures(me),
-      missions: eco.missionList(me), achievements: eco.achievementList(me), stats: Object.fromEntries(db.all('SELECT stat, value FROM stats WHERE account_id = ?', me).map((r) => [r.stat, r.value])), discovered: eco.discovered(me), races: JSON.parse(a.races), upgrades: JSON.parse(a.upgrades),
+      missions: eco.missionList(me), achievements: eco.achievementList(me), stats: Object.fromEntries(db.all('SELECT stat, value FROM stats WHERE account_id = ?', me).map((r) => [r.stat, r.value])), discovered: eco.discovered(me), races: JSON.parse(a.races), upgrades: JSON.parse(a.upgrades), genetics: JSON.parse(a.genetics),
     };
   }
   const withProfile = (me) => ({ profile: profile(me) });
@@ -98,7 +98,7 @@ export function createApp(options = {}) {
 
   // --- rotte ---
   const open = {
-    'GET /health': () => ({ version: '0.1.0' }),
+    'GET /health': () => ({ version: '0.8.0' }),
     'POST /v1/auth/guest': (b, ip) => { limit('auth' + ip, limits.auth, 60000); if (b.secret === undefined) limit('signup' + ip, limits.signup, 3600000); return au.guest(b.secret, b.name); },
     'POST /v1/auth/login': (b, ip) => { limit('auth' + ip, limits.auth, 60000); limit('login' + String(b.username).toLowerCase(), 10, 300000); return au.login(b.username, b.password); },
     'POST /v1/auth/recover': (b, ip) => { limit('auth' + ip, limits.auth, 60000); limit('recover' + String(b.username).toLowerCase(), 5, 900000); return au.recover(b.username, b.code, b.password); },
@@ -121,6 +121,7 @@ export function createApp(options = {}) {
     'POST /v1/creatures/save': (me, b) => { saveCreature(me, b.blueprint, b.buy === true); return withProfile(me); },
     'POST /v1/creatures/active': (me, b) => { own(me, b.id); db.run('UPDATE accounts SET active_creature = ? WHERE id = ?', b.id, me); return withProfile(me); },
     'POST /v1/creatures/race': (me, b) => { eco.chooseRace(me, String(b.line ?? ''), b.race); return withProfile(me); },
+    'POST /v1/creatures/genetics': (me, b) => { eco.chooseTrait(me, String(b.line ?? ''), b.step, b.trait); return withProfile(me); },
     // Si elimina l'essere con tutte le sue forme: il posto torna libero. Uno deve restare.
     'POST /v1/creatures/delete': (me, b) => db.tx(() => {
       const line = lineOf(JSON.parse(own(me, b.id).blueprint));
@@ -164,7 +165,8 @@ export function createApp(options = {}) {
     const a = db.get('SELECT * FROM accounts WHERE id = ?', account);
     if (!a) throw new GameError('ERR_ACCOUNT', 404);
     const c = own(account, creatureId ?? a.active_creature);
-    return { account, name: a.username, level: levelFromXp(a.xp), blueprint: JSON.parse(c.blueprint), owned: [...eco.owned(account)], discovered: eco.discovered(account), upgrades: JSON.parse(a.upgrades),
+    const line = lineOf(JSON.parse(c.blueprint));
+    return { account, name: a.username, level: levelFromXp(a.xp), genes: eco.genetics(account)[line]?.traits ?? {}, blueprint: JSON.parse(c.blueprint), owned: [...eco.owned(account)], discovered: eco.discovered(account), upgrades: JSON.parse(a.upgrades),
       stats: Object.fromEntries(db.all('SELECT stat, value FROM stats WHERE account_id = ?', account).map((r) => [r.stat, r.value])) };
   };
   const internal = {

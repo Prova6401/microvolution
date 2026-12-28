@@ -61,6 +61,13 @@ Alcune reti mobili, VPN e reti d'ufficio rifiutano ogni collegamento diretto, e 
 - `ask` chiede amicizia o party a una persona, `answer` risponde. Il server consegna solo risposte a domande davvero fatte, valide 45 secondi, e fa aspettare 20 secondi prima di ripetere la stessa.
 - Il party ha un identificativo casuale (`Protocol.team_id`): dopo un cambio di host ognuno riporta il proprio e ci si ritrova insieme. L'amicizia passa dal codice amico e vale solo tra chi ha un account.
 
+### Genoma in rete (protocollo 10)
+- I caratteri di ogni creatura viaggiano una volta sola, con il suo aspetto (`genes`, un numero per passaggio). Lo stato del momento è un campo di segni (`signs`): avvelenato, agganciato, mimetizzato, in filtrazione…
+- Chi gioca riceve i propri effetti del momento con l'evento `bio`, solo quando cambiano: servono a prevedere bene velocità e virata e a mostrare gli indicatori.
+- La scelta passa dal server (`choose_trait`): controlla razza, passaggio, mondo raggiunto e che il posto sia libero. Chi entra con scelte arretrate le fa prima di nuotare (`ERR_GENES_MISSING`).
+- L'agguato non viene mai segnalato agli altri. La mimetizzazione inganna i concorrenti del computer, non le persone: sullo schermo la creatura è solo più tenue.
+- Tra amici il genoma è dichiarato da ciascuno, come parti e livello, e chi ospita ne controlla la validità.
+
 ### Limiti e sicurezza
 - Tra due reti cellulari senza IPv6 il collegamento diretto non è possibile: si passa dal punto di appoggio.
 - Chi conosce il codice può vedere l'indirizzo Internet dell'host. Gli indirizzi spariscono quando la stanza chiude; quelle abbandonate sono eliminate al successivo ingresso di chiunque.
@@ -69,6 +76,8 @@ Alcune reti mobili, VPN e reti d'ufficio rifiutano ogni collegamento diretto, e 
 - Dal browser si passa sempre dal punto di appoggio. Una scheda nascosta si ferma: il gioco la tratta come un telefono in tasca e lascia la partita a un altro.
 
 ## Account in rete
+Il genoma sta nel profilo, un gruppo di quattro posti per essere (`genetics`). Un carattere scelto non può cambiare. Se due dispositivi hanno fatto scelte diverse per lo stesso passaggio, il gioco chiede quale profilo tenere e non le mescola mai. Il servizio rimette i caratteri già salvati se un salvataggio li modifica o li toglie (`mv_acc_save`, da aggiornare sul progetto Supabase, vedi [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+
 `CloudAccount` tiene su Supabase una copia del profilo di questo dispositivo (`backend/sql/supabase_accounts.sql`). Si gioca sempre sul profilo locale, che funziona anche senza rete.
 
 - La password non lascia il dispositivo: parte un'impronta SHA-256, che il database protegge di nuovo con bcrypt. Del codice di recupero e delle sessioni il database conserva solo l'impronta.

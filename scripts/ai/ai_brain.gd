@@ -30,6 +30,8 @@ var _last_pos := Vector2.ZERO
 var _blocked := {}          ## bersagli irraggiungibili -> scadenza
 var _lure := Vector2.ZERO    ## un evento che richiama fin lì
 var _lure_until := -1.0
+var _wait_from := -1.0       ## da quando sta in agguato
+var _wait_next := 0.0        ## prima di allora non si apposta di nuovo
 
 
 func _init(rng: RandomNumberGenerator, p_mode: Mode, difficulty: float) -> void:
@@ -90,7 +92,7 @@ func update(sim: SimWorld, c: SimCreature, dt: float) -> void:
 func _think(sim: SimWorld, c: SimCreature) -> void:
 	var p := c.pos()
 	var biome: Dictionary = Catalog.biomes[sim.world.biome_at(p)]
-	var sight := c.stats.perception(float(biome.light_level)) * float(biome.visibility) * sim.events.visibility_at(p) * sim.world.sight_scale(c.mass)
+	var sight := c.stats.perception(float(biome.light_level)) * float(biome.visibility) * sim.events.visibility_at(p) * sim.world.sight_scale(c.mass) * c.bio.sight
 	var forward := Vector2.from_angle(c.motion.angle)
 	var half_fov := cos(deg_to_rad(105.0 + 70.0 * c.stats.fov))
 	var hp := c.health / c.stats.max_health(c.mass)
@@ -103,6 +105,12 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 	var friend: SimCreature = null
 	var friend_d := INF
 	var meat := float(c.stats.diet.meat)
+	var gene := c.stats.gene
+	var drives := _drives(c)
+	var host: SimCreature = null       # un corpo grande a cui attaccarsi
+	var host_d := INF
+	var mates_prey := 0                # chi stanno già cacciando i compagni
+	var leech := gene.has("parasite") and mode == Mode.BOT and sim.time >= c.bio.host_next and hp > 0.5
 	for o: SimCreature in sim.grid.query(p, sight):
 		if o == c or not o.alive or o.docked or o.mark & SimCreature.MARK_GOLD:
 			continue
@@ -113,13 +121,18 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 			continue
 		if d > 1.0 and rel.dot(forward) / d < half_fov and d > limit * (0.35 + 0.4 * c.stats.sense):
 			continue
-		if c.party != "" and o.party == c.party:
+		if (c.party != "" and o.party == c.party) or (c.stats.social != "" and Biology.friendly(sim, c, o)):
 			if d < friend_d:
 				friend_d = d
 				friend = o
+			if o.brain and o.brain.goal == Goal.HUNT:
+				mates_prey = o.brain.target_id
 			continue
 		var near := 1.0 - d / maxf(sight, 1.0)
 		var ratio := o.mass / c.mass
+		if leech and d < host_d and ratio > float(Catalog.genetics.parasite.ratio) and Biology.hostable(sim, c, o):
+			host = o
+			host_d = d
 		if ratio > 1.12 and (o.stats.diet.meat > 0.3 or (o.brain == null and o.stats.damage > 1.5)) and sim.time >= o.protect_until:
 			var danger := minf((ratio - 0.9) * 0.9, 1.4) * near * (1.3 if o.brain and o.brain.target_id == c.id else 1.0)
 			if danger > threat:
@@ -127,6 +140,14 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 				threat_c = o
 		elif ratio < 0.92 and meat > 0.3 and sim.time >= o.protect_until and float(_blocked.get(o.id, 0.0)) < sim.time:
 			var value := near * minf(ratio * 1.8 + 0.25, 1.2) * minf(meat, 1.4) * (1.0 - 0.5 * o.stats.defense)
+			if gene.has("kin_food"):
+				value *= 1.3 if Biology.kin(c, o) else 0.85
+			if gene.has("gulp") and c.mass > o.mass * sim.swallow_need(c, o):
+				value *= 1.35
+			if o.id == mates_prey and gene.is_empty() == false:
+				value *= 1.4
+			if o.stats.gene.has("spite") or o.stats.gene.has("thorns"):
+				value *= 0.8      # chi punge o è velenoso si lascia per ultimo
 			if value > prey:
 				prey = value
 				prey_c = o
@@ -144,7 +165,12 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 	var next := Goal.EXPLORE
 	var tid := 0
 	var tpos := target_pos
-	if threat_c and mode != Mode.BOSS and mode != Mode.GUARDIAN:
+	if c.bio.host > 0 or host:
+		best = 0.85
+		next = Goal.HUNT
+		tid = c.bio.host if c.bio.host > 0 else host.id
+		threat = 0.0
+	elif threat_c and mode != Mode.BOSS and mode != Mode.GUARDIAN:
 		var u := threat * (0.75 + 0.7 * prudence) * (1.5 - 0.5 * hp)
 		if u > best:
 			best = u
@@ -190,7 +216,13 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 		elif goal == Goal.MIGRATE and sim.time < _goal_until and best < 0.4:
 			next = Goal.MIGRATE
 			tpos = target_pos
-	if (mode == Mode.FAUNA or cooperation > 0.7) and friend and friend_d > 170.0 and best < 0.45:
+	if mode == Mode.BOT and next != Goal.FLEE and not drives.is_empty():
+		var wish := _instinct(sim, c, drives, next, best, hunger, prey_c)
+		if wish.size() > 0:
+			next = wish[0]
+			tpos = wish[1]
+			tid = 0
+	if (mode == Mode.FAUNA or cooperation > 0.7 or c.stats.social != "") and next != Goal.REST and friend and friend_d > 170.0 and best < 0.45:
 		next = Goal.GROUP
 		tpos = friend.pos()
 	if (mode == Mode.GUARDIAN or territorial > 0.6) and next == Goal.EXPLORE and p.distance_to(home) > 420.0 and home != Vector2.ZERO:
@@ -218,6 +250,104 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 		_stuck = 0
 	_last_pos = p
 	_abilities(sim, c, hp)
+
+
+## Ciò che spinge questo corpo, secondo i suoi caratteri.
+static func _drives(c: SimCreature) -> PackedStringArray:
+	var out := PackedStringArray()
+	for id in c.stats.genes:
+		var what := str(Genetics.def(id).ai)
+		if what != "" and not out.has(what):
+			out.append(what)
+	return out
+
+
+## Il carattere cambia il modo di stare al mondo: chi cerca luce, chi il buio, chi una carcassa, chi un nascondiglio, chi
+## i compagni. Restituisce [scopo, luogo], oppure niente se in questo momento vale quello che ha già deciso.
+func _instinct(sim: SimWorld, c: SimCreature, drives: PackedStringArray, next: Goal, best: float, hunger: float, prey: SimCreature) -> Array:
+	var p := c.pos()
+	var view := sim.world.view
+	if drives.has("carcass") and (next != Goal.HUNT or best < 0.75):
+		var at := sim.carcasses.nearest(p, sim.world.view_half(c.mass) * 1.6 * (1.0 + float(c.stats.gene.get("scent_carcass", 0.0))))
+		if at != Vector2.INF and at.distance_to(p) > c.radius() * 1.5:
+			return [Goal.FEED, at]
+	if drives.has("ambush") and sim.time >= _wait_next:
+		var hidden := c.cover >= float(Catalog.genetics.ambush.cover)
+		var close := prey != null and prey.pos().distance_to(p) < 240.0 * view + c.radius() + prey.radius()
+		if hidden and not close and (next != Goal.FEED or hunger < 0.5):
+			if _wait_from < 0.0:
+				_wait_from = sim.time
+			if sim.time - _wait_from < 14.0:
+				return [Goal.REST, p]
+			_wait_from = -1.0
+			_wait_next = sim.time + 20.0
+		elif not hidden and not close and next != Goal.FEED:
+			var nest := sim.world.nearest_thicket(p, 1300.0 * view)
+			if nest != Vector2.INF:
+				return [Goal.REST, nest]
+	if next != Goal.EXPLORE and next != Goal.MIGRATE:
+		return []
+	if goal == Goal.MIGRATE and sim.time < _goal_until and p.distance_to(target_pos) > 150.0 * view:
+		return [Goal.MIGRATE, target_pos]
+	for what in drives:
+		match what:
+			"home":
+				if c.bio.home != Vector2.INF:
+					home = c.bio.home
+					if p.distance_to(home) > float(Catalog.genetics.home.radius) * view * 0.6:
+						return [Goal.DEFEND, home]
+				else:
+					if sim.pastures.landmark(p) != Vector2.INF:
+						return [Goal.REST, p]
+					return _head_for(sim, p, sim.near_hotspot(p))
+			"migrate":
+				_wander += sim.rng.randf_range(-0.5, 0.5)
+				var far := p + Vector2.from_angle(_wander) * 4200.0 * view
+				if not sim.world.within(far, 600.0):
+					_wander = (-p).angle()
+					far = p + Vector2.from_angle(_wander) * 4200.0 * view
+				return _head_for(sim, p, far)
+			"group":
+				if c.bio.allies == 0:
+					var near: SimCreature = null
+					for o: SimCreature in sim.grid.query(p, float(Catalog.genetics.social.range) * view * 1.7):
+						if o != c and o.alive and Biology.friendly(sim, c, o) and (near == null or o.pos().distance_squared_to(p) < near.pos().distance_squared_to(p)):
+							near = o
+					if near:
+						return [Goal.GROUP, near.pos()]
+			"light", "dark", "nutrients", "bottom", "open", "detritus", "particle", "phyto", "grass", "macro", "alga", "shelled", "plant":
+				var here := _worth(sim, p, what)
+				if here > 0.6 and what in ["light", "nutrients"] and hunger > 0.15 and hunger < 0.8:
+					return [Goal.REST, p]      # si gode ciò che ha trovato
+				var most := here + 0.08
+				var goal_pos := Vector2.INF
+				for i in 9:      # vicino, lontano e lontanissimo: a parità conviene il più vicino
+					var q := p + Vector2.from_angle(_wander + i * TAU * 0.382) * 1200.0 * pow(2.75, i % 3) * sim.rng.randf_range(0.7, 1.3) * view
+					if not sim.world.within(q, 400.0):
+						continue
+					var v := _worth(sim, q, what) - 0.04 * (i % 3)
+					if v > most:
+						most = v
+						goal_pos = q
+				if goal_pos != Vector2.INF:
+					return _head_for(sim, p, goal_pos)
+	return []
+
+
+func _head_for(sim: SimWorld, p: Vector2, to: Vector2) -> Array:
+	_goal_until = sim.time + clampf(p.distance_to(to) / (150.0 * sim.world.view), 6.0, 60.0)
+	return [Goal.MIGRATE, to]
+
+
+## Quanto un luogo offre ciò che un carattere cerca, da 0 a 1.
+static func _worth(sim: SimWorld, p: Vector2, what: String) -> float:
+	match what:
+		"light": return sim.world.light_at(p)
+		"dark": return 1.0 - sim.world.light_at(p)
+		"nutrients": return maxf(sim.pastures.nutrients(p), sim.world.eco_at(p)[WorldDef.Eco.NUTRIENTS] * 0.8)
+		"bottom": return sim.world.eco_at(p)[WorldDef.Eco.BOTTOM]
+		"open": return sim.world.eco_at(p)[WorldDef.Eco.PELAGIC]
+	return minf(Genetics.share(sim.world.biome_at(p), what) * 1.6, 1.0)
 
 
 ## Pesce d'oro: scatta via da chi gli sta più vicino, poi rifiata. Più lo si incalza più cambia direzione.
@@ -259,6 +389,7 @@ func _best_food(sim: SimWorld, c: SimCreature, reach: float) -> Vector2:
 		var eff := SimWorld.food_efficiency(c, def.kind)
 		if eff < 0.05:
 			continue
+		eff *= Biology.savour(c, sim.foods.type[id], def, sim._origin(id)) * (1.5 if c.stats.filter_radius > 1.0 and Catalog.food_drift[sim.foods.type[id]] == 1 else 1.0)
 		var score := eff * float(def.mass) * sim.foods.value[id] / (sim.foods.pos[id].distance_to(p) + 50.0)
 		if score > best:
 			best = score

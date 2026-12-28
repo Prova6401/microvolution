@@ -21,8 +21,11 @@ static var achievements: Dictionary = {}
 static var tree: Dictionary = {}
 static var shop: Dictionary = {}
 static var stages: Array = []             ## stadi del mondo, dalla goccia al mare
+static var genetics: Dictionary = {}      ## caratteri genetici permanenti (vedi Genetics)
 static var food_radius := PackedFloat32Array()   ## per indice di tipo
 static var food_reach := 0.0
+static var food_plant := PackedByteArray()       ## per indice di tipo: 1 = vegetale
+static var food_drift := PackedByteArray()       ## per indice di tipo: 1 = particella sospesa, si può filtrare
 
 const CATEGORIES: PackedStringArray = ["mouth", "eye", "propulsion", "defense", "attack", "sensory", "support", "deco"]
 
@@ -41,9 +44,13 @@ static func load_all() -> void:
 	foods = _read("foods")
 	food_ids = PackedStringArray(foods.keys())
 	food_radius.clear()
+	food_drift.clear()
+	food_plant.clear()
 	food_reach = 0.0
 	for id in food_ids:
 		food_radius.append(float(foods[id].radius))
+		food_plant.append(1 if foods[id].kind == "plant" else 0)
+		food_drift.append(1 if (foods[id].get("tags", []) as Array).has("particle") else 0)
 		food_reach = maxf(food_reach, food_radius[-1])
 	biomes = _read("biomes")
 	biome_ids = PackedStringArray(biomes.keys())
@@ -60,6 +67,7 @@ static func load_all() -> void:
 	tree = _read("tree")
 	shop = _read("shop")
 	stages = _read("stages").get("list", [])
+	genetics = _read("genetics")
 
 
 static func _read(file: String) -> Dictionary:

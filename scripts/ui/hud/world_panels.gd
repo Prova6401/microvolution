@@ -44,6 +44,7 @@ static func pause(screen: Control) -> Control:
 		if NetworkManager.is_shared():
 			g.add_child(tile("PLAY_WHO", "friends", func() -> void: screen.open_panel("party")))
 		g.add_child(tile("SET_ACT_MAP", "map", func() -> void: screen.open_panel("map")))
+		g.add_child(tile("GV_TITLE", "genome", func() -> void: screen.open_panel("genome")))
 		g.add_child(tile("NAV_MISSIONS", "missions", func() -> void: screen.open_panel("missions")))
 		g.add_child(tile("NAV_SETTINGS", "settings", func() -> void: screen.open_panel("settings")))
 		g.add_child(tile("TOUCH_EDIT", "drag", screen.edit_touch))
@@ -65,6 +66,7 @@ static func pause(screen: Control) -> Control:
 	v.add_child(UI.button("RESUME", "play", "primary", screen.close_panel))
 	if NetworkManager.is_shared():
 		v.add_child(UI.button("PLAY_WHO", "friends", "normal", func() -> void: screen.open_panel("party")))
+	v.add_child(UI.button("GV_TITLE", "genome", "normal", func() -> void: screen.open_panel("genome")))
 	v.add_child(UI.button("NAV_MISSIONS", "missions", "normal", func() -> void: screen.open_panel("missions")))
 	v.add_child(UI.button("NAV_SETTINGS", "settings", "normal", func() -> void: screen.open_panel("settings")))
 	if screen.back_to_editor():

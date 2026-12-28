@@ -234,6 +234,7 @@ func _friend_card(msg: Dictionary, creature: Dictionary = {}) -> Dictionary:
 	msg["owned"] = AccountManager.profile.get("owned", [])
 	msg["level"] = AccountManager.level()
 	msg["upgrades"] = AccountManager.upgrades()
+	msg["genes"] = AccountManager.genome(str(msg.blueprint.get("line", "")))
 	return msg
 
 

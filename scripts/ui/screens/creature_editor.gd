@@ -79,7 +79,7 @@ func _ready() -> void:
 		base = {}
 	model.load_blueprint(source, base)
 	_sync_account()
-	_base_stats = StatsCalculator.compute(args.blueprint if morph >= 0 else model.baseline)
+	_base_stats = AccountManager.stats_of(args.blueprint if morph >= 0 else model.baseline)
 	model.shape_changed.connect(_on_model)
 	model.look_changed.connect(_on_model)
 	model.selection_changed.connect(_on_selection)
@@ -901,7 +901,17 @@ func _diet_page() -> void:
 	var race := str(model.bp.diet)
 	box.add_child(UI.label("ED_DIET", "small", UI.MUTED))
 	box.add_child(UI.hbox(UI.S3, [UI.icon("path_" + race, 30, Onboarding.PATH_COLORS[race]), UI.expand(UI.vbox(2, [UI.label("DIET_" + race.to_upper(), "body"), UI.label("DIET_%s_D" % race.to_upper(), "caption", UI.MUTED, true)]))]))
+	# I caratteri genetici si leggono: sono dell'essere e nessuna modifica al corpo li cambia.
+	var genes := Genetics.listed(AccountManager.genome(str(model.bp.line)))
+	if not genes.is_empty():
+		box.add_child(UI.label("ED_GENES", "small", UI.MUTED))
+		var row := UI.flow(6)
+		for id in genes:
+			row.add_child(UI.button(Genetics.title(id), Genetics.icon(id), "ghost", func() -> void: SceneManager.modal(GeneView.sheet(id), 600)))
+		box.add_child(row)
+		box.add_child(UI.label("ED_GENES_D", "caption", UI.FAINT, true))
 	box.add_child(UI.label("ED_SPEC", "small", UI.MUTED))
+	box.add_child(UI.label("ED_SPEC_D", "caption", UI.FAINT, true))
 	for id: String in Catalog.balance.specializations:
 		box.add_child(_bio_card("SPEC_" + id.to_upper(), "spec:" + id, model.bp.spec == id, func() -> void: model.set_bio("spec", id)))
 
@@ -1197,7 +1207,7 @@ func _save(evolve: bool) -> void:
 		return
 	if SceneManager.check(res, "ED_SAVED"):
 		model.baseline = saved
-		_base_stats = StatsCalculator.compute(saved)
+		_base_stats = AccountManager.stats_of(saved)
 		canvas.view.celebrate()
 		if evolve:
 			AudioManager.sfx("evolve")

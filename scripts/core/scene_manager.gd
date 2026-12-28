@@ -5,7 +5,8 @@ signal screen_changed(id: String)
 
 const SCREENS := {
 	"onboarding": "res://scripts/ui/screens/onboarding.gd", "menu": "res://scripts/ui/screens/main_menu.gd",
-	"editor": "res://scripts/ui/screens/creature_editor.gd", "world": "res://scripts/gameplay/view/world_screen.gd",
+	"editor": "res://scripts/ui/screens/creature_editor.gd", "genes": "res://scripts/ui/screens/gene_choice.gd",
+	"world": "res://scripts/gameplay/view/world_screen.gd",
 }
 
 var current_id := ""

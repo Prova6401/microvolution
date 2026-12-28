@@ -1,5 +1,5 @@
 extends Node2D
-## Foglio di verifica visiva: genera un PNG con creature diverse. Argomenti: niente | era1…era4 | parts N | recast1…recast4 | foods
+## Foglio di verifica visiva: genera un PNG con creature diverse. Argomenti: niente | era1…era4 | parts N | recast1…recast4 | foods | genes carn|omni|herb
 
 
 func _ready() -> void:
@@ -8,6 +8,9 @@ func _ready() -> void:
 	var set_name: String = (Array(OS.get_cmdline_user_args()) + [""])[0]
 	if set_name == "foods":
 		await _foods()
+		return
+	if set_name == "genes":
+		await _genes((Array(OS.get_cmdline_user_args()) + ["", "carn"])[1])
 		return
 	for i in 12:
 		var d := Blueprint.default_creature() if i == 0 else CreatureGenerator.random(i * 97 + 5, 4 + i * 3)
@@ -45,17 +48,49 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+## I sedici caratteri di una razza, ciascuno da solo sul corpo del suo mondo; in fondo quattro genomi completi.
+func _genes(diet: String) -> void:
+	var views: Array[CreatureView] = []
+	for i in 20:
+		var genes := PackedStringArray()
+		var step := i / 4 + 1
+		if step <= 4:
+			genes = [Genetics.options(diet, step)[i % 4]]
+		else:
+			for s in range(1, 5):
+				genes.append(Genetics.options(diet, s)[(i + s) % 4])
+		var v := CreatureView.new()
+		add_child(v)
+		v.genes = genes
+		v.set_blueprint(CreatureGenerator.random((i % 4) * 41 + 9, 8, {"carn": "hunter", "omni": "drifter", "herb": "grazer"}[diet], {}, mini(step, 4)))
+		v.position = Vector2(200 + (i % 4) * 400, 95 + (i / 4) * 178)
+		v.scale = Vector2.ONE * minf(1.5, 88.0 / v.shape.bound)
+		views.append(v)
+		var l := Label.new()
+		l.text = "  ".join(Array(genes).map(func(g: String) -> String: return g.get_slice("_", 1) + ":" + str(Genetics.def(g).look)))
+		l.add_theme_font_size_override("font_size", 13)
+		l.position = v.position + Vector2(-150, 70)
+		add_child(l)
+	for f in 40:
+		for v in views:
+			v.animate(1.0 / 60.0, 0.0, 0.8)
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://tests/output/creatures_genes_%s.png" % diet)
+	get_tree().quit()
+
+
 ## Tutti i cibi, ingranditi, con il nome.
 func _foods() -> void:
 	var view := FoodView.new()
-	view.scale = Vector2(3.0, 3.0)
+	view.scale = Vector2(2.4, 2.4)
 	add_child(view)
 	for i in Catalog.food_ids.size():
-		var p := Vector2(110 + (i % 8) * 200, 110 + (i / 8) * 225)
-		view.add(i * 7 + 1, p / 3.0, i)
+		var p := Vector2(90 + (i % 10) * 158, 80 + (i / 10) * 176)
+		view.add(i * 7 + 1, p / 2.4, i)
 		var l := Label.new()
 		l.text = Catalog.food_ids[i]
-		l.position = p + Vector2(-50, 80)
+		l.position = p + Vector2(-50, 58)
 		add_child(l)
 	await get_tree().create_timer(1.2).timeout
 	await RenderingServer.frame_post_draw

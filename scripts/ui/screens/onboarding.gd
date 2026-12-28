@@ -308,6 +308,7 @@ func _step_race(v: VBoxContainer) -> void:
 			i += 1
 			line = "%s_%s%d" % [key, str(side[0]).to_upper(), i]
 	_foot.add_theme_constant_override("separation", UI.S2)
+	_foot.add_child(UI.label("PATH_NEXT", "small", UI.MUTED, true))
 	_foot.add_child(UI.label("PATH_FOREVER", "small", UI.WARN, true))
 	_foot.add_child(UI.hbox(UI.S3, [UI.button("PATH_OTHERS", "back", "normal", func() -> void: _show("path")), UI.spacer(), UI.button("CONFIRM", "check", "primary", _choose_race)]))
 

@@ -44,12 +44,15 @@ func _play() -> void:
 
 ## Ogni stadio vuole un corpo adatto: se all'essere in uso manca, prima lo si crea nell'editor.
 static func launch(args: Dictionary, stage: int) -> void:
-	if not AccountManager.form_for(stage).is_empty():
-		SceneManager.go("world", args)
-		return
 	var from := AccountManager.form_for(stage - 1)
 	if from.is_empty():
 		from = AccountManager.active_creature()
+	if not AccountManager.missing_traits(stage).is_empty():      # prima i caratteri, poi il corpo
+		SceneManager.go("genes", {"stage": stage, "blueprint": from.blueprint, "then": args})
+		return
+	if not AccountManager.form_for(stage).is_empty():
+		SceneManager.go("world", args)
+		return
 	SceneManager.go("editor", {"blueprint": from.blueprint, "morph": stage, "then": args})
 
 

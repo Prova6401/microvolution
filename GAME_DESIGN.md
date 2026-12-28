@@ -9,13 +9,39 @@ Un account ha tre posti: tre esseri, ognuno con il suo nome e la sua razza, scel
 | | Erbivoro | Onnivoro | Carnivoro |
 |---|---|---|---|
 | Crescita | ×2 | ×1 | ×0,5 |
-| Attacco | ×1 | ×1 | ×2, anche dopo i potenziamenti |
+| Attacco | ×0,85 | ×1 | ×2, anche dopo i potenziamenti |
+| Vita | ×1,2 | ×1 | ×0,85 |
+| Velocità | ×1 | ×1 | ×1,08 |
+| Consumo | ×0,9 | ×1 | ×1 |
+| Quanto dev'essere più piccolo chi si ingoia | ×1,35 | ×1 | ×0,95 |
 | Mangia | solo piante | tutto | solo carne |
 
-L'erbivoro può uccidere un carnivoro ma non se ne nutre. In cambio le piante ricrescono in fretta attorno a lui, sempre fuori dalla sua vista (`browse_ticks`, `browse_near`).
+L'erbivoro può uccidere un carnivoro ma non se ne nutre. Può ingoiare chi è molto più piccolo, solo con un colpo potente e con una resa di un quarto (`herb_gulp`). In cambio le piante ricrescono in fretta attorno a lui, sempre fuori dalla sua vista (`browse_ticks`, `browse_near`).
+
+## Genoma (`data/genetics.json`, `genetics.gd`, `biology.gd`)
+A ogni metamorfosi si sceglie un carattere tra i quattro della propria razza per quel passaggio. È permanente, gratuito e appartiene all'essere, non all'account: 12 caratteri per passaggio, 48 in tutto, 256 combinazioni per razza.
+
+- **Due sistemi distinti.** I caratteri genetici sono per sempre. I sei adattamenti fisiologici (`spec`) si comprano e si cambiano nell'editor. Quando fanno la stessa cosa usano lo stesso codice, e il più debole conta per il 35% (`limits.same`).
+- **Ogni carattere ha un difetto** e almeno una condizione o un modo di giocare in cui rende. Gli effetti sono dati (`fx`: che cosa, quanto, quando); nessun carattere ha codice suo sparso in giro.
+- **Limiti.** La somma dei soli caratteri permanenti e quella con le condizioni del momento hanno due tetti (`limits.*.perm` e `.all`): attacco +35% e +50%, vita +45%, velocità +25% e +35%, crescita +40% e +50%, consumo −35% e −45%.
+- **Condizioni graduali.** Luce, buio, vegetazione, fondale, mare aperto e torbidità accendono gli effetti in proporzione, mai di colpo su un confine.
+- **Scelte mancanti.** Chi ha già superato dei mondi sceglie al primo ingresso i caratteri che gli spettano.
+- **Concorrenti.** Ne hanno quanti il loro mondo consente, adatti alla regione in cui vivono, e li usano: cercano luce, carcasse, nutrienti, ripari, compagni.
+
+## Ambiente
+`WorldDef.eco_at` descrive ogni punto: luce, vegetazione, riparo, fondale, mare aperto, profondità, nutrienti, temperatura, torbidità, corrente (`eco` in `data/biomes.json`). Ai confini i valori sfumano. È calcolato dal seme, quindi è uguale per tutti.
+
+- **Carcasse** (`carcasses.gd`): fresche per 35 secondi, guaste per 45, detrito per 60. Ogni fase vale meno della precedente (×0,65); un terzo di ciò che resta diventa nutrienti.
+- **Nutrienti disciolti**: vivono negli appezzamenti del cibo, si consumano e tornano in due minuti e mezzo.
+- **Fotosintesi e osmosi** danno energia in proporzione a luce e nutrienti. La massa che ne viene ha un tetto legato a quanto si è mangiato davvero (`passive`): da fermi non si passa di mondo.
+- **Filtrazione**: toglie dal mare le particelle che raccoglie, con un ritmo massimo e di più se si nuota.
 
 ## Combattimento (`data/attacks.json`, `strikes.gd`)
 Vita e attacco crescono con la massa (`power_exponent`), con le parti e con i potenziamenti. Il tipo di attacco lo decidono bocca e armi: morso, beccata, stretta, risucchio, trafittura, taglio, frustata, scossa, veleno; ognuno ha portata, angolo, ritmo ed effetti suoi. Una pressione è un colpo. Tenendo premuto almeno 0,4 secondi il rilascio dà un colpo potente, fino a 2,6 volte il danno dopo 1,1 secondi, che costa energia. Un colpo non toglie mai più di una parte della vita di una persona (`max_hit_player`). Durata degli scontri: `tests/duel.tscn`.
+
+**Ingoiare un'altra persona** dà solo la massa che la vittima perde davvero, qualunque sia il bonus del momento, e quella massa non finisce anche nella carcassa.
+
+**Mole** (`inertia` in `stages.json`, `motion.gd`). Crescendo in un mondo si nuota più forte in linea retta, ma lo scatto rende meno e costa di più, e virata e ripartenza rallentano. Inseguimenti misurati con `tests/chase.tscn`.
 
 ## Potenziamenti permanenti (`upgrades` in `data/balance.json`)
 Attacco, vita, corazza, velocità, vista, bocca, energia. Nessun tetto, tranne il livello dell'account. Attacco e vita crescono del 2% a grado, la corazza dell'1%, sempre in linea retta: il doppio arriva al grado 50. Gli altri rallentano, perché velocità e vista infinite romperebbero il gioco. Cinque gradi danno al massimo il 10%, così potenziarsi serve sempre e non rende banali gli scontri. Gli abitanti di ogni mondo hanno gradi propri (`wild`).
@@ -68,10 +94,10 @@ Nascono in un punto qualunque della mappa (`per_zone`, `count`), lontani tra lor
 52 specie con cinque gradi ciascuna, dal protobatterio alla creatura-oceano (`tiers` in `data/balance.json`). Accanto ai punti c'è la grandezza vera (`sizes`): 0,1 µm all'inizio, 0,5 mm all'uscita dalla goccia, 12 cm sulla costa, 1,2 m nella barriera, 25 m a 10 milioni di punti, 30 m al massimo.
 
 ## Creatura
-Corpo da 3 a 10 segmenti, fino a 48 parti (128 disponibili, ognuna adatta a certi mondi), colori, motivi, materiali. Le parti cambiano le statistiche con rendimenti decrescenti; la complessità massima cresce con il livello del giocatore. Sei specializzazioni. Le skin (`skin` in `data/looks.json`) cambiano solo i colori.
+Corpo da 3 a 10 segmenti, fino a 48 parti (128 disponibili, ognuna adatta a certi mondi), colori, motivi, materiali. Le parti cambiano le statistiche con rendimenti decrescenti; la complessità massima cresce con il livello del giocatore. Sei adattamenti fisiologici, più i quattro caratteri del genoma. Le skin (`skin` in `data/looks.json`) cambiano solo i colori.
 
 ## Cibo
-32 tipi: alghe, plancton e detriti nella goccia; larve, vermi, uova, molluschi, crostacei, piante marine, pesciolini, meduse e carne nei mondi successivi. La dieta decide quanto rende ognuno.
+36 tipi: alghe, plancton e detriti nella goccia; larve, vermi, uova, molluschi, crostacei, piante marine, pesciolini, meduse e carne nei mondi successivi. La dieta decide quanto rende ognuno; le etichette (`tags` in `data/foods.json`: alga, macroalga, erba, fitoplancton, particella, guscio, fondale, carcassa…) dicono su quali agiscono i caratteri genetici.
 
 È raro e appartiene ai luoghi (`world` in `balance.json`). La mappa è divisa in appezzamenti: metà quasi vuoti, un terzo normali, pochi ricchi (`food_mix`), uguali per tutti; nel primo mondo i vuoti sono meno poveri (`barren`), e chi arriva trova sempre qualche boccone adatto alla sua bocca. Zone fertili e contese ne hanno di più, le nicchie nascoste offrono bocconi pregiati. Una zona svuotata torna piena in cinque minuti (`food_regrow_s`), anche se nessuno la guarda. Ogni boccone vale tre volte la tabella (`food_worth`).
 

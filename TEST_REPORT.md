@@ -1,6 +1,24 @@
 # Rapporto delle prove
 
-Versione 0.7.0, 28/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito. **Nessuna prova della 0.7.0 su un telefono, un iPhone o un Mac veri.**
+Versione 0.8.0, 28/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito. **Nessuna prova della 0.8.0 su un telefono, un iPhone o un Mac veri.**
+
+## 0.8.0
+| Prova | Esito |
+|---|---|
+| Prove unitarie (`unit1`–`unit4`) e della genetica (`genes1`–`genes3`) | 7 gruppi su 7 |
+| Parità, traduzioni, backend (22), sicurezza, punto di appoggio, rete di base | 6 su 6 |
+| Primo avvio, profilo vecchio, partita, tocco, negozio, uscita, chiusura, dalla goccia all'oceano, recupero dei caratteri | 10 su 10 |
+| Account e partite in rete | 6 gruppi su 9 al primo giro, con altre misure in corso; `mates`, `friends_sea`, `asks` passati ripetuti da soli. Causa probabile, non dimostrata: il carico |
+| Inseguimenti, scontri, crescita, rendimento dei 48 caratteri | valori in [GENETIC_EVOLUTION_UPDATE_REPORT.md](GENETIC_EVOLUTION_UPDATE_REPORT.md) |
+
+| Stesso mondo su Windows e nel browser (`tests/worlds.py`) | 25 impronte su 25 |
+| Installer Windows: installazione in una cartella a parte, avvio, disinstallazione | nessun errore, nessun file rimasto |
+| Partita aperta con tre giochi e il motore finale (`friends_flow.py --open --release`) | superata |
+| Pacchetti Mac (universale, firmato ad hoc), Linux e Android (`versionCode` 12, stessa firma della 0.7) | controllati come file, mai avviati |
+| Versione per il browser (motore Chromium, schermo 844×390): primo avvio, nome, razza, partita | superata |
+| Fotogrammi al secondo, qualità alta, 0.7 → 0.8 (una misura ciascuno) | barriera 207 → 185, oceano 214 → 202 |
+| Passo di simulazione in un minuto, 0.7 → 0.8 (limite 50 ms) | goccia 4,4 → 3,8 ms, picco 19; oceano 5,5 → 6,8 ms, picco 29 |
+| Chi resta fermo cinque minuti (`builds.py idle`) | cresce al massimo del 3%, con o senza luce e nutrienti |
 
 ## 0.7.0
 | Prova | Esito |

@@ -21,6 +21,7 @@ class Soul:
 	var kind := ""
 	var pace := 1.0
 	var bp := {}
+	var genes := PackedStringArray()    ## caratteri genetici: dipendono dal seme, quindi tornano sempre uguali
 	# concorrente
 	var name := ""
 	var limit := 0.0
@@ -116,6 +117,7 @@ func _birth(s: Soul, first: bool = false) -> void:
 	var grown := _sim.swell(_sim._anchor().z)
 	s.seed = rng.randi()
 	s.bp = {}
+	s.genes = PackedStringArray()
 	s.live = 0
 	s.rival_of = 0
 	s.pos = _place(first)
@@ -178,6 +180,24 @@ func _next_goal(s: Soul) -> Vector2:
 	var rng := _sim.rng
 	if s.herd:
 		return (s.pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(800.0, 4000.0) * _sim.world.view).limit_length(_sim.world.radius * 0.93)
+	# Anche lontano dagli occhi ognuno va dove il suo corpo sta meglio: tra qualche meta possibile sceglie la più adatta.
+	var wants := PackedStringArray()
+	for id in s.genes:
+		for what: String in Genetics.def(id).likes:
+			if what != "life" and not wants.has(what):
+				wants.append(what)
+	if not wants.is_empty():
+		var best := Vector2.INF
+		var most := -1.0
+		for i in 4:
+			var p := _sim.near_hotspot(s.pos)
+			var v := rng.randf() * 0.25
+			for what in wants:
+				v += Genetics.suits(_sim.world.biome_at(p), what) / wants.size()
+			if v > most:
+				most = v
+				best = p
+		return best + Vector2(rng.randfn(), rng.randfn()) * 300.0
 	return _sim.near_hotspot(s.pos) + Vector2(rng.randfn(), rng.randfn()) * 300.0
 
 
@@ -292,7 +312,12 @@ func _embody(s: Soul) -> void:
 	c.kind = SimCreature.Kind.BOT
 	c.level = s.level
 	c.upgrades = _sim.wild
-	c.set_blueprint(s.bp if not s.bp.is_empty() else CreatureGenerator.random(s.seed, s.level, s.kind, {}, s.era))
+	c.habitat = _sim.world.stage
+	var bp := s.bp if not s.bp.is_empty() else CreatureGenerator.random(s.seed, s.level, s.kind, {}, s.era)
+	if s.genes.is_empty():
+		s.genes = _sim._inborn(bp, s.pos, SimCreature.Kind.BOT, s.seed)
+	c.genes = s.genes
+	c.set_blueprint(bp)
 	c.name = s.name
 	c.blueprint["name"] = s.name
 	c.mass = s.mass
@@ -329,10 +354,13 @@ func _join(s: Soul) -> bool:
 	if s.stats == null:
 		s.bp = CreatureGenerator.random(s.seed, s.level, s.kind, {}, s.era)
 		s.stats = StatsCalculator.compute(s.bp)
+		s.genes = _sim._inborn(s.bp, s.pos, SimCreature.Kind.FAUNA, s.seed)
 	var c := SimCreature.new()
 	c.kind = SimCreature.Kind.FAUNA
 	c.party = "herd_%d" % s.get_instance_id()
 	c.upgrades = _sim.wild
+	c.habitat = _sim.world.stage
+	c.genes = s.genes
 	c.set_blueprint(s.bp, s.stats)
 	c.name = s.bp.name
 	c.pace = s.pace

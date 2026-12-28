@@ -1,5 +1,5 @@
 extends Node
-## Misura della crescita in un mondo normale. Args: tipo (grazer, hunter…, nuovo = corpo iniziale; con -herb, -omni o -carn la razza), UPS = grado di ogni potenziamento, minuti, seme, stadio, pilota (1 = una persona che mangia ciò che trova, 2 = una persona che esplora e va alle sfide, 0 = IA dei bot), massa iniziale mostrata.
+## Misura della crescita in un mondo normale. Args: tipo (grazer, hunter…, nuovo = corpo iniziale; con -herb, -omni o -carn la razza), UPS = grado di ogni potenziamento, GENES = caratteri (una cifra 0-3 per passaggio, per esempio 0123, oppure gli identificativi), minuti, seme, stadio, pilota (1 = una persona che mangia ciò che trova, 2 = una persona che esplora e va alle sfide, 3 = una persona che resta ferma, 0 = IA dei bot), massa iniziale mostrata.
 var _scared := 0
 var _looks := 0
 var _was := Vector2.INF
@@ -29,11 +29,12 @@ func _ready() -> void:
 	if race != "":
 		bp.diet = race
 	var start := float(sim.rules.start)
-	var c := sim.add_player("p", "P", bp, 6, "", -1.0, ups)
+	var genes := _genes(str(bp.diet), stage)
+	var c := sim.add_player("p", "P", bp, 6, "", -1.0, ups, genes)
 	if a.size() > 5:
 		start = float(a[5]) / sim.world.scale
 		c.mass = start
-	var human := a.size() > 4 and a[4] in ["1", "2"]
+	var human := a.size() > 4 and a[4] in ["1", "2", "3"]
 	_tour = human and a[4] == "2"
 	if not human:
 		c.brain = AiBrain.new(sim.rng, AiBrain.Mode.BOT, 1.2)
@@ -48,7 +49,8 @@ func _ready() -> void:
 	for i in int(minutes * 1200):
 		var was := c.mass
 		if human:
-			_drive(sim, c, i)
+			if a[4] != "3":
+				_drive(sim, c, i)
 			sim.step_motion(c, c.dir, c.want_sprint, 0.05)
 		sim.tick(0.05)
 		for k in 5:
@@ -75,7 +77,7 @@ func _ready() -> void:
 			_aim = Vector2.INF
 			var path := c.path
 			var seen := c.visited
-			c = sim.add_player("p", "P", bp, 6, "", SimWorld.reborn(sim.rules, m), ups)
+			c = sim.add_player("p", "P", bp, 6, "", SimWorld.reborn(sim.rules, m), ups, genes)
 			c.path = path
 			c.visited = seen
 			if not human:
@@ -97,6 +99,17 @@ func _ready() -> void:
 	print(line, "  morti ", deaths, "  passaggio ", reached, " ", Passage.progress(sim.world, c.path, sim.shown(c)), "  altro più grande ", roundi(top), "  ms/tick %.2f" % ((Time.get_ticks_msec() - t0) / (minutes * 1200)))
 	print("   ", ["swallowed", "fish_eaten", "kills", "food_eaten"].map(func(k: String) -> String: return "%s=%d" % [k, tally.get(k, 0)]), "  dna %d xp %d" % [c.life.dna, c.life.xp], "  ms: ia/moto/cibo/contatti/vita ", parts.map(func(x: float) -> float: return snappedf(x / (minutes * 1200), 0.01)), " minacciato %d%%, vicine %.0f di %d, cibo %d" % [100 * _scared / maxi(_looks, 1), near / (minutes * 1200), sim.creatures.size(), sim.foods.count])
 	get_tree().quit()
+
+
+## Il genoma di prova: quello di chi è arrivato fin qui.
+func _genes(diet: String, stage: int) -> PackedStringArray:
+	var want := OS.get_environment("GENES")
+	if want == "" or not want.is_valid_int():
+		return want.split(",", false)
+	var out := PackedStringArray()
+	for step in range(1, stage + 1):
+		out.append(Genetics.options(diet, step)[int(want[mini(step - 1, want.length() - 1)])])
+	return out
 
 
 ## Un giocatore attento ma non perfetto: decide cinque volte al secondo, va al boccone più conveniente che vede, scappa da chi è più grosso.

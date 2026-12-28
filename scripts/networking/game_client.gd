@@ -25,6 +25,7 @@ class Entity:
 	var mate := false
 	var blueprint: Dictionary = {}
 	var stats: CreatureStats
+	var genes := PackedStringArray()  ## caratteri genetici attivi in questo mondo
 	var version := -1
 	var seen := 0.0
 	var samples: Array[Array] = []    ## [tempo, pos, angolo, velocità]
@@ -35,6 +36,7 @@ class Entity:
 	var health := 1.0
 	var flags := 0
 	var boosts := 0                   ## potenziamenti attivi e segni particolari (SimCreature.boost_bits)
+	var signs := 0                    ## effetti dei caratteri che si vedono (Biology.Sign)
 
 var phase := Phase.IDLE
 var world: WorldDef
@@ -42,6 +44,8 @@ var stage := 0                       ## stadio del mondo: 0 goccia, 1 acque bass
 var path := Passage.empty()          ## cammino verso il mondo successivo (vedi Passage); "v": luoghi già visitati
 var morph := -1                      ## metamorfosi in attesa del nuovo corpo: stadio di arrivo, -1 = nessuna
 var my_id := 0
+var my_agility := 1.0                 ## prontezza nel girare data dal momento (vedi Biology)
+var bio := {}                          ## condizioni che accendono i propri caratteri, dal server
 var borrowed := 0                    ## quante volte si è dovuta usare la geometria di chi ospita
 var _greeting := {}                  ## benvenuto in attesa della geometria esatta
 var _exact: WorldDef
@@ -406,6 +410,8 @@ func _on_welcome(raw: Variant) -> void:
 		events[int(e.id)] = e
 		_flow(e, true)
 	boosts.clear()
+	bio = {}
+	my_agility = 1.0
 	phase = Phase.PLAYING if w.alive else Phase.DEAD
 	_infos.clear()
 	_trigger = Strikes.Trigger.new()
@@ -474,7 +480,8 @@ func _on_snapshot(data: PackedByteArray) -> void:
 		e.mass = Protocol.dequantize_mass(q[4])
 		e.health = q[5] / 255.0
 		e.flags = q[6]
-		e.boosts = q[8]
+		e.boosts = q[8] & 0xff
+		e.signs = q[8] >> 8
 	if not faceless.is_empty() and absf(snap.time - _asked) > 0.5:
 		_asked = snap.time
 		request({"r": "info", "ids": faceless.slice(0, 32)})
@@ -506,6 +513,8 @@ func _apply_info(e: Entity, d: Dictionary) -> void:
 	e.stats = StatsCalculator.compute(e.blueprint)
 	e.stats.grade = world.scale if world else 1.0
 	Upgrades.apply(e.stats, Upgrades.clean(d.get("u"), int(Catalog.balance.progression.max_level)) if e.kind == SimCreature.Kind.PLAYER else Upgrades.wild(stage), e.kind as SimCreature.Kind)
+	e.genes = Genetics.unpack(d.get("g"), str(e.blueprint.diet))
+	Genetics.apply(e.stats, e.genes, stage)
 	e.version = int(d.v)
 	if e.id == my_id:
 		my_stats = e.stats
@@ -526,6 +535,10 @@ func _on_event(e: Dictionary) -> void:
 		"path":
 			if int(e.id) == my_id:
 				path = Passage.clean(e.path)
+		"bio":
+			if int(e.id) == my_id:
+				bio = e
+				my_agility = clampf(float(e.get("ag", 1.0)), 0.5, 1.5)
 		"morph":
 			morph = clampi(int(e.get("to", 1)), 1, Catalog.stages.size() - 1)
 		"event":
@@ -555,6 +568,8 @@ func _on_event(e: Dictionary) -> void:
 		"respawned":
 			my_id = int(e.id)
 			phase = Phase.PLAYING
+			bio = {}
+			my_agility = 1.0
 			_trigger = Strikes.Trigger.new()
 			_echo = 0
 			_strike_at = 0.0
@@ -677,14 +692,14 @@ func _strike(press: bool) -> float:
 	var power := _trigger.update(t, press, flags & SimCreature.Flag.STUN != 0)
 	if power <= 0.0 or t < _strike_at or flags & (SimCreature.Flag.STUN | SimCreature.Flag.DOCKED) != 0:
 		return 0.0
-	var heavy := power > 1.0 and my_energy >= Strikes.cost(true)
-	if my_energy < Strikes.cost(heavy):
+	var heavy := power > 1.0 and my_energy >= Strikes.cost(my_stats, true)
+	if my_energy < Strikes.cost(my_stats, heavy):
 		return 0.0
 	_trigger.fired()
 	_combo = _combo + 1 if t - _combo_time < 2.2 else 0
 	_combo_time = t
 	var style := Strikes.style_of(my_stats, _combo, heavy)
-	_strike_rest = Strikes.rest(style, heavy)
+	_strike_rest = Strikes.rest(my_stats, style, heavy)
 	_strike_at = t + _strike_rest
 	_echo = mini(_echo + 1, 4)
 	game_event.emit({"t": "fx", "k": "bite", "id": my_id, "x": render_pos.x, "y": render_pos.y, "s": Strikes.KINDS.find(style), "c": Strikes.How.HEAVY if heavy else 0, "n": _combo})
@@ -710,7 +725,7 @@ func _predict(state: Motion.State, cmd: Array, time: float) -> void:
 	var sprint: bool = cmd[2] & Protocol.IN_SPRINT != 0 and my_energy > 3.0 and (cmd[1] as Vector2).length() > 0.1
 	if cmd[5] > 0.0:
 		state.vel += Vector2.from_angle(state.angle) * float(cmd[5])
-	Motion.step(state, cmd[1], sprint, my_stats, my_mass, my_speed_mult, world, time, _dt)
+	Motion.step(state, cmd[1], sprint, my_stats, my_mass, my_speed_mult, world, time, _dt, my_agility)
 
 
 func _reconcile(s: Array, ack: int) -> void:

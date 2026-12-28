@@ -330,6 +330,8 @@ ED_DUPLICATE,Duplica (Ctrl+D),Duplicate (Ctrl+D)
 ED_FINISH_FIRST,Completa la tua prima creatura per continuare,Finish your first creature to continue
 ED_FIT,Centra la creatura,Center creature
 ED_FRONT,Davanti,Front
+ED_GENES,Caratteri genetici permanenti,Permanent genetic traits
+ED_GENES_D,Scelti nelle metamorfosi: restano a questo essere per sempre e nessuna modifica li tocca.,Chosen during metamorphoses: they stay with this being forever and no edit changes them.
 ED_GLOW,Luminosità,Glow
 ED_LEAVE,Esci,Leave
 ED_LEAVE_TEXT,Le modifiche a questa creatura andranno perse.,Changes to this creature will be lost.
@@ -360,7 +362,8 @@ ED_SIZE,Dimensione,Size
 ED_SNAP,Aggancio alla griglia,Snap to grid
 ED_SNAP_OFF,Togli allineamento,Turn off snapping
 ED_SNAP_ON,Attiva allineamento,Turn on snapping
-ED_SPEC,Specializzazione,Specialization
+ED_SPEC,Adattamento fisiologico,Physiological adaptation
+ED_SPEC_D,Uno solo per volta: lo cambi quando vuoi.,One at a time: change it whenever you like.
 ED_STATS,Statistiche,Stats
 ED_STATS_HINT,Confronto con la versione salvata,Compared with the saved version
 ED_STATS_SHORT,Statistiche,Stats
@@ -415,6 +418,11 @@ ERR_FRIENDS_NAT,Non riesco a raggiungere chi ospita. Controllate la connessione 
 ERR_FRIEND_CODE,Nessun giocatore ha questo codice,No player has this code
 ERR_FRIEND_GONE,La partita del tuo amico è finita,Your friend's match has ended
 ERR_FULL,Il server è pieno,The server is full
+ERR_GENE,Questo carattere non è adatto alla tua stirpe.,This trait does not suit your lineage.
+ERR_GENES_MISSING,Prima di entrare in questo mondo scegli i tuoi caratteri genetici.,Choose your genetic traits before entering this world.
+ERR_GENE_CHOSEN,Hai già scelto il carattere di questa metamorfosi.,You already chose the trait for this metamorphosis.
+ERR_GENE_EARLY,Potrai sceglierlo dopo la metamorfosi giusta.,You can choose it after the right metamorphosis.
+ERR_GENE_ORDER,Prima scegli il carattere della metamorfosi precedente.,First choose the trait of the previous metamorphosis.
 ERR_GUEST_SECRET,Accesso ospite non valido,Invalid guest access
 ERR_HOST_LEFT,Chi ospitava ha lasciato la partita,The host left the match
 ERR_INPUT,Dati non validi,Invalid data
@@ -443,6 +451,7 @@ ERR_PASSWORD_WRONG,Password errata,Wrong password
 ERR_PATH_CHOSEN,La razza di questo essere è già stata scelta e non si può cambiare.,This creature's race has already been chosen and can't be changed.
 ERR_PRIVACY,Questo giocatore non accetta richieste,This player doesn't accept requests
 ERR_QUERY,Scrivi un codice o un nome,Type a code or a name
+ERR_RACE_FIRST,Prima scegli il percorso evolutivo del tuo essere.,First choose your being's evolutionary path.
 ERR_RATE,Troppe richieste: attendi un momento,Too many requests: wait a moment
 ERR_RECOVERY,Codice di recupero errato,Wrong recovery code
 ERR_RELAY_SPENT,"Le due reti non si parlano e il punto di appoggio ha finito lo spazio gratuito di oggi. Riprovate domani, oppure collegatevi alla stessa Wi-Fi.","These two networks can't talk directly and today's free relay allowance is used up. Try again tomorrow, or join the same Wi-Fi."
@@ -515,6 +524,7 @@ FILTER_OWNED,Sbloccate,Unlocked
 FOOD_ALGAE,Alga,Algae
 FOOD_ANCHOVY,Acciuga,Anchovy
 FOOD_BACTERIA,Colonia di batteri,Bacteria colony
+FOOD_CARRION,Carne decomposta,Decaying flesh
 FOOD_CRAB,Granchio,Crab
 FOOD_DETRITUS,Detriti,Detritus
 FOOD_DIATOM,Diatomea,Diatom
@@ -536,6 +546,7 @@ FOOD_MUSSEL,Cozza,Mussel
 FOOD_NAUPLIUS,Larva di crostaceo,Crustacean larva
 FOOD_NECTAR,Nettare,Nectar
 FOOD_PEARL,Perla,Pearl
+FOOD_PHYTO,Fitoplancton,Phytoplankton
 FOOD_PLANKTON,Plancton,Plankton
 FOOD_POLYP,Polipo di corallo,Coral polyp
 FOOD_REMAINS,Resti organici,Remains
@@ -547,10 +558,12 @@ FOOD_SEAGRASS,Posidonia,Seagrass
 FOOD_SHIELD,Scudo,Shield
 FOOD_SHRIMP,Gamberetto,Shrimp
 FOOD_SNAIL,Chiocciola di mare,Sea snail
+FOOD_SNOW,Neve marina,Marine snow
 FOOD_SPORE,Spora,Spore
 FOOD_SQUID,Calamaro,Squid
 FOOD_STARFISH,Stella marina,Starfish
 FOOD_TURBO,Turbo,Turbo
+FOOD_TURF,Alghe basse,Algal turf
 FOOD_URCHIN,Riccio di mare,Sea urchin
 FOOD_WAVE,Onda d'urto,Shockwave
 FOOD_WORM,Verme marino,Sea worm
@@ -597,12 +610,270 @@ GAME_KING,Nel cerchio da %d s,In the circle for %d s
 GAME_PLACE,%dº su %d,#%d of %d
 GAME_RINGS,Anelli %d / %d,Rings %d / %d
 GAME_SIEGE,Resistito %d / %d s,Held out %d / %d s
+GC_CATCH_UP,Scelta %d di %d: questo essere ha già compiuto metamorfosi senza un carattere. Decidi ora quali ha maturato.,Choice %d of %d: this being already went through metamorphoses without a trait. Decide now which ones it developed.
+GC_CONFIRM,Scegli per sempre,Choose forever
+GC_DONE,Nuovo carattere: %s,New trait: %s
+GC_FOREVER,Scelta definitiva: resta anche dopo la morte e non si può cambiare nell'editor.,Final choice: it stays even after death and cannot be changed in the editor.
+GC_HINT,"Tocca una scheda per leggere pregi, difetti e condizioni. Nessuna è migliore delle altre: cambiano il modo di vivere.","Select a card to read strengths, weaknesses and conditions. None is better than the others: they change the way you live."
+GC_LEAVE_TEXT,La metamorfosi resta in sospeso: la prossima volta ripartirai da questa scelta. DNA ed esperienza sono già tuoi.,The metamorphosis stays pending: next time you will start again from this choice. DNA and experience are already yours.
+GC_OTHERS,Le altre tre,The other three
+GC_PREVIEW,Come cambi,How you change
+GC_PREVIEW_D,"Solo gli effetti sempre attivi, a parità di corpo.","Only always-active effects, with the same body."
+GC_TEXT,Scegli il carattere genetico che questo essere avrà per sempre. Poi preparerai il corpo.,Choose the genetic trait this being will keep forever. Then you will prepare its body.
+GC_TITLE,Metamorfosi: %s,Metamorphosis: %s
 GENERATION_N,Generazione %d,Generation %d
+GENE_CARN_ABYSSAL,Predatore abissale,Abyssal predator
+GENE_CARN_ABYSSAL_D,Vede nel buio e nel buio dà il meglio. La luce forte lo infastidisce.,Sees in the dark and thrives there. Strong light bothers it.
+GENE_CARN_ABYSSAL_P,Caccia nelle acque scure e passa in fretta da quelle luminose.,Hunt in dark waters and hurry through bright ones.
+GENE_CARN_ADVANCED_SCAVENGER,Necrofago avanzato,Advanced scavenger
+GENE_CARN_ADVANCED_SCAVENGER_D,Un olfatto straordinario e uno stomaco che non butta via niente.,An extraordinary nose and a stomach that wastes nothing.
+GENE_CARN_ADVANCED_SCAVENGER_P,Vai di carcassa in carcassa seguendo la traccia sullo schermo.,Move from carcass to carcass following the trail on screen.
+GENE_CARN_AMBUSHER,Agguato,Ambusher
+GENE_CARN_AMBUSHER_D,"Resta quasi immobile tra le piante o contro una roccia, poi colpisce con tutta la forza.","Stays almost still among plants or against a rock, then strikes with full force."
+GENE_CARN_AMBUSHER_P,Aspetta nascosto due secondi: il primo colpo vale di più.,Wait two seconds in hiding: the first blow counts for more.
+GENE_CARN_APEX,Predatore apicale,Apex predator
+GENE_CARN_APEX_D,"In cima alla catena alimentare: attacco enorme, ma mantenersi costa caro.","Top of the food chain: enormous attack, but costly to sustain."
+GENE_CARN_APEX_P,Caccia sempre: chi si ferma ha fame.,Keep hunting: whoever stops goes hungry.
+GENE_CARN_CAMOUFLAGED,Mimetico,Camouflaged
+GENE_CARN_CAMOUFLAGED_D,Tra la vegetazione gli abitanti si accorgono tardi di lui. Gli altri giocatori lo vedono sempre.,"Among vegetation, creatures notice it late. Other players always see it."
+GENE_CARN_CAMOUFLAGED_P,Resta nel verde e lascia che la preda si avvicini.,Stay in the green and let your prey come closer.
+GENE_CARN_CANNIBAL,Cannibale,Cannibal
+GENE_CARN_CANNIBAL_D,"Digerisce benissimo la carne di chi ha la sua stessa razza, un po' meno quella degli altri.","Digests flesh of its own race superbly, and that of others a little worse."
+GENE_CARN_CANNIBAL_P,"Caccia gli altri carnivori, chiunque li abbia creati.","Hunt other carnivores, whoever made them."
+GENE_CARN_CONSTRICTOR,Costrittore,Constrictor
+GENE_CARN_CONSTRICTOR_D,Il suo morso stringe e rallenta la preda per due secondi.,Its bite squeezes and slows the prey for two seconds.
+GENE_CARN_CONSTRICTOR_P,Basta raggiungerla una volta: poi non scappa più.,Reach it just once: after that it cannot run.
+GENE_CARN_ENGULFING,Fagocitante,Engulfer
+GENE_CARN_ENGULFING_D,Avvolge le prede con tutto il corpo e le inghiotte anche se non sono minuscole.,Wraps its whole body around prey and swallows it even when it is not tiny.
+GENE_CARN_ENGULFING_P,Avvicinati piano e chiudi la bocca una volta sola.,Come in slowly and close your mouth just once.
+GENE_CARN_MACROPHAGE,Macrofago,Macrophage
+GENE_CARN_MACROPHAGE_D,Bocca immensa: inghiotte prede che agli altri resterebbero in gola.,An immense mouth: swallows prey that would choke others.
+GENE_CARN_MACROPHAGE_P,Sei lento: scegli bene la preda e taglia la strada.,You are slow: choose your prey well and cut it off.
+GENE_CARN_PACK_HUNTER,Cacciatore di branco,Pack hunter
+GENE_CARN_PACK_HUNTER_D,Diventa più forte quando i compagni vicini cacciano con lui.,Grows stronger when nearby companions hunt alongside it.
+GENE_CARN_PACK_HUNTER_P,Gioca in gruppo o vicino a chi ha il tuo stesso istinto.,"Play in a group, or near those who share your instinct."
+GENE_CARN_PARASITE,Parassita opportunista,Opportunistic parasite
+GENE_CARN_PARASITE_D,"Mordendo un corpo molto più grande ci resta attaccato e ne assorbe vita, energia e un po' di massa.","Biting a much larger body, it clings on and drains health, energy and a little mass."
+GENE_CARN_PARASITE_P,"Cerca giganti distratti, attaccati e stacca in tempo.","Look for distracted giants, latch on and let go in time."
+GENE_CARN_PELAGIC,Predatore pelagico,Pelagic predator
+GENE_CARN_PELAGIC_D,"Nato per il mare aperto: velocissimo al largo, impacciato tra gli scogli.","Born for the open sea: very fast offshore, clumsy among rocks."
+GENE_CARN_PELAGIC_P,Porta la caccia dove non ci sono ostacoli.,Take the hunt where there are no obstacles.
+GENE_CARN_PIERCER,Perforatore,Piercer
+GENE_CARN_PIERCER_D,"Un rostro duro attraversa corazze e gusci, ma non gli scudi.","A hard beak goes through armour and shells, but not shields."
+GENE_CARN_PIERCER_P,Attacca chi si crede al sicuro nella sua corazza.,Attack those who feel safe inside their armour.
+GENE_CARN_PURSUER,Inseguitore,Pursuer
+GENE_CARN_PURSUER_D,"Corpo leggero fatto per rincorrere: veloce e pronto, ma fragile.","A light body made for the chase: fast and quick to start, but frail."
+GENE_CARN_PURSUER_P,Scegli una preda e non darle tregua.,Pick a target and give it no rest.
+GENE_CARN_SCAVENGER,Necrofago,Carrion eater
+GENE_CARN_SCAVENGER_D,Fiuta i corpi senza vita da lontano e ne ricava molto più nutrimento.,Smells dead bodies from afar and draws far more food from them.
+GENE_CARN_SCAVENGER_P,Segui le battaglie degli altri e arriva quando sono finite.,Follow other creatures' battles and arrive when they are over.
+GENE_CARN_TOXIGENIC,Tossigeno,Toxigenic
+GENE_CARN_TOXIGENIC_D,Ogni morso lascia una tossina che continua a fare danno per quattro secondi.,Every bite leaves a toxin that keeps hurting for four seconds.
+GENE_CARN_TOXIGENIC_P,"Mordi, allontanati e lascia lavorare il veleno.","Bite, back off and let the poison work."
+GENE_HERB_ALGIVORE,Alghivoro,Algae eater
+GENE_HERB_ALGIVORE_D,"Un apparato fatto apposta per le alghe, che sente anche da lontano.","A mouth made for algae, which it can also sense from afar."
+GENE_HERB_ALGIVORE_P,Passa da un'alga all'altra e lascia il resto.,Go from alga to alga and leave the rest.
+GENE_HERB_ARMORED,Corazzato,Armoured
+GENE_HERB_ARMORED_D,Un guscio pesante rende quasi inutile morderlo per i più piccoli.,A heavy shell makes biting it almost useless for smaller creatures.
+GENE_HERB_ARMORED_GIANT,Gigante corazzato,Armoured giant
+GENE_HERB_ARMORED_GIANT_D,"Una fortezza vivente, quasi impossibile da inghiottire.","A living fortress, almost impossible to swallow."
+GENE_HERB_ARMORED_GIANT_P,Occupa lo spazio e lascia che si stanchino.,Take up space and let them tire themselves out.
+GENE_HERB_ARMORED_P,Non scappare: lasciali provare.,Do not run: let them try.
+GENE_HERB_COLONIAL,Coloniale,Colonial
+GENE_HERB_COLONIAL_D,"Tanti piccoli corpi che vivono come uno solo: robusto, ma lento.","Many small bodies living as one: sturdy, but slow."
+GENE_HERB_COLONIAL_P,Resisti ai morsi e guarisci con calma.,Take the bites and heal calmly.
+GENE_HERB_DEFENSIVE_TOXIN,Tossina difensiva,Defensive toxin
+GENE_HERB_DEFENSIVE_TOXIN_D,"Chi lo tocca per ferirlo si avvelena, e chi lo inghiotte se ne pente.","Whoever touches it to hurt it is poisoned, and whoever swallows it regrets it."
+GENE_HERB_DEFENSIVE_TOXIN_P,Colori vivaci e nessuna fretta: sei un pessimo pasto.,Bright colours and no hurry: you make a terrible meal.
+GENE_HERB_EVASIVE,Evasivo,Evasive
+GENE_HERB_EVASIVE_D,Scatti e virate improvvise: prenderlo è un'impresa.,Bursts and sudden turns: catching it is a feat.
+GENE_HERB_EVASIVE_P,Mangia ai margini e sparisci al primo pericolo.,Eat at the edges and vanish at the first sign of danger.
+GENE_HERB_GRAZER,Pascolatore,Grazer
+GENE_HERB_GRAZER_D,Tra le piante fitte raccoglie più in fretta. In acqua spoglia si trova a disagio.,Among dense plants it gathers faster. In bare water it feels out of place.
+GENE_HERB_GRAZER_P,Resta nelle praterie e nelle foreste sommerse.,Stay in meadows and underwater forests.
+GENE_HERB_GREGARIOUS,Gregario,Gregarious
+GENE_HERB_GREGARIOUS_D,Nel branco si protegge e guarisce meglio. Da solo è più esposto.,Safer and quicker to heal in the herd. Alone it is more exposed.
+GENE_HERB_GREGARIOUS_P,Tieniti vicino al gruppo o ai tuoi simili.,Keep close to your group or your own kind.
+GENE_HERB_MACROALGIVORE,Macroalghivoro,Macroalgae eater
+GENE_HERB_MACROALGIVORE_D,"Strappa le grandi alghe, e le trova da molto lontano.","Tears up large seaweeds, and finds them from very far away."
+GENE_HERB_MACROALGIVORE_P,Segui la traccia verso le foreste di alghe.,Follow the trail to the seaweed forests.
+GENE_HERB_MEGA,Megaerbivoro,Mega-herbivore
+GENE_HERB_MEGA_D,"Un corpo fatto per diventare immenso mangiando piante, lento e affamato.","A body made to become immense on plants, slow and hungry."
+GENE_HERB_MEGA_P,Cresci senza fretta: la tua difesa è la taglia.,Grow without haste: size is your defence.
+GENE_HERB_MUCILAGE,Mucillaginoso,Mucilaginous
+GENE_HERB_MUCILAGE_D,Uno strato di gelatina attutisce i colpi e trattiene i veleni.,A layer of jelly cushions blows and holds back poisons.
+GENE_HERB_MUCILAGE_P,Pascola tranquillo dove gli altri rischiano.,Graze calmly where others take risks.
+GENE_HERB_OCEAN_MIGRANT,Migratore oceanico,Ocean migrant
+GENE_HERB_OCEAN_MIGRANT_D,Attraversa gli oceani senza stancarsi e trova pascoli sempre nuovi.,Crosses oceans without tiring and finds ever new pastures.
+GENE_HERB_OCEAN_MIGRANT_P,Non fermarti: ogni acqua nuova nutre di più.,Do not stop: every new water feeds you better.
+GENE_HERB_PHOTOSYMBIONT,Fotosimbionte,Photosymbiont
+GENE_HERB_PHOTOSYMBIONT_D,Ospita alghe vive nella pelle: la luce lo ricarica e lo fa crescere dopo i pasti.,Hosts living algae in its skin: light recharges it and helps it grow after meals.
+GENE_HERB_PHOTOSYMBIONT_P,"Mangia, poi riposa nelle acque più luminose.","Eat, then rest in the brightest waters."
+GENE_HERB_PHYTOPLANKTIVORE,Fitoplanctivoro,Phytoplankton eater
+GENE_HERB_PHYTOPLANKTIVORE_D,Filtra dall'acqua le alghe microscopiche che gli altri ignorano.,Filters from the water the microscopic algae others ignore.
+GENE_HERB_PHYTOPLANKTIVORE_P,"Cerca acque luminose e verdi, anche al largo.","Look for bright, green waters, even offshore."
+GENE_HERB_PHYTOPLANKTON_FILTER,Filtratore di fitoplancton,Phytoplankton filter
+GENE_HERB_PHYTOPLANKTON_FILTER_D,Setaccia il mare aperto e ne ricava enormi quantità di alghe microscopiche.,Sieves the open sea for vast amounts of microscopic algae.
+GENE_HERB_PHYTOPLANKTON_FILTER_P,"Nuota al largo, dove non cresce altro.","Swim offshore, where nothing else grows."
+GENE_HERB_SPINED,Spinoso,Spiny
+GENE_HERB_SPINED_D,Il corpo coperto di aculei punge chi morde ed è difficile da inghiottire.,A body covered in spines stings biters and is hard to swallow.
+GENE_HERB_SPINED_P,Rendi ogni morso un cattivo affare.,Make every bite a bad deal.
+GENE_OMNI_ARMOR_GIANT,Gigante corazzato,Armoured giant
+GENE_OMNI_ARMOR_GIANT_D,"Piastre spesse e corpo massiccio: difficile da ferire, lento a girarsi.","Thick plates and a massive body: hard to hurt, slow to turn."
+GENE_OMNI_ARMOR_GIANT_P,Avanza e resisti: il tempo è dalla tua parte.,Advance and endure: time is on your side.
+GENE_OMNI_BENTHIC,Bentonico,Benthic
+GENE_OMNI_BENTHIC_D,Creatura del fondale: vicino a rocce e sabbia mangia meglio e resiste di più.,A creature of the seabed: near rocks and sand it eats better and resists more.
+GENE_OMNI_BENTHIC_P,Esplora i fondali ed evita il mare aperto.,Explore the seabed and avoid the open sea.
+GENE_OMNI_COSMOPOLITAN,Cosmopolita,Cosmopolitan
+GENE_OMNI_COSMOPOLITAN_D,A casa in ogni acqua: gli ambienti difficili quasi non gli pesano.,At home in any water: harsh environments barely weigh on it.
+GENE_OMNI_COSMOPOLITAN_P,Vai dove gli altri consumano troppo per restare.,Go where others burn too much energy to stay.
+GENE_OMNI_DETRITIVORE,Detritivoro,Detritivore
+GENE_OMNI_DETRITIVORE_D,Trasforma residui e detriti in nutrimento e non teme le acque torbide.,Turns residue and detritus into food and does not fear murky waters.
+GENE_OMNI_DETRITIVORE_P,Vivi dove gli altri non vogliono stare.,Live where others do not want to be.
+GENE_OMNI_DUROPHAGE,Durofago,Durophage
+GENE_OMNI_DUROPHAGE_D,Mascelle da frantoio: gusci e corazze non lo fermano.,Crushing jaws: shells and armour do not stop it.
+GENE_OMNI_DUROPHAGE_P,Rompi granchi e prede corazzate con colpi lenti ma pesanti.,"Crack crabs and armoured prey with slow, heavy blows."
+GENE_OMNI_FILTER_FEEDER,Filtratore,Filter feeder
+GENE_OMNI_FILTER_FEEDER_D,Trattiene le particelle sospese nell'acqua che gli passa attraverso.,Holds back the particles suspended in the water flowing through it.
+GENE_OMNI_FILTER_FEEDER_P,Nuota nelle nuvole di plancton senza inseguire niente.,Swim through clouds of plankton without chasing anything.
+GENE_OMNI_GENERALIST,Generalista,Generalist
+GENE_OMNI_GENERALIST_D,Si accontenta di tutto e sopporta quasi ogni ambiente.,Makes do with anything and tolerates almost any environment.
+GENE_OMNI_GENERALIST_P,"Mangia ciò che trovi, ovunque ti trovi.","Eat whatever you find, wherever you are."
+GENE_OMNI_MACROFILTER,Macrofiltratore,Macrofilter
+GENE_OMNI_MACROFILTER_D,Una bocca enorme che setaccia nuvole intere di plancton.,A huge mouth that sieves whole clouds of plankton.
+GENE_OMNI_MACROFILTER_P,Nuota lento e costante nelle acque più ricche di particelle.,Swim slowly and steadily through the waters richest in particles.
+GENE_OMNI_MIGRATORY,Migratore,Migratory
+GENE_OMNI_MIGRATORY_D,"Più va lontano, più va veloce e meno si stanca.","The farther it travels, the faster it goes and the less it tires."
+GENE_OMNI_MIGRATORY_P,"Attraversa il mare in linea retta, da un luogo all'altro.","Cross the sea in a straight line, from place to place."
+GENE_OMNI_MIXOTROPH,Mixotrofo,Mixotroph
+GENE_OMNI_MIXOTROPH_D,"Mangia e insieme vive di luce, come molti piccoli organismi del plancton.","Eats and also lives on light, like many tiny plankton organisms."
+GENE_OMNI_MIXOTROPH_P,Alterna pasti e soste nelle acque luminose.,Alternate meals with pauses in bright waters.
+GENE_OMNI_OPPORTUNIST,Opportunista,Opportunist
+GENE_OMNI_OPPORTUNISTIC_GIANT,Gigante opportunista,Opportunistic giant
+GENE_OMNI_OPPORTUNISTIC_GIANT_D,"Cresce in fretta, soprattutto se varia la dieta, ma non è un combattente.","Grows quickly, above all on a varied diet, but is no fighter."
+GENE_OMNI_OPPORTUNISTIC_GIANT_P,Mangia di tutto e lascia la guerra agli altri.,Eat everything and leave war to others.
+GENE_OMNI_OPPORTUNIST_D,"Dà il meglio quando la dieta è varia, si annoia se mangia sempre lo stesso.","At its best on a varied diet, it slumps when it always eats the same thing."
+GENE_OMNI_OPPORTUNIST_P,"Alterna piante, carne e detriti.","Alternate plants, meat and detritus."
+GENE_OMNI_OSMOTROPH,Osmotrofo,Osmotroph
+GENE_OMNI_OSMOTROPH_D,"Assorbe attraverso la pelle i nutrienti disciolti, finché ce ne sono.","Absorbs dissolved nutrients through its skin, as long as there are any."
+GENE_OMNI_OSMOTROPH_P,"Cerca estuari e carcasse decomposte, e spostati quando l'acqua si impoverisce.","Look for estuaries and decomposed carcasses, and move on when the water runs poor."
+GENE_OMNI_SCAVENGER,Necrofago opportunista,Opportunistic scavenger
+GENE_OMNI_SCAVENGER_D,Carcasse e detriti sono il suo pasto preferito.,Carcasses and detritus are its favourite meal.
+GENE_OMNI_SCAVENGER_P,Raccogli ciò che le battaglie si lasciano dietro.,Gather what battles leave behind.
+GENE_OMNI_SYMBIONT,Simbionte,Symbiont
+GENE_OMNI_SYMBIONT_D,Vive bene in compagnia e cura lentamente i compagni di gruppo.,Lives well in company and slowly heals its group mates.
+GENE_OMNI_SYMBIONT_P,Resta vicino agli amici e tienili in vita.,Stay close to your friends and keep them alive.
+GENE_OMNI_TERRITORIAL,Territoriale,Territorial
+GENE_OMNI_TERRITORIAL_D,Dopo un po' che vive in un luogo notevole lo considera suo e lo difende con più forza.,"After living in a notable place for a while, it calls it home and defends it harder."
+GENE_OMNI_TERRITORIAL_P,"Scegli un luogo ricco, restaci quindici secondi e proteggilo.","Pick a rich place, stay fifteen seconds and protect it."
+GFX_ACCEL,Accelerazione,Acceleration
+GFX_AGILITY,Agilità nelle virate,Turning agility
+GFX_ALGA,Resa delle alghe,Yield of algae
+GFX_AMBUSH,Primo colpo da un nascondiglio,First strike from hiding
+GFX_ATTACK,Attacco,Attack
+GFX_AURA,Cura i compagni di gruppo,Heals group mates
+GFX_BENTHIC,Resa del cibo dei fondali,Yield of seabed food
+GFX_BIG_PREY,Resa delle prede grandi,Yield of large prey
+GFX_CAMO,Difficile da notare tra le piante,Hard to notice among plants
+GFX_CARCASS,Resa delle carcasse,Yield of carcasses
+GFX_CONSTRICT,Rallenta la preda per 2 secondi,Slows prey for 2 seconds
+GFX_COVER_HIT,Primo colpo dalla vegetazione,First strike from vegetation
+GFX_DARKSIGHT,Vista al buio,Dark vision
+GFX_DETRITUS,Resa dei detriti,Yield of detritus
+GFX_ENV,Penalità dell'ambiente,Environmental penalties
+GFX_FILTER,Portata del filtro,Filter reach
+GFX_FILTER_RATE,Particelle filtrate al secondo,Particles filtered per second
+GFX_FOOD,Resa di ogni cibo comune,Yield of all common food
+GFX_GATHER,Raggio di raccolta,Gathering reach
+GFX_GRASS,Resa di piante basse e praterie,Yield of low plants and meadows
+GFX_GROWTH,Crescita dal cibo,Growth from food
+GFX_GUARD,Protezione dai danni,Damage protection
+GFX_GULP,Taglia delle prede da inghiottire,Size of prey you can swallow
+GFX_GULP_REACH,Portata della bocca,Mouth reach
+GFX_HEALTH,Vita massima,Maximum health
+GFX_KIN_ATTACK,Attacco contro la tua razza,Attack against your own race
+GFX_KIN_FOOD,Resa della carne della tua razza,Yield of your own race's flesh
+GFX_LIGHT,Energia dalla luce,Energy from light
+GFX_LIGHT_MASS,Dopo i pasti la luce aggiunge massa,"After meals, light adds mass"
+GFX_MACRO,Resa delle grandi alghe,Yield of large seaweeds
+GFX_MICRO,Resa delle alghe microscopiche,Yield of microscopic algae
+GFX_MOVE_COST,Energia per nuotare,Energy to swim
+GFX_OSMOSIS,Energia dai nutrienti disciolti,Energy from dissolved nutrients
+GFX_OSMOSIS_MASS,Dopo i pasti i nutrienti aggiungono massa,"After meals, nutrients add mass"
+GFX_OTHER_PLANTS,Resa delle altre piante,Yield of other plants
+GFX_OTHER_PREY,Resa delle altre prede,Yield of other prey
+GFX_PARASITE,Si attacca ai corpi più grandi,Clings to larger bodies
+GFX_PARTICLE,Resa delle particelle,Yield of particles
+GFX_PHYTO,Resa del fitoplancton,Yield of phytoplankton
+GFX_PIERCE,Difese nemiche ignorate,Enemy defences ignored
+GFX_PLANT,Resa delle piante,Yield of plants
+GFX_PREY,Resa delle prede vive,Yield of live prey
+GFX_REGEN,Guarigione,Healing
+GFX_REPEAT,Resa mangiando sempre lo stesso,Yield when always eating the same
+GFX_RESIST,Resistenza ad ambiente e veleni,Resistance to environment and poison
+GFX_SCENT_CARCASS,Fiuto per le carcasse,Scent for carcasses
+GFX_SCENT_PLANT,Fiuto per le piante,Scent for plants
+GFX_SHELLED,Resa del cibo con guscio,Yield of shelled food
+GFX_SIGHT,Campo visivo,Field of view
+GFX_SPEED,Velocità,Speed
+GFX_SPITE,Danno restituito come veleno,Damage returned as poison
+GFX_SPRINT_COST,Energia per lo scatto,Energy to sprint
+GFX_STABILITY,Stabilità nelle correnti,Stability in currents
+GFX_STRIKE_COST,Energia per colpire,Energy per strike
+GFX_STRIKE_RATE,Rapidità dei colpi,Strike speed
+GFX_SWALLOW_GUARD,Difficoltà a essere inghiottito,Harder to swallow
+GFX_THORNS,Danno da contatto restituito,Contact damage returned
+GFX_TOUGH,Resistenza ai veleni,Poison resistance
+GFX_UPKEEP,Consumo di energia,Energy use
+GFX_U_AURA,%s%% di vita al secondo,%s%% health per second
+GFX_U_ENERGY,fino a %s al secondo,up to %s per second
+GFX_U_PARASITE,"per %d secondi, ogni %d","for %d seconds, every %d"
+GFX_VARY,Resa con dieta varia,Yield on a varied diet
+GFX_VENOM,Danno aggiunto dalla tossina,Added toxin damage
+GIF_ALONE,da solo,when alone
+GIF_AWAY,fuori dal tuo territorio,outside your territory
+GIF_BAD,in ambienti difficili,in harsh environments
+GIF_BARE,dove non ci sono piante,where there are no plants
+GIF_BENTHIC,vicino al fondale,near the seabed
+GIF_BRIGHT,in piena luce,in bright light
+GIF_CLUTTER,tra scogli e piante fitte,among rocks and dense plants
+GIF_DARK,al buio,in the dark
+GIF_FRESH,in acque appena raggiunte,in newly reached waters
+GIF_HERD,in branco,in a herd
+GIF_HOME,nel tuo territorio,in your territory
+GIF_LIGHT,alla luce,in the light
+GIF_MIGRATING,durante un lungo viaggio,on a long journey
+GIF_NEAR,con compagni vicini,with companions nearby
+GIF_PACK,cacciando in gruppo,when hunting together
+GIF_PELAGIC,in mare aperto,in the open sea
+GIF_SILT,nelle acque torbide,in murky water
+GIF_VEG,tra le piante,among plants
 GO_ONLINE,Passa online,Go online
 GRAD_LONG,Lungo il corpo,Along body
 GRAD_NONE,Nessuna,None
 GRAD_RADIAL,Dal centro,From center
 GUIDE_UPGRADE,Puoi potenziarti,Upgrade available
+GV_BAD,Svantaggi permanenti,Permanent weaknesses
+GV_CHOSEN,Acquisito,Acquired
+GV_EMPTY,"Nessun carattere genetico, per ora. Il primo arriva con la metamorfosi verso le acque basse.",No genetic trait yet. The first comes with the metamorphosis into the shallows.
+GV_FUTURE,Futuro,Future
+GV_FUTURE_D,Potrai sceglierne uno tra quattro quando arriverai in questo habitat.,You will choose one of four when you reach this habitat.
+GV_GOOD,Vantaggi sempre attivi,Always-active strengths
+GV_LOST,Non più acquisibile: in questa metamorfosi l'essere ha preso un'altra strada.,No longer obtainable: in this metamorphosis the being took another path.
+GV_NOW,In questo momento,Right now
+GV_NOW_EMPTY,Nessuno dei tuoi caratteri dipende dal luogo: valgono sempre.,None of your traits depends on the place: they always apply.
+GV_OFF,Spento qui,Inactive here
+GV_ON,Attivo ora,Active now
+GV_REACHED,habitat raggiunto: %s,habitat reached: %s
+GV_SPEC,Adattamento fisiologico: %s,Physiological adaptation: %s
+GV_SPEC_D,"Si cambia nell'editor quando vuoi, a differenza dei caratteri genetici.","Unlike genetic traits, it can be changed in the editor at any time."
+GV_SYNERGY,Sinergie,Synergies
+GV_TITLE,Genoma,Genome
+GV_TOTAL,Effetto complessivo,Overall effect
+GV_TO_CHOOSE,Da scegliere,To be chosen
+GV_WHEN_BAD,Svantaggi in certe condizioni,Weaknesses under certain conditions
+GV_WHEN_GOOD,Vantaggi in certe condizioni,Strengths under certain conditions
+HINT_CARRION,"I corpi non spariscono: chi li trova si nutre, e col tempo si decompongono arricchendo l'acqua.","Bodies don't vanish: whoever finds them feeds, and over time they decompose and enrich the water."
 HISTORY,Storia evolutiva,Evolutionary history
 HISTORY_OPEN,Apri nell'editor,Open in the editor
 HISTORY_TEXT,Apri una generazione passata per riportarla in vita nell'editor.,Open a past generation to bring it back in the editor.
@@ -626,6 +897,72 @@ LEVEL_LONG,Livello %d,Level %d
 LEVEL_SHORT,Liv. %d,Lv. %d
 LEVEL_UP,Livello %d,Level %d
 LEVEL_UP_D,Complessità massima aumentata,Complexity limit increased
+LIVE_AMBUSH,Agguato,Ambush
+LIVE_AMBUSH_OFF,Fermati tra le piante o vicino a una roccia.,Stop among plants or next to a rock.
+LIVE_AMBUSH_ON,Pronto: il prossimo colpo vale di più.,Ready: the next strike counts for more.
+LIVE_AMBUSH_REST,Appena usato: serve qualche secondo.,Just used: it needs a few seconds.
+LIVE_AMBUSH_WAIT,Resta fermo ancora un momento.,Stay still a moment longer.
+LIVE_BAD,Acque difficili,Harsh waters
+LIVE_BAD_OFF,Ti trovi a tuo agio.,You are comfortable.
+LIVE_BAD_ON,Le sopporti: il disagio qui è al %d%%.,You endure them: discomfort here is %d%%.
+LIVE_BENTHIC,Fondale,Seabed
+LIVE_BENTHIC_OFF,Spento: sei in acque aperte.,Off: you are in open water.
+LIVE_BENTHIC_ON,Attivo: vicinanza al fondale %d%%.,Active: closeness to the seabed %d%%.
+LIVE_CAMO,Mimetismo,Camouflage
+LIVE_CAMO_OFF,"Spento: qui non c'è vegetazione, oppure stai attaccando.","Off: no vegetation here, or you are attacking."
+LIVE_CAMO_ON,Attivo: le creature ti notano il %d%% più tardi.,Active: creatures notice you %d%% later.
+LIVE_DARK,Oscurità,Darkness
+LIVE_DARK_OFF,Spenta: qui c'è troppa luce.,Off: too much light here.
+LIVE_DARK_ON,Attiva: buio %d%%.,Active: darkness %d%%.
+LIVE_FILTER,Filtro,Filter
+LIVE_FILTER_OFF,Nessuna particella qui attorno.,No particles around here.
+LIVE_FILTER_ON,Sta raccogliendo particelle dall'acqua.,Collecting particles from the water.
+LIVE_HERD,Branco,Herd
+LIVE_HERD_OFF,Isolato: sei più esposto.,Isolated: you are more exposed.
+LIVE_HERD_ON,Attivo: %d simili vicini.,Active: %d of your kind nearby.
+LIVE_HOME,Il tuo territorio,Your territory
+LIVE_HOME_AWAY,Sei fuori dal territorio: raccogli meno.,You are outside your territory: you gather less.
+LIVE_HOME_OFF,Fermati in un luogo notevole per farlo tuo.,Stop at a notable place to make it yours.
+LIVE_HOME_ON,"Sei a casa: attacco, difesa e guarigione aumentano.","You are home: attack, defence and healing rise."
+LIVE_HOME_WAIT,Resta qui: questo luogo sta diventando tuo.,Stay here: this place is becoming yours.
+LIVE_HOST,Parassitismo,Parasitism
+LIVE_HOST_ON,Attaccato: stai assorbendo vita ed energia.,Attached: draining health and energy.
+LIVE_HOST_READY,Pronto: mordi un corpo almeno due volte più grande.,Ready: bite a body at least twice your size.
+LIVE_HOST_REST,Appena staccato: serve qualche secondo.,Just let go: it needs a few seconds.
+LIVE_MIGRATING,Migrazione,Migration
+LIVE_MIGRATING_OFF,"Ferma: nuota lontano, sempre avanti.","Idle: swim far, always onwards."
+LIVE_MIGRATING_ON,Attiva: viaggio al %d%%.,Active: journey at %d%%.
+LIVE_NEAR,Compagnia,Company
+LIVE_NEAR_OFF,Sei solo: avvicinati a compagni o simili.,You are alone: move closer to companions or your kind.
+LIVE_NEAR_ON,Attiva: %d compagni vicini.,Active: %d companions nearby.
+LIVE_OSMOSIS,Osmosi,Osmosis
+LIVE_OSMOSIS_OFF,Acqua impoverita: spostati verso estuari o carcasse decomposte.,Depleted water: move towards estuaries or decomposed carcasses.
+LIVE_OSMOSIS_ON,Attiva: nutrienti disciolti %d%%.,Active: dissolved nutrients %d%%.
+LIVE_PACK,Branco in caccia,Hunting pack
+LIVE_PACK_OFF,Spento: attacca insieme ai compagni.,Off: attack together with companions.
+LIVE_PACK_ON,Attivo: %d compagni stanno cacciando con te.,Active: %d companions are hunting with you.
+LIVE_PELAGIC,Mare aperto,Open sea
+LIVE_PELAGIC_OFF,Spento: qui è pieno di ostacoli.,Off: this place is full of obstacles.
+LIVE_PELAGIC_ON,Attivo: acque libere %d%%.,Active: open water %d%%.
+LIVE_PHOTO,Fotosimbiosi,Photosymbiosis
+LIVE_PHOTO_LOW,Rende poco: luminosità %d%%. Cerca acque più chiare o rallenta.,Low yield: brightness %d%%. Look for brighter waters or slow down.
+LIVE_PHOTO_OFF,Inefficiente: zona oscura.,Ineffective: dark area.
+LIVE_PHOTO_ON,Attiva: luminosità %d%%.,Active: brightness %d%%.
+LIVE_SPITE,Tossina difensiva,Defensive toxin
+LIVE_SPITE_OFF,Pronta a rispondere al prossimo morso.,Ready to answer the next bite.
+LIVE_SPITE_ON,Ha appena avvelenato chi ti ha morso.,Just poisoned the one who bit you.
+LIVE_STRESS,Ambiente difficile,Harsh environment
+LIVE_STRESS_ON,Consumi più energia: disagio al %d%%. Spostati in acque adatte a te.,You burn more energy: discomfort at %d%%. Move to waters that suit you.
+LIVE_VARIETY,Dieta,Diet
+LIVE_VARIETY_BAD,Monotona: mangia qualcosa di diverso.,Monotonous: eat something different.
+LIVE_VARIETY_OFF,"Normale: alterna piante, carne e detriti.","Normal: alternate plants, meat and detritus."
+LIVE_VARIETY_ON,Varia: ogni pasto rende di più.,Varied: every meal yields more.
+LIVE_VEG,Pascolo,Pasture
+LIVE_VEG_OFF,Spento: qui le piante sono rade.,Off: plants are sparse here.
+LIVE_VEG_ON,Attivo: piante fitte %d%%.,Active: dense plants %d%%.
+LIVE_VENOM,Tossina,Toxin
+LIVE_VENOM_OFF,Pronta: si trasmette mordendo.,Ready: it spreads by biting.
+LIVE_VENOM_ON,Il veleno sta lavorando.,The poison is at work.
 LOADING_ONLINE,Ricerca del server migliore,Finding the best server
 LOADING_WORLD,L'ecosistema si sta formando,The ecosystem is taking shape
 MAP_CHAMBER,Camera Evolutiva,Evolution Chamber
@@ -1009,6 +1346,7 @@ PATH_HERB_S,"Cresce il doppio più in fretta, mangia solo piante","Grows twice a
 PATH_INTRO,"Puoi avere tre esseri, ognuno con la sua razza, scelta una volta sola alla nascita. Toccane una per scoprire pregi e difetti.","You can have three creatures, each with its own race, chosen once at birth. Tap one to see its strengths and weaknesses."
 PATH_INTRO_NEW,Può essere diversa da quella degli altri. Toccane una per scoprirla.,It can differ from the others. Tap one to find out more.
 PATH_INTRO_OLD,"Novità della 0.7: ogni essere ha una razza, scelta una volta sola. Scegli quella di %s.","New in 0.7: every creature has a race, chosen only once. Choose the one for %s."
+PATH_NEXT,"Più avanti, a ogni metamorfosi, sceglierai anche un carattere genetico tra quattro propri di questa razza.","Later, at each metamorphosis, you will also choose one of four genetic traits specific to this race."
 PATH_OMNI_CON1,Cresce a velocità normale: la metà di un erbivoro.,Grows at normal speed: half that of a herbivore.
 PATH_OMNI_CON2,Attacco normale: la metà di un carnivoro.,Normal attack: half that of a carnivore.
 PATH_OMNI_FOOD,Mangia tutto,Eats everything
@@ -1153,6 +1491,36 @@ RESPAWN,Rientra,Respawn
 RESPAWN_PARTY,Rientra con il party,Respawn with party
 RESUME,Riprendi,Resume
 RETRY,Riprova,Retry
+ROLE_AUTOTROPH,Autotrofo,Autotroph
+ROLE_AUTOTROPH_D,Ricava energia da luce o nutrienti disciolti.,Draws energy from light or dissolved nutrients.
+ROLE_FILTERER,Filtratore,Filterer
+ROLE_FILTERER_D,Setaccia l'acqua e non insegue nessuno.,Sieves the water and chases no one.
+ROLE_GIANT,Colosso,Colossus
+ROLE_GIANT_D,Punta tutto sulla taglia.,Bets everything on size.
+ROLE_GRAZER,Pascolatore,Grazer
+ROLE_GRAZER_D,Trasforma le piante in crescita.,Turns plants into growth.
+ROLE_HUNTER,Cacciatore,Hunter
+ROLE_HUNTER_D,Vive di scontri: attacca e insegue.,Lives on fights: attacks and chases.
+ROLE_NOMAD,Nomade,Nomad
+ROLE_NOMAD_D,"Sempre in viaggio, a suo agio ovunque.","Always travelling, at ease everywhere."
+ROLE_PARASITE,Parassita,Parasite
+ROLE_PARASITE_D,Vive addosso a chi è più grande.,Lives on those larger than itself.
+ROLE_SCAVENGER,Spazzino,Scavenger
+ROLE_SCAVENGER_D,Vive di ciò che gli altri lasciano.,Lives on what others leave behind.
+ROLE_SOCIAL,Sociale,Social
+ROLE_SOCIAL_D,Dà il meglio in compagnia.,At its best in company.
+ROLE_SPRINTER,Velocista,Sprinter
+ROLE_SPRINTER_D,Affida tutto alla velocità.,Relies entirely on speed.
+ROLE_STEALTH,Predatore nascosto,Hidden predator
+ROLE_STEALTH_D,"Aspetta, si nasconde e colpisce una volta sola.","Waits, hides and strikes just once."
+ROLE_SWALLOWER,Divoratore,Devourer
+ROLE_SWALLOWER_D,Inghiotte intere prede più grandi del normale.,Swallows whole prey larger than usual.
+ROLE_TANK,Fortezza,Fortress
+ROLE_TANK_D,Resiste a ciò che abbatte gli altri.,Withstands what brings others down.
+ROLE_VENOM,Velenoso,Venomous
+ROLE_VENOM_D,Il veleno lavora al posto suo.,Lets poison do the work.
+ROLE_VERSATILE,Versatile,Versatile
+ROLE_VERSATILE_D,Si adatta a ogni cibo e a ogni luogo.,Adapts to any food and any place.
 SAVED,Salvato,Saved
 SBX_BOT,Aggiungi un bot,Add a bot
 SBX_CLEAR,Rimuovi le creature,Remove creatures
@@ -1176,6 +1544,7 @@ SET_ACT_ACCEPT,Accetta una richiesta,Accept a request
 SET_ACT_ATTACK,Attacco,Attack
 SET_ACT_DEBUG,Prestazioni,Performance overlay
 SET_ACT_DECLINE,Rifiuta una richiesta,Decline a request
+SET_ACT_GENOME,Genoma,Genome
 SET_ACT_INTERACT,Interagisci,Interact
 SET_ACT_LEADERBOARD,Classifica,Leaderboard
 SET_ACT_MAP,Mappa,Map
@@ -1270,6 +1639,8 @@ SLOT_FORMS,Le sue forme nei vari mondi,Its forms in each world
 SLOT_FREE,Posto libero,Free slot
 SLOT_FREE_D,"Crea un altro essere, con il suo nome e la sua razza.","Create another creature, with its own name and race."
 SLOT_NO_RACE,Razza da scegliere,Race not chosen yet
+SMELL_CARCASS,Odore di carcassa,Scent of carrion
+SMELL_PLANT,Odore di piante,Scent of plants
 SPECIES_NAME,Nome della specie,Species name
 SPECIES_RANDOM,Un altro nome,Another name
 SPECIES_TEXT,È il nome di questo essere. Il tuo nome da giocatore resta %s.,This is the name of this creature. Your player name is still %s.
@@ -1277,17 +1648,17 @@ SPECIES_TITLE,Dai un nome alla specie,Name your species
 SPEC_DETRITIVORE,Detritivoro,Detritivore
 SPEC_DETRITIVORE_D,Rende molto dai detriti e resiste all'ambiente.,Thrives on detritus and resists the environment.
 SPEC_FILTER,Filtratore,Filter feeder
-SPEC_FILTER_D,"Raccoglie il cibo da più lontano, ma fa meno danno.","Collects food from farther away, but deals less damage."
-SPEC_NONE,Nessuna,None
+SPEC_FILTER_D,"Trattieni le particelle sospese nell'acqua attorno a te, ma fai meno danno.","You hold back particles suspended in the water around you, but deal less damage."
+SPEC_NONE,Nessuno,None
 SPEC_NONE_D,Nessun vantaggio e nessuno svantaggio.,No advantage and no drawback.
 SPEC_PARASITE,Parassita,Parasite
 SPEC_PARASITE_D,"I tuoi attacchi ti curano, ma hai meno vita.","Your attacks heal you, but you have less health."
 SPEC_PHOTOSYNTHETIC,Fotosintetico,Photosynthetic
-SPEC_PHOTOSYNTHETIC_D,"Ottieni energia e massa dalla luce, ma sei più lento.","Gain energy and mass from light, but you are slower."
+SPEC_PHOTOSYNTHETIC_D,"Alla luce recuperi energia e, dopo aver mangiato, anche un po' di massa. Sei più lento.","In the light you regain energy and, after eating, a little mass too. You are slower."
 SPEC_SYMBIOTIC,Simbiotico,Symbiotic
 SPEC_SYMBIOTIC_D,"Cura lentamente gli alleati vicini, ma fa meno danno.","Slowly heals nearby allies, but deals less damage."
 SPEC_THERMOTROPH,Termotrofo,Thermotroph
-SPEC_THERMOTROPH_D,Cresci vicino alle bocche idrotermali.,You grow near hydrothermal vents.
+SPEC_THERMOTROPH_D,"Vicino alle bocche idrotermali, presenti in ogni mondo, recuperi energia e un po' di massa.","Near hydrothermal vents, found in every world, you regain energy and a little mass."
 STAGE_COAST,Costa,Coast
 STAGE_COAST_D,"Protopesci corazzati tra scogliere, estuari e praterie","Armored proto-fish among rocky shores, estuaries and meadows"
 STAGE_DROP,Goccia,Droplet
@@ -1337,6 +1708,26 @@ SYM_BI,Doppia,Mirror
 SYM_MULTI,Multipla,Multi
 SYM_NONE,No,Off
 SYM_RADIAL,Radiale,Radial
+SYN_BADMEAL,"Pungi, avveleni e ti metti di traverso: mangiarti non conviene mai.","You sting, you poison and you lodge sideways: eating you is never worth it."
+SYN_CARRION,Naso e stomaco lavorano insieme: trovi le carcasse prima degli altri e le sfrutti fino in fondo.,Nose and stomach work together: you find carcasses first and use them to the last bite.
+SYN_DECAY,"Ogni fase di una carcassa ti nutre, dalla carne fresca al detrito.","Every stage of a carcass feeds you, from fresh flesh to detritus."
+SYN_FEAST,"Più vari la dieta, più diventi grande.","The more varied your diet, the larger you become."
+SYN_FORTRESS,Corazza su corazza: per abbatterti serve molto tempo.,Armour upon armour: bringing you down takes a long time.
+SYN_GULP,La bocca si apre al massimo: puoi inghiottire prede che a nessun altro starebbero in bocca.,Your mouth opens to its limit: you can swallow prey no one else could fit.
+SYN_HERDWALL,Resisti da solo e in branco diventi un muro.,"Tough on your own, a wall in the herd."
+SYN_HIDDEN,Ti notano tardi e il tuo primo colpo pesa di più.,They notice you late and your first strike hits harder.
+SYN_HOMEGUARD,Difendi il tuo luogo e tieni in vita chi lo difende con te.,You defend your place and keep alive those who defend it with you.
+SYN_JOURNEY,Leggero e instancabile: puoi vivere sempre in viaggio.,Light and tireless: you can live on the move.
+SYN_KINSLAYER,Gli altri carnivori diventano le tue prede migliori.,Other carnivores become your best prey.
+SYN_LIGHT,"La pelle e le alghe che ospiti raccolgono luce insieme. Contano entrambe, ma la seconda solo in parte.","Your skin and the algae you host gather light together. Both count, but the second only in part."
+SYN_MEADOW,Raccogli in fretta e tutto diventa taglia.,You gather quickly and all of it becomes size.
+SYN_NET,Due filtri uno dentro l'altro: nelle nuvole di plancton non ti sfugge quasi niente.,"Two filters, one inside the other: almost nothing escapes you in plankton clouds."
+SYN_NIGHT,Nel buio aspetti senza consumare e colpisci con più forza.,In the dark you wait without burning energy and strike harder.
+SYN_OPENCHASE,In mare aperto pochi riescono a seminarti.,In the open sea few can shake you off.
+SYN_PACKCHASE,Raggiungi la preda per primo e il branco la finisce.,You reach the prey first and the pack finishes it.
+SYN_SEABED,"Sul fondale trovi carcasse, detriti e prede con il guscio.","On the seabed you find carcasses, detritus and shelled prey."
+SYN_SEAWEED,"Le alghe grandi e piccole sono tutte tue, e le senti da lontano.","Algae large and small are all yours, and you sense them from afar."
+SYN_SLOWPOISON,"Rallentata e avvelenata, la preda perde vita proprio mentre non riesce a scappare.","Slowed and poisoned, prey loses health just when it cannot escape."
 TAB_ACCOUNT,Account,Account
 TAB_BOARDS,Classifiche,Leaderboards
 TAB_LEDGER,Registro DNA,DNA ledger
@@ -1414,9 +1805,15 @@ TIER_WHALESHARK,Squalo balena,Whale shark
 TIER_WHEEL,Rotifero,Rotifer
 TIP_1,Le Camere Evolutive sono segnate sulla minimappa: lì puoi cambiare corpo senza perdere la massa.,Evolution Chambers are marked on the minimap: change your body there without losing mass.
 TIP_10,Le sfide aspettano in punti lontani: apri la mappa e raggiungile prima che svaniscano.,Challenges wait in faraway spots: open the map and get there before they fade.
+TIP_11,A ogni metamorfosi scegli un carattere genetico: resta per sempre e cambia il modo di vivere.,At each metamorphosis you choose a genetic trait: it stays forever and changes how you live.
+TIP_12,"Il genoma si rivede quando vuoi, anche in partita: lì trovi che cosa è attivo in quel momento.","You can review your genome any time, even during a match: it shows what is active right now."
+TIP_13,"Luce, correnti e piante cambiano da un luogo all'altro: alcuni esseri vivono meglio in certe acque.","Light, currents and plants change from place to place: some beings live better in certain waters."
+TIP_14,Le carcasse nutrono chi arriva per primo; quelle vecchie arricchiscono l'acqua intorno.,Carcasses feed whoever arrives first; old ones enrich the surrounding water.
+TIP_15,Chi è velenoso o pieno di aculei lo mostra sul corpo: guarda bene prima di mordere.,Poisonous or spiny beings show it on their bodies: look closely before you bite.
+TIP_16,"Più sei grande, più cibo ti serve: in Oceano la fame arriva prima.","The bigger you are, the more food you need: in the Ocean hunger comes sooner."
 TIP_2,Tra le alghe i predatori ti inseguono da meno lontano: è un buon rifugio quando sei piccolo.,Among the algae predators chase you from a shorter distance: a good shelter while you are small.
 TIP_3,Le spine difendono solo il lato su cui sono montate.,Spikes only protect the side they are mounted on.
-TIP_4,Una creatura grande è più lenta e consuma di più.,A bigger creature is slower and burns more energy.
+TIP_4,Una creatura grande nuota più veloce ma gira più piano e consuma di più.,A bigger creature swims faster but turns more slowly and burns more energy.
 TIP_5,Le nicchie rocciose nascoste sono accessibili solo finché sei piccolo.,Hidden rock niches are only reachable while you are small.
 TIP_6,Gli eventi segnati in arancione offrono DNA extra a chi partecipa.,Events marked in orange give extra DNA to participants.
 TIP_7,Nel party gli attacchi non feriscono i compagni e l'esperienza aumenta.,In a party you cannot hurt teammates and you gain more experience.
@@ -1439,7 +1836,7 @@ TUTS_CHARGE_D_TOUCH,"Tieni premuto il tasto rosso finché l'anello è pieno, poi
 TUTS_EAT,Mangia,Eat
 TUTS_EAT_D,Passa sopra il cibo indicato per assorbirlo: aumenta la massa e ricarica l'energia.,Swim over the marked food to absorb it: it adds mass and restores energy.
 TUTS_END,Ora tocca a te,Your turn now
-TUTS_END_D,"Esplora i biomi, completa le missioni e raccogli DNA. Per potenziarti segui la freccia: porta sempre alla Camera Evolutiva più vicina. Puoi continuare questa partita.","Explore the biomes, complete missions and gather DNA. To upgrade, follow the arrow: it always leads to the nearest Evolution Chamber. You can keep playing this match."
+TUTS_END_D,"Esplora i biomi, completa le missioni e raccogli DNA. Per potenziarti segui la freccia: porta alla Camera Evolutiva più vicina. Quando passerai al prossimo mondo sceglierai il tuo primo carattere genetico.","Explore the biomes, complete missions and gather DNA. To upgrade, follow the arrow to the nearest Evolution Chamber. When you move on to the next world you will choose your first genetic trait."
 TUTS_EVOLVE,Evolvi,Evolve
 TUTS_EVOLVE_D,"Potenziati con il DNA o cambia il corpo, poi torna in acqua.","Upgrade with DNA or change your body, then go back to the water."
 TUTS_GROW,Cresci,Grow

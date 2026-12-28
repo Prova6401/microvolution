@@ -6,6 +6,7 @@ var client: GameClient
 var layer: CreatureLayer
 var to_screen: Callable
 var guides: Array[Dictionary] = []      ## {p, icon, color, text, always} indicatori di direzione
+var home := Vector2.INF                 ## centro del proprio territorio, per chi ne ha uno
 var sight := INF                        ## raggio del campo visivo in pixel: ciò che è oltre resta nascosto
 var feel := INF                         ## fin dove si avverte una presenza nel buio
 var giants: DistantGiants               ## sagome sullo sfondo: chi è un giocatore vero porta il nome
@@ -62,6 +63,7 @@ func _draw() -> void:
 	if client == null or client.world == null:
 		return
 	_giant_names()
+	_territory()
 	_auras()
 	_names()
 	for p in _pings:
@@ -94,13 +96,28 @@ func _giant_names() -> void:
 		draw_string(font, at - Vector2(w * 0.5, 0), g.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(UI.TEXT, 0.5))
 
 
+## Confine del proprio territorio: un cerchio tratteggiato, tenue quando si è dentro.
+func _territory() -> void:
+	if home == Vector2.INF:
+		return
+	var zoom: float = (to_screen.call(Vector2(1, 0)) - to_screen.call(Vector2.ZERO)).x
+	var c: Vector2 = to_screen.call(home)
+	var r := float(Catalog.genetics.home.radius) * zoom
+	var inside := home.distance_to(client.render_pos) < float(Catalog.genetics.home.radius)
+	for i in 36:
+		var a := TAU * i / 36.0
+		if Rect2(Vector2.ZERO, size).grow(60.0).has_point(c + Vector2.from_angle(a) * r):
+			draw_arc(c, r, a, a + TAU / 72.0, 4, Color(UI.WARN, 0.28 if inside else 0.5), 3.0, true)
+
+
 ## Potenziamenti visibili a tutti: campo della calamita, bolla dello scudo, scintille dei punti doppi; e l'alone del pesce d'oro.
 func _auras() -> void:
 	var zoom: float = (to_screen.call(Vector2(1, 0)) - to_screen.call(Vector2.ZERO)).x
 	for id: int in layer.bodies:
 		var b: CreatureLayer.Body = layer.bodies[id]
 		var bits := b.entity.boosts
-		if (bits == 0 and id != client.my_id) or not b.on_screen or b.entity.health <= 0.0:
+		var signs := b.entity.signs
+		if (bits == 0 and signs == 0 and id != client.my_id) or not b.on_screen or b.entity.health <= 0.0:
 			continue
 		var c: Vector2 = to_screen.call(b.entity.pos)
 		var r := maxf(b.radius * zoom, 9.0)
@@ -115,6 +132,8 @@ func _auras() -> void:
 			for i in 3:
 				var u := fmod(_clock * 1.1 + i / 3.0, 1.0)
 				draw_circle(c + Vector2(sin(i * 2.6) * r * 0.6, r * (0.5 + u)), 3.2 * (1.0 - u * 0.6), Color(Color("ff6a5c"), 0.8 * (1.0 - u)), true, -1.0, true)
+		if signs:
+			_signs(signs, c, r, b.entity.angle)
 		if bits & 1:
 			var tint := BoostRow.color("magnet")
 			for i in 3:
@@ -143,6 +162,41 @@ func _auras() -> void:
 				_spark(c + Vector2.from_angle(-_clock * 1.3 + TAU * i / 6.0) * r * 1.9, 5.0 + 2.0 * sin(_clock * 6.0 + i), Color(gold, 0.95))
 		if bits & SimCreature.MARK_RIVAL:      # cresce insieme a te: è la concorrenza da tenere d'occhio
 			draw_texture_rect(UI.icon_texture("crown"), Rect2(c - Vector2(9, r * 1.35 + 40.0), Vector2(18, 18)), false, Color(UI.WARN, 0.9 * b.fade))
+
+
+## Caratteri genetici all'opera, visti da chiunque: ognuno ha una forma sua, non solo un colore.
+func _signs(signs: int, c: Vector2, r: float, angle: float) -> void:
+	if signs & Biology.Sign.GLOW:      # luce che diventa energia: raggi corti che salgono
+		for i in 4:
+			var u := fmod(_clock * 0.5 + i * 0.25, 1.0)
+			var p := c + Vector2.from_angle(TAU * i / 4.0 + _clock * 0.3) * r * lerpf(2.0, 1.2, u)
+			draw_circle(p, 3.4, Color(Color("ffe58a"), 0.55 * sin(u * PI)), true, -1.0, true)
+	if signs & Biology.Sign.HOOKED:      # agganciato a un corpo: due archi che stringono
+		var pull := 1.35 + 0.1 * sin(_clock * 9.0)
+		for side in 2:
+			draw_arc(c, r * pull, angle - 0.5 + side * PI, angle + 0.5 + side * PI, 16, Color(Color("ff9fb0"), 0.85), 3.5, true)
+	if signs & Biology.Sign.TOXIC:      # avvelenato: goccioline verdi
+		for i in 3:
+			var u := fmod(_clock * 0.8 + i / 3.0, 1.0)
+			draw_circle(c + Vector2(sin(i * 2.1 + _clock) * r * 0.8, r * (0.2 - 1.3 * u)), 3.6 * (1.0 - 0.5 * u), Color(Color("b6f23c"), 0.8 * (1.0 - u)), false, 1.6, true)
+	if signs & Biology.Sign.RAGE:      # branco in caccia: tacche davanti al muso
+		for i in 3:
+			var a := angle + (i - 1) * 0.38
+			var from := c + Vector2.from_angle(a) * r * (1.55 + 0.06 * sin(_clock * 8.0))
+			draw_line(from, from + Vector2.from_angle(a) * r * 0.3, Color(Color("ff9f4d"), 0.7), 3.0, true)
+	if signs & Biology.Sign.SIEVE:      # filtro in funzione: trattini che entrano dal davanti
+		for i in 4:
+			var u := fmod(_clock * 1.2 + i * 0.25, 1.0)
+			var a := angle + (i - 1.5) * 0.3
+			var p := c + Vector2.from_angle(a) * r * lerpf(2.3, 1.15, u)
+			draw_line(p, p - Vector2.from_angle(a) * r * 0.2, Color(Color("9fe8ff"), 0.6 * sin(u * PI)), 2.0, true)
+	if signs & Biology.Sign.HOME:      # nel proprio territorio: arco basso, come un nido
+		draw_arc(c, r * 1.5, 0.35, PI - 0.35, 24, Color(Color("ffc56b"), 0.6), 3.0, true)
+	if signs & Biology.Sign.RUSH:      # in corsa lunga: scie sottili ai fianchi
+		var back := -Vector2.from_angle(angle)
+		for side: float in [-1.0, 1.0]:
+			var from := c + back * r * 0.5 + back.orthogonal() * side * r * 0.75
+			draw_line(from, from + back * r * (1.2 + 0.2 * sin(_clock * 6.0 + side)), Color(Color("9fd8ff"), 0.4), 2.0, true)
 
 
 func _spark(p: Vector2, r: float, color: Color) -> void:

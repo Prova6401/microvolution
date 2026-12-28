@@ -9,6 +9,7 @@ var pos := PackedVector2Array()
 var type := PackedByteArray()
 var value := PackedFloat32Array()
 var alive := PackedByteArray()
+var source := PackedInt32Array()      ## carcassa da cui viene il pezzo (vedi Carcasses), 0 = nessuna
 var count := 0
 var cells := {}                       ## Vector2i -> PackedInt32Array di id
 var added: Array[int] = []            ## modifiche dall'ultimo flush, per la rete
@@ -30,12 +31,14 @@ func add(p: Vector2, type_index: int, amount: float = 1.0) -> int:
 		type.append(type_index)
 		value.append(amount)
 		alive.append(1)
+		source.append(0)
 	else:
 		id = _free.pop_back()
 		pos[id] = p
 		type[id] = type_index
 		value[id] = amount
 		alive[id] = 1
+		source[id] = 0
 	var key := cell_of(p)
 	if not cells.has(key):
 		cells[key] = PackedInt32Array()

@@ -11,6 +11,7 @@ const GAME_ICONS := {"golden": "goldfish", "rings": "rings", "king": "crown", "f
 var client: GameClient
 var map: WorldMap
 var abilities: AbilityBar
+var genes: GeneRow
 var compact := false
 var touch := false
 var board_open := true
@@ -144,6 +145,14 @@ func _boosts(side: float) -> BoostRow:
 	return b
 
 
+func _traits(side: float) -> GeneRow:
+	genes = GeneRow.new()
+	genes.client = client
+	genes.side = side
+	genes.opened.connect(func() -> void: action.emit("genome"))
+	return genes
+
+
 ## Testo leggibile sul mare senza un riquadro dietro.
 static func outline(l: Label, width: int = 6) -> void:
 	l.add_theme_color_override("font_outline_color", Color(0, 0.055, 0.085, 0.62))
@@ -180,6 +189,7 @@ func _build_desktop() -> void:
 	_add_passage(20.0, true)
 	left.add_child(passage)
 	left.add_child(_boosts(44.0))
+	left.add_child(_traits(40.0))
 	left.add_child(_party_box)
 	_missions_box = UI.vbox(6)
 	_missions_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -285,6 +295,9 @@ func _build_center() -> void:
 		var row := _boosts(38.0)
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		center.add_child(row)
+		var traits := _traits(40.0)
+		traits.alignment = BoxContainer.ALIGNMENT_CENTER
+		center.add_child(traits)
 	_banner = UI.vbox(2)
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.modulate.a = 0.0
@@ -343,7 +356,7 @@ func set_touch(on: bool) -> bool:
 	if on == touch:
 		return false
 	touch = on
-	var guests := center.get_children().filter(func(c: Node) -> bool: return c != _event_card and c != _banner and c is not BoostRow)      # il tutorial resta
+	var guests := center.get_children().filter(func(c: Node) -> bool: return c != _event_card and c != _banner and c is not BoostRow and c is not GeneRow)      # il tutorial resta
 	for c: Node in guests:
 		center.remove_child(c)
 	_build()
@@ -361,7 +374,7 @@ func set_pad(on: bool) -> void:
 
 ## Punto dello schermo occupato da qualcosa da toccare.
 func covers(p: Vector2) -> bool:
-	return _solid.any(func(c: Control) -> bool: return is_instance_valid(c) and c.is_visible_in_tree() and c.get_global_rect().grow(6.0).has_point(p))
+	return (_solid + genes.bubbles()).any(func(c: Control) -> bool: return is_instance_valid(c) and c.is_visible_in_tree() and c.get_global_rect().grow(6.0).has_point(p))
 
 
 func prompt(text: String, key: String = "") -> void:

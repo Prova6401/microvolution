@@ -1,11 +1,12 @@
 extends MenuPage
-## Evoluzione: l'albero delle parti (ricerca, filtri, anteprima, sblocco permanente) e i gradi dei potenziamenti, che si
-## comprano solo in partita nelle Camere Evolutive.
+## Evoluzione: l'albero delle parti (ricerca, filtri, anteprima, sblocco permanente), il genoma dell'essere e i gradi dei
+## potenziamenti, che si comprano solo in partita nelle Camere Evolutive.
 
 static var selected := "flag_double"
 static var view := {}
 static var tab := "tree"
 
+const GenomePage := preload("res://scripts/ui/pages/genome_page.gd")
 const UpgradesPage := preload("res://scripts/ui/pages/upgrades_page.gd")
 
 var _tree: EvolutionTree
@@ -15,10 +16,14 @@ var _detail: VBoxContainer
 func build() -> void:
 	tab = args.get("tab", tab)
 	args.erase("tab")
-	var tabs := Segmented.new([["tree", "EVO_TREE", "evolution"], ["upgrades", "UPG_TITLE", "dna"]], tab, true)
+	var tabs := Segmented.new([["tree", "EVO_TREE", "evolution"], ["genome", "GV_TITLE", "genome"], ["upgrades", "UPG_TITLE", "dna"]], tab, true)
 	tabs.selected.connect(func(t: String) -> void:
 		tab = t
 		rebuild())
+	if tab == "genome":
+		header("NAV_EVOLUTION", [tabs])
+		add_child(GenomePage.grid(self))
+		return
 	if tab == "upgrades":
 		header("NAV_EVOLUTION", [tabs])
 		add_child(UpgradesPage.grid(self))

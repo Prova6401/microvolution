@@ -162,9 +162,15 @@ def save(b):
     if a["rev"] != b["p_rev"] and b["p_force"] is not True: return bad("ERR_CLOUD_CONFLICT") | {"rev": a["rev"], "doc": a["doc"]}
     e = verify(b["p_doc"], a["created"])
     if e: return bad(e)
+    kept = 0                      # i caratteri genetici già confermati di un essere non si cambiano, nemmeno forzando
+    for line, g in (a["doc"].get("genetics") or {}).items():
+        new = b["p_doc"]
+        if a["doc"]["races"].get(line) == new.get("races", {}).get(line, 0):
+            mine = new.setdefault("genetics", {}).get(line, {}).get("traits", {})
+            if mine != mine | g["traits"]: new["genetics"][line] = {"version": 1, "traits": mine | g["traits"]}; kept = 1
     rev = a["rev"] + 1; had = a["doc"]["stats"].get("world", 0)      # il mondo più avanzato raggiunto non torna indietro
     if had > b["p_doc"]["stats"].get("world", 0): b["p_doc"]["stats"]["world"] = had; a.update(doc=b["p_doc"], rev=rev + 1)
-    else: a.update(doc=b["p_doc"], rev=rev)
+    else: a.update(doc=b["p_doc"], rev=rev + kept)
     return {"ok": True, "rev": rev}
 
 

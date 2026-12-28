@@ -68,7 +68,7 @@ static func encode(seq: int, base_seq: int, time: float, ack: int, self_state: A
 		if mask & 8: b.put_u8(q[5])
 		if mask & 16: b.put_u8(q[6])
 		if mask & 32: b.put_u8(q[7])
-		if mask & 128: b.put_u8(q[8])
+		if mask & 128: b.put_u16(q[8])
 	b.seek(count_at)
 	b.put_u16(n)
 	return b.data_array
@@ -115,7 +115,7 @@ static func decode(data: PackedByteArray, history: Dictionary) -> Dictionary:
 		if mask & 8: q[5] = b.get_u8()
 		if mask & 16: q[6] = b.get_u8()
 		if mask & 32: q[7] = b.get_u8()
-		if mask & 128: q[8] = b.get_u8()
+		if mask & 128: q[8] = b.get_u16()
 		state[id] = q
 	out["state"] = state
 	return out

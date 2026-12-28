@@ -1,6 +1,6 @@
 extends Node
 ## Immagini del sito, prese dal gioco vero: creature su fondo trasparente, un ciclo di nuoto, ambienti senza interfaccia.
-## python tools/gd.py --limit 110 --shot -- res://tools/site_media.tscn --resolution 1920x1080 -- creature | ambienti | schermate
+## python tools/gd.py --limit 110 --shot -- res://tools/site_media.tscn --resolution 1920x1080 -- creature | ambienti | schermate | geni
 ## Escono in tests/output/site/ come PNG; tools/site_media.py le converte in site/img/.
 
 const OUT := "res://tests/output/site/"
@@ -103,8 +103,6 @@ func ambienti() -> void:
 		me.motion.pos = spot
 		if not sea:
 			me.mass = 70.0
-		for i in 500:
-			sim._spawn_food()
 		w._hud.visible = false
 		await get_tree().create_timer(5.5).timeout
 		w._hud.visible = false
@@ -137,6 +135,17 @@ func schermate() -> void:
 		get_viewport().get_texture().get_image().save_png(OUT + "albero_" + lang + ".png")
 
 
+## La scelta del carattere genetico durante la metamorfosi.
+func geni() -> void:
+	for lang: String in ["it", "en"]:
+		LocalizationManager.choose(lang)
+		SceneManager._busy = false
+		SceneManager.go("genes", {"stage": 1})
+		await get_tree().create_timer(2.5).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(OUT + "geni_" + lang + ".png")
+
+
 ## Partita vera guidata da un pilota automatico, in un mondo (MV_STAGE). Con --write-movie x.avi --fixed-fps 30 diventa il filmato del sito.
 func partita() -> void:
 	var stage := int(OS.get_environment("MV_STAGE"))
@@ -160,8 +169,6 @@ func partita() -> void:
 	var me: SimCreature = server.sessions.values()[0].creature
 	me.protect_until = INF
 	me.mass = 70.0 if stage == 0 else sim.world.start_mass * 1.6
-	for i in 700:
-		sim._spawn_food()
 	w.controls.enabled = false
 	w.controls.set_process(false)
 	var t := 0.0

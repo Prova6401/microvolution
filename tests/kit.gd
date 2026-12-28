@@ -16,7 +16,32 @@ static func veteran(stage: int, build: String = "hunter", seed_value: int = 77) 
 		bp.line = AccountManager.line()
 		bp.id = AccountManager.form_for(stage).get("id", bp.id)
 	var res: Dictionary = await AccountManager.save_creature(bp, true)
-	return str(res.get("error", ""))
+	if res.has("error"):
+		return str(res.error)
+	return await inherit(stage)
+
+
+## Genoma come si salva: {"1": carattere, …}.
+static func genome(genes: PackedStringArray) -> Dictionary:
+	var out := {}
+	for id in genes:
+		out[str(int(Genetics.def(id).step))] = id
+	return out
+
+
+## Sceglie, uno dopo l'altro, i caratteri che mancano all'essere in uso per vivere in un mondo. prefer: quelli voluti.
+static func inherit(stage: int, prefer: PackedStringArray = []) -> String:
+	var line := AccountManager.line()
+	for step in AccountManager.missing_traits(stage, line):
+		var pool := Genetics.options(str(AccountManager.profile.races.get(line, "herb")), step)
+		var id := pool[0]
+		for want in prefer:
+			if pool.has(want):
+				id = want
+		var res: Dictionary = await AccountManager.choose_trait(line, step, id)
+		if res.has("error"):
+			return res.error
+	return ""
 
 
 ## Tutto ciò che serve per passare al mondo successivo, tranne la taglia. leave: quante sfide lasciare da superare.

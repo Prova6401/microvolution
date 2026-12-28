@@ -66,15 +66,16 @@ static func compute(d: Dictionary, shape: BodyShape = null) -> CreatureStats:
 
 	var dt: Dictionary = Catalog.balance.diets[d.diet]
 	var sp: Dictionary = Catalog.balance.specializations[d.spec]
-	st.speed = (0.72 + _curve(raw, "speed")) * lerpf(0.9, 1.12, slim) * maxf(1.0 - weight * 0.55, 0.45) * float(sp.get("speed", 1.0))
+	st.speed = (0.72 + _curve(raw, "speed")) * lerpf(0.9, 1.12, slim) * maxf(1.0 - weight * 0.55, 0.45) * float(sp.get("speed", 1.0)) * float(dt.speed)
 	st.accel = (0.65 + _curve(raw, "accel")) * lerpf(1.08, 0.94, slim) * lerpf(1.08, 0.94, front_ratio) * maxf(1.0 - weight * 0.7, 0.4)
 	st.agility = maxf(0.72 + _curve(raw, "agility"), 0.3) * lerpf(1.2, 0.78, slim) * maxf(1.0 - weight * 0.4, 0.5)
 	st.stability = clampf(float(raw.get("stability", 0.0)), 0.0, 0.8)
-	st.health = (1.0 + _curve(raw, "health")) * lerpf(1.14, 0.88, slim) * float(sp.get("health", 1.0))
+	st.health = (1.0 + _curve(raw, "health")) * lerpf(1.14, 0.88, slim) * float(sp.get("health", 1.0)) * float(dt.health)
 	st.energy = 1.0 + _curve(raw, "energy")
 	st.regen = 1.0 + _curve(raw, "regen")
 	st.damage = (Catalog.num("combat/damage_base") + _soft(mouth_damage, "damage")) * float(dt.damage) * float(sp.get("damage", 1.0))
 	st.growth = float(dt.growth)
+	st.swallow = float(dt.swallow)
 	var kinds := hits.keys()
 	kinds.sort_custom(func(a: String, b: String) -> bool: return hits[a] > hits[b])
 	if not kinds.is_empty():

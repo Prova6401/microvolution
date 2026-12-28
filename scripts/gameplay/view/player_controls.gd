@@ -5,7 +5,7 @@ extends Node
 signal acted(action: String)
 signal device_changed(device: String)
 
-const ONE_SHOT := ["ability_1", "ability_2", "ability_3", "interact", "map", "missions", "party", "leaderboard", "pause", "accept", "decline", "debug"]
+const ONE_SHOT := ["ability_1", "ability_2", "ability_3", "interact", "map", "missions", "party", "genome", "leaderboard", "pause", "accept", "decline", "debug"]
 
 var client: GameClient
 var touch: TouchControls

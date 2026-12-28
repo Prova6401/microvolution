@@ -143,7 +143,7 @@ end $fn$;
 -- Salva i progressi. Se nel frattempo ha salvato un altro dispositivo, non sovrascrive: restituisce quelli presenti.
 create or replace function public.mv_acc_save(p_token text, p_rev int, p_doc jsonb, p_force boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $fn$
-declare a mv.accounts; v uuid := mv.session(p_token); v_err text; v_more int := 0;
+declare a mv.accounts; v uuid := mv.session(p_token); v_err text; v_more int := 0; v_line text; v_kept jsonb;
 begin
   select * into a from mv.accounts where id = v for update;
   if a.id is null then return jsonb_build_object('ok', false, 'error', 'ERR_SESSION'); end if;
@@ -157,6 +157,17 @@ begin
   if jsonb_typeof(a.doc #> '{stats,world}') = 'number' and (a.doc #>> '{stats,world}')::numeric
      > (case when jsonb_typeof(p_doc #> '{stats,world}') = 'number' then (p_doc #>> '{stats,world}')::numeric else 0 end) then
     p_doc := jsonb_set(p_doc, '{stats,world}', a.doc #> '{stats,world}'); v_more := 1;
+  end if;
+  -- I caratteri genetici già confermati di un essere sono permanenti: nemmeno un salvataggio forzato da un altro dispositivo li cambia.
+  if jsonb_typeof(a.doc -> 'genetics') = 'object' and jsonb_typeof(p_doc -> 'races') = 'object' then
+    for v_line in select key from jsonb_each(a.doc -> 'genetics') loop
+      if a.doc #>> array['races', v_line] = p_doc #>> array['races', v_line] and jsonb_typeof(a.doc #> array['genetics', v_line, 'traits']) = 'object' then
+        v_kept := coalesce(p_doc #> array['genetics', v_line, 'traits'], '{}'::jsonb) || (a.doc #> array['genetics', v_line, 'traits']);
+        if v_kept is distinct from p_doc #> array['genetics', v_line, 'traits'] then
+          p_doc := jsonb_set(jsonb_set(p_doc, '{genetics}', coalesce(p_doc -> 'genetics', '{}'::jsonb)), array['genetics', v_line], jsonb_build_object('version', 1, 'traits', v_kept)); v_more := 1;
+        end if;
+      end if;
+    end loop;
   end if;
   update mv.accounts set doc = p_doc, xp = (p_doc ->> 'xp')::numeric, stats = p_doc -> 'stats', rev = a.rev + 1 + v_more, saved = now() where id = a.id;
   return jsonb_build_object('ok', true, 'rev', a.rev + 1);

@@ -1,5 +1,25 @@
 # Registro delle modifiche
 
+## 0.8.0 — 28/12/2026
+- **Genoma.** A ogni metamorfosi si sceglie per sempre un carattere tra quattro, diversi per erbivori, onnivori e carnivori: 48 in tutto, quattro per essere. Non costano niente e non si perdono morendo. Cambiano come conviene giocare: chi vive di luce la cerca, chi tende agguati aspetta tra le piante, chi migra si sposta da una regione all'altra.
+- **Schermata di scelta** durante la metamorfosi, con pregi, difetti e l'aspetto che avrà la creatura. Se si chiude il gioco a metà si riprende da lì.
+- **Genoma** nel menu e in partita (tasto G): caratteri presi, effetto complessivo, che cosa è attivo in questo momento. Vicino alla vita, piccoli segni dicono quando un carattere sta funzionando.
+- **Esseri già avanzati:** chi ha superato dei mondi con le versioni precedenti sceglie i caratteri che gli spettano, senza perdere niente.
+- Le sei specializzazioni dell'editor restano e si chiamano **adattamenti fisiologici**: si cambiano quando si vuole. Se fanno la stessa cosa di un carattere contano solo in parte.
+- **Ambiente vivo.** Ogni luogo ha luce, vegetazione, fondale, nutrienti, torbidità e temperatura, che sfumano da una regione all'altra. Sorgenti calde anche nei mondi grandi.
+- **Carcasse vere.** Chi muore lascia resti che invecchiano: carne fresca, poi guasta, poi detrito, infine nutrienti nell'acqua. Il guardiano e la balena affondata lasciano le più grandi.
+- **Cibi nuovi:** fitoplancton, tappeto d'alghe, neve marina, resti. Il corallo adesso è un animale, come nella realtà: lo mangiano carnivori e onnivori, mentre gli erbivori trovano alghe al suo posto.
+- **Filtrare** è un modo di mangiare: nuotando con la bocca adatta si raccolgono le particelle attorno.
+- **Fotosintesi** proporzionale alla luce del posto, utile in tutti i mondi. Da sola non basta per passare di mondo.
+- **Razze:** l'erbivoro ha più vita (+20%) e meno attacco (−15%); il carnivoro è più veloce (+8%) e più fragile (−15%).
+- **Anche l'erbivoro può ingoiare** chi è molto più piccolo, ma solo con un colpo potente e ricavandone poco.
+- **Mole.** Crescendo in un mondo lo scatto rende meno, costa di più e si gira più piano. Chi è molto più grande resta pericoloso, ma si può schivare.
+- **Fame** più dolce all'inizio e più graduale nell'oceano.
+- **Tra giocatori** si prende solo la massa che l'altro perde davvero: due complici non possono più fabbricarla.
+- I concorrenti hanno un genoma adatto al loro mondo e si comportano di conseguenza.
+- 16 mutazioni visibili sul corpo, suggerimenti e consigli nuovi, italiano e inglese.
+- Protocollo di rete 10: per giocare insieme serve la 0.8.
+
 ## 0.7.0 — 28/12/2026
 - **Tre esseri per account.** Tre posti, ognuno con un nome della specie e una razza sua; il nome dell'account resta uno solo. Livello, DNA, parti e potenziamenti sono in comune.
 - **Tre razze.** Quando nasce un essere si sceglie il suo percorso evolutivo, per sempre: Erbivoro (cresce il doppio, solo piante), Onnivoro (via di mezzo, mangia di tutto), Carnivoro (attacco doppio, sempre; cresce la metà, solo carne). Prima di confermare si leggono pregi e difetti di ognuna. Un essere creato prima della 0.7 sceglie la prima volta che lo si usa.

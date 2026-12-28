@@ -129,7 +129,7 @@ func _details(v: VBoxContainer, c: Dictionary) -> void:
 	var st := StatsPanel.new()
 	v.add_child(st)
 	var other := AccountManager.creature(compare) if compare != c.id else {}
-	st.show_stats(StatsCalculator.compute(bp), StatsCalculator.compute(other.blueprint) if not other.is_empty() else null)
+	st.show_stats(AccountManager.stats_of(bp), AccountManager.stats_of(other.blueprint) if not other.is_empty() else null)
 
 
 func _actions(v: VBoxContainer, c: Dictionary) -> void:
@@ -250,7 +250,7 @@ func _share(c: Dictionary) -> void:
 	show.size = Vector2(720, 470)
 	root.add_child(show)
 	var st := StatsPanel.new()
-	st.show_stats(StatsCalculator.compute(c.blueprint))
+	st.show_stats(AccountManager.stats_of(c.blueprint))
 	var info := UI.vbox(UI.S3, [UI.label(c.blueprint.name, "title"), UI.label("%s · %s" % [tr("LEVEL_LONG") % int(c.level), tr("CARD_BY") % AccountManager.profile.name], "body", UI.MUTED), st])
 	var back := PanelContainer.new()
 	back.add_theme_stylebox_override("panel", UI.box(Color(0.01, 0.08, 0.12, 0.72), 26, Color(0.5, 0.95, 1, 0.3), 1))

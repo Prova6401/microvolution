@@ -14,3 +14,4 @@ export const achievements = read('achievements');
 export const biomes = read('biomes');
 export const shop = read('shop');
 export const stages = read('stages').list;
+export const genetics = read('genetics');

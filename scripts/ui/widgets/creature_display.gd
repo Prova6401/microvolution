@@ -31,7 +31,9 @@ func _init() -> void:
 	resized.connect(_fit)
 
 
-func set_blueprint(bp: Dictionary) -> void:
+## genes: caratteri da mostrare; senza, quelli che l'essere ha se appartiene all'account.
+func set_blueprint(bp: Dictionary, genes: PackedStringArray = []) -> void:
+	view.genes = genes if not genes.is_empty() else AccountManager.traits_of(bp)
 	view.set_blueprint(bp)
 	_has = true
 	_aabb = view._mesh.mesh.get_aabb()

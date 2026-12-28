@@ -19,6 +19,8 @@ var level := 1
 var blueprint: Dictionary = {}
 var bp_version := 0
 var upgrades := {}          ## gradi comprati con il DNA (vedi Upgrades); per gli abitanti del mondo, quelli dello stadio
+var genes := PackedStringArray()      ## caratteri genetici permanenti della stirpe, uno per metamorfosi (vedi Genetics)
+var habitat := 0            ## mondo in cui vive: decide quali caratteri valgono
 var grade := 1.0            ## scala del mondo
 var stats: CreatureStats
 var motion := Motion.State.new()
@@ -84,6 +86,7 @@ var stride := 0.0           ## quanto si allunga la nuotata crescendo dentro lo 
 var stride_from := 10.0
 var ascend_at := -1.0       ## istante della metamorfosi; >= 0 mentre è in corso
 
+var bio := Biology.State.new()       ## effetti del momento: luce, rifugi, compagni, territorio (vedi Biology)
 var brain: AiBrain
 var soul: Population.Soul     ## il suo posto nel mondo, se ne ha uno: ci torna quando nessuno lo guarda
 var strand_at := -1.0        ## quando gli spetta il prossimo filamento di DNA (solo giocatori)
@@ -114,7 +117,15 @@ func set_blueprint(d: Dictionary, ready: CreatureStats = null) -> void:
 	stats = ready if ready else StatsCalculator.compute(d)
 	stats.grade = grade
 	Upgrades.apply(stats, upgrades, kind)
+	Genetics.apply(stats, genes, habitat)
 	bp_version = (bp_version + 1) % 256
+
+
+## Massa che va o viene senza mangiare: la vita resta la stessa in proporzione.
+func swell_by(gain: float) -> void:
+	var cap := stats.max_health(mass)
+	mass = maxf(mass + gain, 0.5)
+	health *= stats.max_health(mass) / cap
 
 
 func reset_life(time: float) -> void:
@@ -151,7 +162,7 @@ func speed_mult(time: float) -> float:
 		m *= float(Catalog.abilities.surge.speed)
 	if cover > 0.3 and mass > stride_from * 12.0:
 		m *= 0.72
-	return m
+	return m * bio.speed
 
 
 func flags(time: float) -> int:
@@ -187,4 +198,5 @@ func boost_bits(time: float) -> int:
 ## Riparo tra le alghe: accorcia la distanza a cui i predatori del gioco si accorgono di un piccolo.
 ## Vale solo per le loro decisioni: sullo schermo dei giocatori nessuno è mai nascosto.
 func shelter() -> float:
-	return clampf(0.25 + 0.55 * cover, 0.0, 0.8) if cover > 0.2 and mass < stride_from * 11.0 else 0.0
+	var small := clampf(0.25 + 0.55 * cover, 0.0, 0.8) if cover > 0.2 and mass < stride_from * 11.0 else 0.0
+	return minf(small + float(stats.gene.get("camo", 0.0)) * bio.veiled, float(Catalog.genetics.camo.most)) if bio.veiled > 0.0 else small

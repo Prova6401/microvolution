@@ -13,13 +13,14 @@ py = sys.executable
 flow = lambda name, tag, limit=170: (name, [py, "tools/gd.py", "--limit", str(limit), "--shot", "--", "res://tests/play_flow.tscn", "--", name, "tag=" + tag], ROOT)
 LANES = [
     *[[(f"unit{i}", [py, "tools/gd.py", "--limit", "200", "--", "--headless", "res://tests/unit/unit.tscn", "--", f"part={i}/4"], ROOT)] for i in range(1, 5)],
+    *[[(f"genes{i}", [py, "tools/gd.py", "--limit", "200", "--", "--headless", "res://tests/unit/genes.tscn", "--", f"part={i}/3"], ROOT)] for i in range(1, 4)],
 ]
 AFTER = [      # la prova di parità confronta ciò che scrivono le prove unitarie
     [("parity", ["node", "tests/unit/parity.mjs"], ROOT), ("translations", [py, "tools/loc.py", "check"], ROOT),
      ("backend", ["node", "--test", "test/"], os.path.join(ROOT, "backend")), ("security", [py, "tests/security_flow.py"], ROOT), ("relay", ["node", "tests/unit/relay.mjs"], ROOT)],
     [("net_smoke", [py, "tests/net_smoke.py"], ROOT)],
 ]
-VISUAL = [[flow("first_run", "fr"), flow("veteran", "fv"), flow("match", "fm"), flow("touch", "ft"), flow("store", "fb"), flow("leave", "fl"), flow("sea", "fs", 300),
+VISUAL = [[flow("first_run", "fr"), flow("veteran", "fv"), flow("match", "fm"), flow("touch", "ft"), flow("store", "fb"), flow("leave", "fl"), flow("sea", "fs", 300), flow("genes", "fg"),
            *[(f"quit{i}", [py, "tools/gd.py", "--limit", "40", "--shot", "--", "res://tests/quit.tscn", "--", str(i), "0.1"], ROOT) for i in (0, 4)]]]      # una finestra alla volta: chi perde il fuoco perde i tasti premuti
 friends = lambda name, *args: (name, [py, "tests/friends_flow.py", *args], ROOT)
 ROOMS = [[("account", [py, "tests/account_flow.py"], ROOT)], [friends("open", "--open"), friends("friends")], [friends("mates", "--mates"), friends("friends_sea", "--sea")], [friends("asks", "--asks")]]

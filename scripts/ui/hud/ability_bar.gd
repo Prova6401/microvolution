@@ -74,10 +74,10 @@ static func dress(b: HudBubble, id: String, c: GameClient) -> String:
 		b.tint = HudBubble.COLORS.attack
 		b.bursts = false
 		b.level = 1.0 - c.attack_rest()
-		var load := c.charge() if c.my_energy >= Strikes.cost(true) else 0.0      # anello: quanto è carico il colpo potente
+		var load := c.charge() if c.my_stats and c.my_energy >= Strikes.cost(c.my_stats, true) else 0.0      # anello: quanto è carico il colpo potente
 		b.ring = load if load > 0.12 else -1.0
 		b.glow = 0.22 + 0.7 * load
-		if c.my_energy < Strikes.cost(false):
+		if c.my_stats and c.my_energy < Strikes.cost(c.my_stats, false):
 			b.icon_alpha = 0.4
 		return "AB_BITE"
 	var energy := c.my_energy / maxf(c.my_stats.max_energy(), 1.0) if c.my_stats else 1.0

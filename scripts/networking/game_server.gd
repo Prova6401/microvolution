@@ -241,6 +241,10 @@ func _hello(s: Session, msg: Dictionary) -> void:
 	s.party = str(auth.get("party", ""))
 	s.blueprint = auth.blueprint
 	s.upgrades = Upgrades.clean(auth.get("upgrades"), s.level)
+	_breed(s, auth)
+	if _lacks_genes(s, _era(s.blueprint)):
+		_reject(s, "ERR_GENES_MISSING")
+		return
 	for b: String in auth.get("discovered", []):
 		s.discovered[b] = true
 	s.paths = Passage.clean_all(auth.get("paths"))
@@ -257,6 +261,21 @@ func _hello(s: Session, msg: Dictionary) -> void:
 	_welcome(s, false)
 	_tell_others(s, "joined")
 	log_line.emit("ingresso account=%s nome=%s party=%s" % [s.account, s.display, s.party])
+
+
+## Prende il genoma della creatura arrivata. Quello che un essere ha già mostrato in questa partita non cambia più.
+func _breed(s: Session, got: Dictionary) -> void:
+	var fresh := Genetics.clean(got.get("genes", {}), str(got.blueprint.diet))
+	var line := str(got.blueprint.get("line", got.blueprint.get("id", "")))
+	if line == s.lineage:
+		fresh.merge(Genetics.clean(s.genome, str(got.blueprint.diet)), true)
+	s.genome = fresh
+	s.lineage = line
+
+
+## Per vivere in un mondo servono i caratteri di tutti i passaggi che ci portano. Nelle prove libere no.
+func _lacks_genes(s: Session, stage: int) -> bool:
+	return config.get("mode", "") != "sandbox" and bridge.persistent() and not Genetics.missing(s.genome, stage).is_empty()
 
 
 func _reject(s: Session, error: String) -> void:
@@ -293,7 +312,7 @@ func _welcome(s: Session, resumed: bool, ascended: bool = false) -> void:
 
 
 func _spawn(s: Session, near_party: bool = true, mass: float = -1.0) -> void:
-	s.creature = _sim(s).add_player(s.account, s.display, s.blueprint, s.level, s.party if near_party else "", mass, s.upgrades)
+	s.creature = _sim(s).add_player(s.account, s.display, s.blueprint, s.level, s.party if near_party else "", mass, s.upgrades, Genetics.listed(s.genome))
 	s.creature.party = s.party
 	_guide(s)
 	s.peak_mass = s.creature.mass
@@ -380,7 +399,11 @@ func _request(s: Session, msg: Dictionary) -> void:
 						s.blueprint = got.blueprint
 						s.level = int(got.get("level", s.level))
 						s.upgrades = Upgrades.clean(got.get("upgrades"), s.level)
+						_breed(s, got)
 				if s.phase != Session.Phase.DEAD:
+					return
+				if _lacks_genes(s, _era(s.blueprint)):
+					_event(s, {"t": "error", "error": "ERR_GENES_MISSING"})
 					return
 				s.stage = _era(s.blueprint)
 				_spawn(s, bool(msg.get("party", false)), SimWorld.reborn(Catalog.stage(s.stage), s.peak_mass if s.stage == here.world.stage else 0.0))
@@ -402,12 +425,17 @@ func _request(s: Session, msg: Dictionary) -> void:
 				var want := s.morph if s.morph >= 0 else s.stage
 				if got.get("ok", false) and _era(got.blueprint) != want:
 					got = {"error": "ERR_BP_ERA"}
+				if got.get("ok", false):
+					_breed(s, got)
+					if _lacks_genes(s, want):
+						got = {"error": "ERR_GENES_MISSING"}
 				if got.get("ok", false) and s.creature == c and c.alive:
 					s.blueprint = got.blueprint
 					s.level = int(got.get("level", s.level))
 					c.level = s.level
 					s.upgrades = Upgrades.clean(got.get("upgrades"), s.level)
 					c.upgrades = s.upgrades
+					c.genes = Genetics.listed(s.genome)
 					here.evolve(c, got.blueprint)
 					if s.morph >= 0:
 						_change_stage(s, s.morph)
@@ -813,7 +841,7 @@ func _broadcast(sim: SimWorld) -> void:
 		for row: Array in strangers.slice(0, 6):
 			var c: SimCreature = row[1]
 			s.known[c.id] = c.bp_version
-			transport.send(s.peer, Protocol.pack_json(Protocol.INFO, {"id": c.id, "v": c.bp_version, "n": c.name, "k": c.kind, "l": c.level, "u": c.upgrades if c.kind == SimCreature.Kind.PLAYER else {}, "p": c != s.creature and s.party != "" and c.party == s.party, "b": c.blueprint}), true)
+			transport.send(s.peer, Protocol.pack_json(Protocol.INFO, {"id": c.id, "v": c.bp_version, "n": c.name, "k": c.kind, "l": c.level, "u": c.upgrades if c.kind == SimCreature.Kind.PLAYER else {}, "p": c != s.creature and s.party != "" and c.party == s.party, "g": Genetics.pack(c.stats.genes), "b": c.blueprint}), true)
 		s.snap_seq = (s.snap_seq + 1) % 0xFFFF
 		var base := s.ack_snap if s.history.has(s.ack_snap) else Protocol.NO_BASE
 		transport.send(s.peer, SnapshotCodec.encode(s.snap_seq, base, sim.time, s.last_seq, _self_state(s), visible, s.history.get(base, {})), false)

@@ -1,7 +1,7 @@
 // Registro centralizzato del DNA. Nessun altro modulo modifica accounts.dna o accounts.xp.
 import { randomUUID } from 'node:crypto';
-import { balance, missions, achievements, biomes } from './data.js';
-import { levelFromXp, levelUpDna, itemInfo, starterItems, missionPeriod, activeMissions, TRACKS, PATHS, upgradeCost, onPath, lineOf, validateBlueprint } from './rules.js';
+import { balance, missions, achievements, biomes, stages } from './data.js';
+import { levelFromXp, levelUpDna, itemInfo, starterItems, missionPeriod, activeMissions, TRACKS, PATHS, upgradeCost, onPath, refuseGene, GENE_VERSION, lineOf, validateBlueprint } from './rules.js';
 
 export class GameError extends Error {
   constructor(code, status = 400) { super(code); this.code = code; this.status = status; }
@@ -90,6 +90,30 @@ export function economy(db, clock = Date.now) {
     const all = races(account);
     delete all[line];
     writeRaces(account, all);
+    const genes = genetics(account);
+    delete genes[line];
+    db.run('UPDATE accounts SET genetics = ? WHERE id = ?', JSON.stringify(genes), account);
+  }
+
+  // Un carattere genetico per passaggio, nell'ordine, della razza giusta e solo nei mondi già aperti: per sempre.
+  const genetics = (account) => JSON.parse(db.get('SELECT genetics FROM accounts WHERE id = ?', account)?.genetics ?? '{}');
+  function chooseTrait(account, line, step, id) {
+    db.tx(() => {
+      if (!db.all('SELECT blueprint FROM creatures WHERE account_id = ?', account).some((c) => lineOf(JSON.parse(c.blueprint)) === line)) throw new GameError('ERR_CREATURE', 404);
+      const race = races(account);
+      if (!Object.hasOwn(race, line)) throw new GameError('ERR_RACE_FIRST', 409);
+      const all = genetics(account);
+      const have = Object.hasOwn(all, line) ? all[line].traits : {};
+      const error = refuseGene(have, race[line], step, id, reached(account));
+      if (error) throw new GameError(error, 409);
+      all[line] = { version: GENE_VERSION, traits: { ...have, [step]: id } };
+      db.run('UPDATE accounts SET genetics = ? WHERE id = ?', JSON.stringify(all), account);
+    });
+  }
+  // Mondo più avanzato aperto all'account (LocalAccount.reached).
+  function reached(account) {
+    const stat = (s) => db.get('SELECT value FROM stats WHERE account_id = ? AND stat = ?', account, s)?.value ?? 0;
+    return Math.min(Math.max(Math.trunc(stat('world')), stat('ascensions') >= 1 ? 1 : 0), stages.length - 1);
   }
 
   // Un essere nato prima della 0.7 sceglie la razza una volta sola; per quelli nuovi la decide il primo salvataggio.
@@ -196,5 +220,5 @@ export function economy(db, clock = Date.now) {
 
   const discovered = (account) => db.all("SELECT reason FROM ledger WHERE account_id = ? AND type = 'discovery'", account).map((r) => r.reason);
 
-  return { record, addXp, signupGrant, owned, level, buy, upgrades, upgrade, chooseRace, setRace, dropRace, races, bump, missionList, claimMission, achievementList, claimAchievement, commitMatch, discovered };
+  return { record, addXp, signupGrant, owned, level, buy, upgrades, upgrade, chooseRace, setRace, dropRace, races, genetics, chooseTrait, bump, missionList, claimMission, achievementList, claimAchievement, commitMatch, discovered };
 }

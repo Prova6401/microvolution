@@ -693,6 +693,32 @@ func passage_blocks() -> void:
 	check("una sfida superata si vede subito e resta nel profilo", await until(func() -> bool: return int(c.path.g) == games + 1 and float(AccountManager.profile.get("stats", {}).get("w0_games", 0.0)) >= 1.0, 4.0), AccountManager.profile.get("stats", {}).get("w0_games"))
 
 
+## Legge due schede, ne conferma una. Con keys usa solo la tastiera.
+func pick_trait(choice: GeneChoice, step: int, n: int, keys: bool = false) -> bool:
+	await pause(0.7)
+	var ids := Genetics.options(choice._diet(), step)
+	check("carattere %d: quattro alternative della propria razza" % step, choice.step == step and ids.size() == 4 and Array(ids).all(func(id: String) -> bool: return find(Genetics.title(id), choice) != null), ids)
+	await snap("genes_%d" % step)
+	if keys:
+		for i in n:
+			await key(KEY_RIGHT)
+			await pause(0.1)
+		await key(KEY_ENTER)
+	else:
+		await click(Genetics.title(ids[(n + 1) % 4]))
+		await pause(0.3)
+		check("si legge prima di decidere: niente è ancora scelto", choice.picked == ids[(n + 1) % 4] and not AccountManager.genome(choice.line).has(str(step)))
+		await click("GC_OTHERS")
+		await pause(0.3)
+		await click(Genetics.title(ids[n]))
+	await pause(0.5)
+	check("scheda aperta", choice.picked == ids[n], choice.picked)
+	await snap("genes_%d_detail" % step)
+	var line := choice.line
+	await click("GC_CONFIRM")
+	return check("il carattere è dell'essere: %s" % ids[n], await until(func() -> bool: return AccountManager.genome(line).get(str(step), "") == ids[n], 8.0), AccountManager.genome(line))
+
+
 ## Porta la creatura alla soglia, mangia l'ultimo boccone, e attraversa la metamorfosi come farebbe una persona:
 ## l'editor si apre da solo, il corpo vecchio non passa, si usa l'evoluzione suggerita e si conferma.
 func metamorphose(to: int, first: bool = false) -> bool:
@@ -712,7 +738,11 @@ func metamorphose(to: int, first: bool = false) -> bool:
 	if first:
 		await until(func() -> bool: return w._surge.material.get_shader_parameter("cover") > 0.4, 8.0)
 		await snap("surge")
-	if not check("l'editor si apre da solo", await until(func() -> bool: return w.panel_id == "editor" and w._panel_root is CreatureEditor, 12.0)):
+	if not check("prima si sceglie il carattere genetico", await until(func() -> bool: return w.panel_id == "editor" and w._panel_root is GeneChoice, 12.0)):
+		return false
+	if not await pick_trait(w._panel_root, to, to % 4):
+		return false
+	if not check("poi l'editor si apre da solo", await until(func() -> bool: return w.panel_id == "editor" and w._panel_root is CreatureEditor, 6.0)):
 		return false
 	var ed: CreatureEditor = w._panel_root
 	await pause(0.8)
@@ -818,6 +848,70 @@ func run_sea() -> bool:
 	check("ora si può cominciare direttamente dall'oceano", await press_play("STAGE_OCEAN") and world().client.stage == last, world().client.stage if world() and world().client else -1)
 	check("un solo mondo attivo", NetworkManager.server.sims.size() == 1)
 	check("si riparte dalla taglia di prima", absf(world().client.shown_mass() / size_then - 1.0) < 0.06, "%.0f → %.0f" % [size_then, world().client.shown_mass()])
+	return true
+
+
+## Chi arriva dalla 0.7 con i mondi già raggiunti sceglie i caratteri che mancano; una metamorfosi interrotta riparte dalla scelta.
+func run_genes() -> bool:
+	SettingsManager.write("move_mode", "keys")
+	_hunter()
+	await TestKit.veteran(4, "drifter")
+	var d := AccountManager.local.d
+	var line := AccountManager.line()
+	d.erase("genetics")      # come un profilo della 0.7
+	AccountManager.local.save_to_disk()
+	AccountManager.profile = {}
+	AccountManager.local = null
+	check("il profilo della 0.7 si apre senza caratteri", await AccountManager.restore() == "local" and AccountManager.genome(line).is_empty() and AccountManager.stage_open(4), AccountManager.genome(line))
+	var kept := [AccountManager.dna(), AccountManager.profile.creatures.size(), AccountManager.profile.xp]
+	SceneManager.go("menu", {"page": "play"})
+	await screen_is("menu")
+	await pause(0.6)
+	await click("STAGE_OCEAN")
+	await pause(0.3)
+	await click("MODE_PLAY")
+	if not check("prima di entrare in oceano si scelgono i caratteri mancanti", await until(func() -> bool: return SceneManager.current is GeneChoice, 8.0)):
+		return false
+	var ids := PackedStringArray()
+	for step in [1, 2]:
+		if not await pick_trait(SceneManager.current, step, step, step == 2):
+			return false
+	# Si interrompe a metà: ciò che è scelto resta, il resto si riprende dopo.
+	await pause(0.5)
+	await click("BACK")
+	check("si può interrompere", await screen_is("menu") and AccountManager.genome(line).size() == 2, AccountManager.genome(line))
+	SceneManager.go("menu", {"page": "play"})
+	await screen_is("menu")
+	await pause(0.6)
+	await click("STAGE_OCEAN")
+	await pause(0.3)
+	await click("MODE_PLAY")
+	check("si riparte dal terzo", await until(func() -> bool: return SceneManager.current is GeneChoice and SceneManager.current.step == 3, 8.0))
+	for step in [3, 4]:
+		if not await pick_trait(SceneManager.current, step, step % 4):
+			return false
+	if not check("poi si entra in oceano", await enter_world() and world().client.stage == 4):
+		return false
+	check("niente è andato perso", kept == [AccountManager.dna(), AccountManager.profile.creatures.size(), AccountManager.profile.xp], kept)
+	var w := world()
+	ids = Genetics.listed(AccountManager.genome(line))
+	check("i quattro caratteri valgono in partita", me().stats.genes == ids and w.client.entities[w.client.my_id].genes == ids, me().stats.genes)
+	check("gli indicatori parlano del luogo", await until(func() -> bool: return not w._hud.genes.bubbles().is_empty(), 6.0), w.client.bio)
+	await key(KEY_G)
+	await pause(0.7)
+	check("il genoma si apre in partita", w.panel_id == "genome")
+	await snap("panel")
+	await key(KEY_ESCAPE)
+	await pause(0.4)
+	check("e si chiude", w.panel_id == "")
+	me().protect_until = 0.0
+	me().health = -9999.0
+	check("morte", await until(func() -> bool: return w.panel_id == "death", 6.0))
+	await pause(0.5)
+	await click("RESPAWN")
+	check("dopo la morte i caratteri restano", await until(func() -> bool: return w.client.phase == GameClient.Phase.PLAYING and me().health > 0.0, 5.0) and me().stats.genes == ids, me().stats.genes)
+	await pause(0.5)
+	await leave_online()
 	return true
 
 
@@ -1453,6 +1547,8 @@ func run_crossing_b() -> bool:
 	var c := w.client
 	check("ospite nella goccia", not NetworkManager.is_host() and c.stage == 0)
 	check("si cresce fino alla metamorfosi", await graze(func() -> bool: return w.panel_id == "editor", 45.0))
+	if not await pick_trait(w._panel_root, 1, 1) or not await until(func() -> bool: return w._panel_root is CreatureEditor, 6.0):
+		return false
 	await pause(0.6)
 	await click("MORPH_SUGGEST")
 	await pause(0.4)

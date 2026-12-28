@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Genera il set di icone originale (tratto 1.8 su griglia 24). Uso: python tools/gen_icons.py"""
 import math, os
+from gene_icons import ICONS as GENE_ICONS
 OUT = os.path.join(os.path.dirname(__file__), "..", "assets", "icons", "ui")
 os.makedirs(OUT, exist_ok=True)
 
@@ -69,6 +70,7 @@ ICONS = {
  "ab_bite": P("M4 6c3 4 13 4 16 0M4 18c3-4 13-4 16 0M8 8.200l1.500 3 1.500-2.500 1 3 1-3 1.500 2.500 1.500-3M8 15.800l1.500-3 1.500 2.500 1-3 1 3 1.500-2.500 1.500 3"), "ab_jet": P("M14 6c4 1 6 3.500 6 6s-2 5-6 6c-2-2-3-4-3-6s1-4 3-6zM8 9H3M7 12H4M8 15H3"), "ab_fortify": P("M12 3l7.500 3v5.500c0 4.500-3 7.700-7.500 9.500-4.500-1.800-7.500-5-7.500-9.500V6z") + C(12, 11.500, 3), "ab_surge": P("M4 6l6 6-6 6M10 6l6 6-6 6M16 6l5 6-5 6"), "ab_grab": P("M7 20c-3-4-3-9 0-12M17 20c3-4 3-9 0-12M7 8c1-3 3-4 5-4s4 1 5 4M10 13c0 2 4 2 4 0") + D(7, 8, 1.400) + D(17, 8, 1.400), "ab_shock": P("M12 3L7 12h4l-2 9 8-11h-4.500L15 3z") + P("M3 8l2 1M3 15l2-1M21 8l-2 1M21 15l-2-1"), "ab_cloud": P("M7 17a4 4 0 0 1-.5-8A5.500 5.500 0 0 1 17 8.500 4.300 4.300 0 0 1 17 17z") + D(9.500, 20.500, 1) + D(14.500, 20.500, 1), "ab_heal": P(heart) + P("M12 9v5M9.500 11.500h5"),
  "avatar_cell": C(12, 12, 8) + C(13.500, 11, 3) + D(7.800, 14.500, 1), "avatar_spore": C(12, 12, 4.500) + P(ring(10, 6, 9)), "avatar_diatom": P("M12 3l6 9-6 9-6-9zM12 3v18M8 9h8M8 15h8"), "avatar_star": P("M12 3c1 5 3 7 9 9-6 2-8 4-9 9-1-5-3-7-9-9 6-2 8-4 9-9z") + D(12, 12, 1.500), "avatar_worm": P("M4 15c0-5 4-5 5-2s4 4 5 0 5-6 6-3") + D(20, 8, 1.500), "avatar_ring": C(12, 12, 8) + C(12, 12, 4.500) + D(12, 7.500, 1) + D(12, 16.500, 1) + D(7.500, 12, 1) + D(16.500, 12, 1),
 }
+ICONS |= GENE_ICONS
 for name, body in ICONS.items():
     with open(os.path.join(OUT, name + ".svg"), "w", newline="\n") as f:
         f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round">{body}</svg>\n')

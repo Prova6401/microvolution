@@ -1025,12 +1025,16 @@ func t_one_bite() -> bool:
 		ok("nessun colpo ricevuto o dato: è un boccone", not events.any(func(e: Dictionary) -> bool: return e.t == "fx" and e.k == "hit"))
 		var other := sea.add_player("b", "B", Blueprint.sanitize(bp), 1)
 		other.protect_until = 0.0
+		c.swell_by(float(sea.rules.start) * 19.0)
+		small = c.mass * 0.08
 		other.mass = small
+		other.life.max_mass = sea.shown(other)
 		other.motion.pos = ahead.call(1.4)
 		other.health = other.stats.max_health(small)
 		before = c.mass
+		var lost := small - SimWorld.reborn(sea.rules, small)
 		_run(sea, 0.1)
-		ok("un altro giocatore si mangia in un colpo solo, con tutti i suoi punti", not other.alive and c.mass > before + small * 0.97, [before, small, c.mass])
+		ok("un altro giocatore si mangia in un colpo solo, con tutto ciò che perde", not other.alive and lost > 0.0 and absf(c.mass - before - lost) < 1.0, [before, small, lost, c.mass])
 		var hunter := sea.spawn_custom(bp, c.mass, Vector2(3000, 0), SimCreature.Kind.BOT, AiBrain.Mode.DUMMY)
 		ok("un animale del gioco non mangia mai un giocatore in un colpo solo", not sea._can_swallow(hunter, sea.add_player("d", "D", Blueprint.sanitize(bp), 1, "", small)))
 		sea.dispose()
@@ -1098,7 +1102,10 @@ func t_races() -> bool:
 		sim.add_mass(c, 1.0)
 		grown[id] = c.mass - from
 		sim.dispose()
-	ok("il carnivoro ha il doppio dell'attacco, sempre", is_equal_approx(st.carn.damage, st.omni.damage * 2.0) and is_equal_approx(st.herb.damage, st.omni.damage), [st.herb.damage, st.omni.damage, st.carn.damage])
+	var by: Dictionary = Catalog.balance.diets
+	ok("il carnivoro ha il doppio dell'attacco dell'onnivoro, sempre", is_equal_approx(st.carn.damage, st.omni.damage * 2.0) and is_equal_approx(st.herb.damage, st.omni.damage * 0.85), [st.herb.damage, st.omni.damage, st.carn.damage])
+	for id: String in by:
+		ok("velocità e vita secondo la razza: " + id, absf(st[id].speed / st.omni.speed - float(by[id].speed)) < 0.01 and absf(st[id].health / st.omni.health - float(by[id].health)) < 0.01, [id, st[id].speed, st[id].health])
 	ok("l'erbivoro cresce il doppio, il carnivoro la metà", absf(grown.herb / grown.omni - 2.0) < 0.02 and absf(grown.carn / grown.omni - 0.5) < 0.02, grown)
 	ok("ognuno mangia il suo", st.herb.diet.meat <= 0.0 and st.carn.diet.plant <= 0.0 and st.omni.diet.plant >= 0.6 and st.omni.diet.meat >= 0.6, [st.herb.diet, st.omni.diet, st.carn.diet])
 	return true
@@ -1301,7 +1308,7 @@ func t_people() -> bool:
 			bp = CreatureGenerator.random(9, 30, "hunter", {}, 4)
 			bp["name"] = "Cleo"
 		var owned := Array(Blueprint.missing_items(bp, {}))
-		post.write(p, Protocol.HELLO, {"v": Protocol.VERSION, "account": "persona-%d" % p, "name": names[p], "blueprint": bp, "owned": owned, "level": 40})
+		post.write(p, Protocol.HELLO, {"v": Protocol.VERSION, "account": "persona-%d" % p, "name": names[p], "blueprint": bp, "owned": owned, "level": 40, "genes": TestKit.genome(Genetics.wild(9, bp.diet, 4, "openblue")) if p == 3 else {}})
 	await wait.call(1.5)
 	var s := {}
 	for p: int in [1, 2, 3]:
@@ -1596,5 +1603,19 @@ func t_parity_export() -> bool:
 	out["upgrades"] = []
 	for n in [1, 2, 3, 5, 10, 27, 50, 100, 250]:
 		out.upgrades.append([n, Upgrades.cost(n), Array(Upgrades.TRACKS).map(func(t: String) -> int: return roundi(Upgrades.gain(t, n) * 1e4))])
+	out["genes"] = []
+	var ids := Genetics.ids()
+	for i in 400:
+		var raw := {}
+		for step in 5:
+			if hash(i * 31 + step) % 5 > 0:
+				raw[str(step + (1 if i % 9 else 0))] = ids[hash(i * 7 + step * 13) % ids.size()] if hash(i + step) % 11 else ["", 4, "drago"][i % 3]
+		if i % 2 == 0:      # anche genomi plausibili, non solo a caso
+			for step in range(1, 5):
+				raw[str(step)] = Genetics.options(["herb", "omni", "carn"][i % 3], step)[hash(i + step) % 4]
+		var diet: String = ["herb", "omni", "carn"][i % 3]
+		var have := Genetics.clean(raw if i % 4 else {"version": 1, "traits": raw}, diet, i % 5)
+		var asked: String = ids[i % ids.size()] if i % 13 else "drago"
+		out.genes.append([raw if i % 4 else {"version": 1, "traits": raw}, diet, i % 5, have, asked, i % 6, Genetics.refuse(have, diet, i % 6, asked, i % 5)])
 	FileAccess.open("res://tests/output/parity.json", FileAccess.WRITE).store_string(JSON.stringify(out))
 	return true

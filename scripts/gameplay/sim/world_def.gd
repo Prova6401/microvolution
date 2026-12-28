@@ -11,6 +11,10 @@ const PURE := 600.0                      ## lato delle celle in cui il bioma si 
 const CHAMBER_CLEAR := 420.0
 const ROCK_REACH := 240.0                ## ingombro massimo di una creatura contro gli scogli
 const KINDS := ["rich", "contested", "hidden"]
+## Profilo ecologico di un punto, ogni voce da 0 a 1: luce, vegetazione, fondale raggiungibile, mare aperto, profondità,
+## nutrienti disciolti, temperatura, sedimento in sospensione.
+enum Eco { LIGHT, VEG, BOTTOM, PELAGIC, DEPTH, NUTRIENTS, TEMP, SILT }
+const ECO_KEYS := ["", "veg", "bottom", "pelagic", "depth", "nutrients", "temp", "silt"]
 
 var seed_value := 1
 var stage := 0
@@ -29,6 +33,7 @@ var hotspots: Array[Dictionary] = []     ## {pos, r, w, kind}: rich | contested 
 var chambers: PackedVector2Array = []
 var chamber_r := 190.0
 var vents: PackedVector2Array = []
+var inertia := 0.0                       ## quanto la mole toglie a virata e ripartenza (vedi Motion)
 var blend := 700.0                       ## larghezza del passaggio tra biomi
 var signature := 0                       ## impronta della geometria: client e server la confrontano
 var event_flow := Vector2.ZERO           ## corrente temporanea (evento)
@@ -44,6 +49,7 @@ var _k := Vector4.ZERO
 var _site_pos := PackedVector2Array()
 var _site_bias := PackedFloat32Array()
 var _pure := {}                          ## cella -> indice del sito, o -1 dove passa un confine
+var _alone := {}                         ## come sopra, ma lontano anche dalla fascia in cui due zone si mescolano
 
 
 ## Generazione su un altro thread: il gioco continua mentre il mondo successivo prende forma.
@@ -82,6 +88,7 @@ static func generate(p_seed: int, biome: String, p_radius: float, p_stage: int =
 	w.start_mass = st.start
 	w.view = w.lens / float(Catalog.stage(0).lens)
 	w.blend = st.blend
+	w.inertia = st.inertia
 	w.chamber_r = Catalog.num("chamber/radius") * float(st.rock_size)
 	w.main_biome = biome if Catalog.biomes.has(biome) and Catalog.biome_in(biome, w.stage) else str(st.main)
 	w.radius = p_radius
@@ -191,11 +198,23 @@ func _generate() -> void:
 					vents.append(p)
 					_index(_vent_grid, p, 260.0, vents.size() - 1)
 
+	# Sorgenti anche altrove, più rade: gli adattamenti al calore servono in tutti i mondi.
+	for i in sites.size():
+		var share := float(Catalog.biomes[sites[i].biome].get("vents", 0.0))
+		if share > 0.0:
+			var r := _rng(9, i)
+			for n in maxi(roundi(7.0 * share), 1):
+				var p: Vector2 = sites[i].pos + _polar(r.randf_range(0, TAU), r.randf_range(100, spread * 0.6))
+				if _dist(p, Vector2.ZERO) < radius * 0.94 and _chamber_within(p, chamber_r + 320.0) < 0:
+					vents.append(p)
+					_index(_vent_grid, p, 260.0, vents.size() - 1)
+
 	_sign()
 
 
 func _sign() -> void:
 	var print := PackedVector2Array(chambers)
+	print.append_array(vents)
 	for rock in rocks:
 		print.append(rock.pos)
 		print.append(Vector2(rock.r, 0))
@@ -249,7 +268,7 @@ func with_geometry(packed: PackedByteArray) -> WorldDef:
 	if n[0] < 1 or raw.size() != 12 + n[0] * 13 + n[1] * 17 + n[2] * 14 + n[3] * 15 + (n[4] + n[5]) * 12:
 		return null
 	var w := WorldDef.new()
-	for key: String in ["seed_value", "stage", "scale", "view", "lens", "widen", "start_mass", "main_biome", "radius", "blend", "chamber_r", "_k"]:
+	for key: String in ["seed_value", "stage", "scale", "view", "lens", "widen", "start_mass", "inertia", "main_biome", "radius", "blend", "chamber_r", "_k"]:
 		w.set(key, get(key))
 	var sane := [true]
 	var spot := func() -> Array:
@@ -526,6 +545,84 @@ func vent_heat(p: Vector2) -> float:
 		if d2 < 67600.0:
 			heat = maxf(heat, 1.0 - sqrt(d2) / 260.0)
 	return heat
+
+
+static var _eco := {}
+
+
+static func biome_eco(id: String) -> PackedFloat32Array:
+	if not _eco.has(id):
+		var b: Dictionary = Catalog.biomes[id]
+		var out := PackedFloat32Array([float(b.light_level)])
+		for i in range(1, ECO_KEYS.size()):
+			out.append(float(b.eco[ECO_KEYS[i]]))
+		_eco[id] = out
+	return _eco[id]
+
+
+## Profilo ecologico qui: sfuma da un ambiente all'altro e tiene conto di piante, ombra, scogli e sorgenti calde.
+func eco_at(p: Vector2, cover: float = -1.0) -> PackedFloat32Array:
+	var out: PackedFloat32Array
+	var key := Vector2i(floori(p.x / PURE), floori(p.y / PURE))
+	var known: int = _alone.get(key, -2)
+	if known == -2:
+		var n := _nearest_site((Vector2(key) + Vector2(0.5, 0.5)) * PURE)
+		known = int(n.x) if n.y > PURE * 1.5 + blend else -1
+		_alone[key] = known
+	if known >= 0:
+		out = biome_eco(sites[known].biome).duplicate()
+	else:
+		out = _eco_between(p)
+	if cover < 0.0:
+		cover = cover_at(p)
+	if cover > 0.0:
+		out[Eco.VEG] = maxf(out[Eco.VEG], 0.35 + 0.65 * cover)
+		out[Eco.LIGHT] *= 1.0 - float(Catalog.genetics.light.shade) * cover
+		out[Eco.PELAGIC] *= 1.0 - cover
+	var heat := vent_heat(p)
+	if heat > 0.0:
+		out[Eco.TEMP] = maxf(out[Eco.TEMP], heat)
+	return out
+
+
+## Al confine tra due o più zone ognuna pesa quanto è vicina: nessuno scalino, nemmeno dove se ne incontrano tre.
+func _eco_between(p: Vector2) -> PackedFloat32Array:
+	var gaps := PackedFloat32Array()
+	var near := INF
+	for i in _site_pos.size():
+		var d := _dist(p, _site_pos[i]) - _site_bias[i]
+		gaps.append(d)
+		near = minf(near, d)
+	var out := PackedFloat32Array()
+	var total := 0.0
+	for i in gaps.size():
+		var w := 1.0 - (gaps[i] - near) / blend
+		if w <= 0.0:
+			continue
+		var eco := biome_eco(sites[i].biome)
+		if out.is_empty():
+			out.resize(eco.size())
+		for k in eco.size():
+			out[k] += eco[k] * w
+		total += w
+	for k in out.size():
+		out[k] = clampf(out[k] / total, 0.0, 1.0)
+	return out
+
+
+func light_at(p: Vector2) -> float:
+	return eco_at(p)[Eco.LIGHT]
+
+
+## Quanto spazio tolgono gli scogli qui attorno: 0 acqua libera, 1 a contatto.
+func clutter_at(p: Vector2, r: float) -> float:
+	var best := 0.0
+	var room := 60.0 * view + r
+	for i in rocks_near(p):
+		var gap := p.distance_to(rocks[i].pos) - float(rocks[i].r) - r
+		if gap < room:
+			best = maxf(best, 1.0 - maxf(gap, 0.0) / room)
+	return best
 
 
 func chamber_at(p: Vector2) -> int:

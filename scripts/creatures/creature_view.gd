@@ -7,6 +7,7 @@ const SHADER := preload("res://assets/shaders/creature.gdshader")
 const SOLID := 0.72                ## opacità minima del corpo: anche il materiale più trasparente deve vedersi
 
 var blueprint: Dictionary = {}
+var genes := PackedStringArray()   ## caratteri genetici attivi: si leggono sul corpo e nelle statistiche; da dare prima del progetto
 var shape: BodyShape
 var stats: CreatureStats
 var detail := 1.0
@@ -43,7 +44,9 @@ func set_blueprint(d: Dictionary, p_shape: BodyShape = null) -> void:
 	blueprint = d
 	shape = p_shape if p_shape else BodyShape.build(d.body.nodes)
 	stats = StatsCalculator.compute(d, shape)
-	_mesh.mesh = CreatureMeshBuilder.build(d, shape, detail)
+	if not genes.is_empty():
+		Genetics.apply(stats, genes, Genetics.STEPS)
+	_mesh.mesh = CreatureMeshBuilder.build(d, shape, detail, genes)
 	_apply_look()
 
 
