@@ -1,10 +1,11 @@
 # Stato dello sviluppo
 
-Versione 0.6.1 (27/12/2026). Giocabile da soli, con chiunque prema "Gioca" e tra amici, in cinque mondi.
+Versione 0.7.0 (28/12/2026). Giocabile da soli, con chiunque prema "Gioca" e tra amici, in cinque mondi.
 
 Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto Supabase dal 26/12/2026.
 
 ## Completato e provato
+- Razze, attacco e vita in numeri, colpo potente, potenziamenti legati al livello, campo visivo, grandezza vera, skin (prove unitarie, `play_flow -- first_run` e `match`, immagini guardate su schermo da telefono e da PC).
 - Primo avvio, editor, partita contro il computer, evoluzione in partita, morte e rientro, missioni, salvataggi: prove automatiche che usano la vera interfaccia.
 - Cinque mondi: passaggio dall'uno all'altro con cambio di corpo obbligatorio, caccia, mappa, morte e rientro, partenza diretta da un mondo già raggiunto (`play_flow -- sea`).
 - Stesso mondo calcolato da Windows e dal motore del browser: 25 confronti su 25 (`tests/worlds.py`).
@@ -27,7 +28,7 @@ Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto 
 ## Non ancora provato
 - Il collegamento da una rete mobile vera e il permesso "Rete locale" su un iPhone vero.
 - Due telefoni tutti e due sui dati mobili: serve il punto di appoggio.
-- La 0.6 su un telefono vero: tutte le prove a tocco sono simulate su questo PC.
+- La 0.7 su un telefono vero: tutte le prove a tocco sono simulate su questo PC.
 - `/play` su un iPhone vero e con Safari.
 - Il punto di appoggio su Cloudflare: provato solo in locale, non ancora pubblicato.
 - Partita aperta o tra amici tra due case diverse, tramite Internet; UPnP su un router reale; modalità Rivali con più persone.

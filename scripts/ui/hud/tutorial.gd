@@ -4,7 +4,7 @@ extends Node
 
 signal finished
 
-const STEPS := ["move", "eat", "sprint", "bite", "grow", "chamber", "evolve", "end"]
+const STEPS := ["move", "eat", "sprint", "bite", "charge", "grow", "chamber", "evolve", "end"]
 
 var screen: Control
 var client: GameClient
@@ -66,7 +66,7 @@ func _show() -> void:
 	if text.begins_with("TUTS_"):
 		text = tr("TUTS_%s_D" % id.to_upper())
 	if text.contains("%s"):
-		text = text % ("" if kind == "_TOUCH" else _key({"sprint": "sprint", "bite": "attack", "chamber": "interact"}.get(id, "attack")))
+		text = text % ("" if kind == "_TOUCH" else _key({"sprint": "sprint", "bite": "attack", "charge": "attack", "chamber": "interact"}.get(id, "attack")))
 	_text.text = text
 	UI.appear(_panel)
 	if id == "end":
@@ -107,6 +107,11 @@ func _event(e: Dictionary) -> void:
 		"bite":
 			if e.t == "fx" and e.k == "hit" and int(e.get("a", 0)) == client.my_id:
 				_advance(0.5)
+			elif e.t == "death" and int(e.by) == client.my_id:      # abbattuta o ingoiata al primo colpo: vale come riuscito
+				_advance(1.0)
+		"charge":
+			if e.t == "fx" and e.k == "bite" and int(e.id) == client.my_id and int(e.get("c", 0)) & Strikes.How.HEAVY:
+				_advance(1.0)
 		"chamber":
 			if e.t == "docked":
 				_advance(1.0)
@@ -126,6 +131,8 @@ func _process(delta: float) -> void:
 		"sprint":
 			if client.input_sprint and client.input_dir.length() > 0.3:
 				_advance(delta / 1.2)
+		"charge":
+			_bar.value = client.charge()
 		"grow":
 			_value = clampf(inverse_lerp(10.0, 15.0, client.my_mass), 0.0, 1.0)
 			_bar.value = _value

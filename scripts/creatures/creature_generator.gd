@@ -301,7 +301,7 @@ static func _colors(rng: RandomNumberGenerator) -> Dictionary:
 
 
 static func _pattern(rng: RandomNumberGenerator, level: int, owned: Dictionary) -> Dictionary:
-	var pool := Catalog.patterns.keys().filter(func(id: String) -> bool: return _allowed("pattern:" + id, level, owned))
+	var pool := Catalog.patterns.keys().filter(func(id: String) -> bool: return not Catalog.patterns[id].has("skin") and _allowed("pattern:" + id, level, owned))
 	return {"id": pool[rng.randi() % pool.size()], "scale": rng.randf_range(0.6, 1.8), "density": rng.randf_range(0.25, 0.7), "rot": rng.randf_range(-90, 90),
 		"contrast": rng.randf_range(0.4, 1.0), "dist": rng.randf_range(0.4, 1.0), "intensity": rng.randf_range(0.45, 0.95), "seed": rng.randi_range(0, 999), "warp": rng.randf_range(0.0, 0.6)}
 

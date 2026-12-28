@@ -1,5 +1,5 @@
 extends Node
-## Misura della crescita in un mondo normale. Args: tipo (grazer, hunter…, nuovo = corpo iniziale), minuti, seme, stadio, pilota (1 = una persona che mangia ciò che trova, 2 = una persona che esplora e va alle sfide, 0 = IA dei bot), massa iniziale mostrata.
+## Misura della crescita in un mondo normale. Args: tipo (grazer, hunter…, nuovo = corpo iniziale; con -herb, -omni o -carn la razza), UPS = grado di ogni potenziamento, minuti, seme, stadio, pilota (1 = una persona che mangia ciò che trova, 2 = una persona che esplora e va alle sfide, 0 = IA dei bot), massa iniziale mostrata.
 var _scared := 0
 var _looks := 0
 var _was := Vector2.INF
@@ -12,7 +12,11 @@ var _avoid := {}                       ## boccone irraggiungibile -> fino a quan
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
-	var arch: String = a[0]
+	var arch: String = a[0].get_slice("-", 0)
+	var race: String = a[0].get_slice("-", 1) if a[0].contains("-") else ""
+	var ups := {}
+	for t in Upgrades.TRACKS:
+		ups[t] = int(OS.get_environment("UPS"))
 	var minutes := float(a[1])
 	var world_seed := int(a[2])
 	var stage := int(a[3]) if a.size() > 3 else 0
@@ -21,9 +25,11 @@ func _ready() -> void:
 	var made := Time.get_ticks_msec() - t
 	var bp := CreatureGenerator.random(world_seed + 5, 6 + stage * 6, arch, {}, stage)
 	if arch == "nuovo":      # il corpo con cui comincia chi apre il gioco per la prima volta
-		bp = Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("P"), stage))
+		bp = Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("P", race), stage))
+	if race != "":
+		bp.diet = race
 	var start := float(sim.rules.start)
-	var c := sim.add_player("p", "P", bp, 6)
+	var c := sim.add_player("p", "P", bp, 6, "", -1.0, ups)
 	if a.size() > 5:
 		start = float(a[5]) / sim.world.scale
 		c.mass = start
@@ -33,7 +39,7 @@ func _ready() -> void:
 		c.brain = AiBrain.new(sim.rng, AiBrain.Mode.BOT, 1.2)
 	var deaths := 0
 	var reached := {}                  # requisito del passaggio -> minuto in cui è stato raggiunto
-	var line := "%s seme %d stadio %d (creato in %d ms):" % [arch, world_seed, stage, made]
+	var line := "%s seme %d stadio %d (creato in %d ms):" % [a[0], world_seed, stage, made]
 	var tally := {}
 	var parts := [0.0, 0.0, 0.0, 0.0, 0.0]
 	var near := 0.0
@@ -69,7 +75,7 @@ func _ready() -> void:
 			_aim = Vector2.INF
 			var path := c.path
 			var seen := c.visited
-			c = sim.add_player("p", "P", bp, 6, "", SimWorld.reborn(sim.rules, m))
+			c = sim.add_player("p", "P", bp, 6, "", SimWorld.reborn(sim.rules, m), ups)
 			c.path = path
 			c.visited = seen
 			if not human:
@@ -107,13 +113,14 @@ func _drive(sim: SimWorld, c: SimCreature, i: int) -> void:
 				if _avoid[p] < i:
 					_avoid.erase(p)
 		_was = here
-	var view := sim.world.view_half(c.mass) * 0.8
+	var view := sim.world.view_half(c.mass) * minf(c.stats.field(), 1.0) * 0.9      # vede solo entro il suo campo visivo
 	if _tour and (i % 20 == 0 or _aim == Vector2.INF):
 		_aim = _target(sim, c)
 	if i % 400 == 0 and OS.has_environment("TRACE"):
 		printerr("%d s m %.0f pos %s aim %s dist %.0f eventi %s vivo %s en %.0f cibo in vista %d" % [i / 20, c.mass, here, _aim, here.distance_to(_aim), sim.events.active.filter(func(e: Dictionary) -> bool: return e.pos == _aim).map(func(e: Dictionary) -> String: return "%s z%s" % [e.type, e.asleep]), c.alive, c.energy, sim.foods.ids_near(here, view).size()])
 	var best := 0.0
 	var goal := Vector2.INF
+	var prey := 0.0
 	var flee := Vector2.ZERO
 	for o: SimCreature in sim.grid.query(here, view):
 		if o == c or not o.alive:
@@ -126,6 +133,7 @@ func _drive(sim: SimWorld, c: SimCreature, i: int) -> void:
 			if score > best:
 				best = score
 				goal = o.pos()
+				prey = o.radius()
 	for id in sim.foods.ids_near(here, view * (0.75 if _aim != Vector2.INF else 1.0)):      # in viaggio si raccoglie solo ciò che è di strada
 		if not sim.foods.alive[id] or _avoid.keys().any(func(p: Vector2) -> bool: return p.distance_to(sim.foods.pos[id]) < 130.0):
 			continue
@@ -145,7 +153,7 @@ func _drive(sim: SimWorld, c: SimCreature, i: int) -> void:
 		c.dir = (_aim - here).normalized()
 	elif goal != Vector2.INF:
 		c.dir = (goal - here).normalized()
-		if best > 0.0 and here.distance_to(goal) < c.radius() * 1.8:
+		if best > 0.0 and here.distance_to(goal) - prey < c.radius() * 1.8:
 			sim.try_attack(c)
 	elif i % 200 == 0:
 		c.dir = Vector2.from_angle(sim.rng.randf() * TAU)

@@ -1,6 +1,7 @@
 class_name Onboarding
 extends Control
-## Primo avvio: filmato in-engine, lingua, tipo di profilo, nome, introduzione al DNA, prima creatura.
+## Primo avvio: filmato in-engine, lingua, tipo di profilo, nome, razza, come si diventa forti, DNA, prima creatura.
+## Chi giocava già prima della 0.7 passa di qui una volta sola, per scegliere la razza.
 
 var step := ""
 var _water: WaterBackground
@@ -8,11 +9,15 @@ var _life: Aquarium
 var _cell: CreatureDisplay
 var _logo: Logo
 var _box: Control
+var _foot: VBoxContainer
 var _t := 0.0
 var _choice := ""
 var _lines: Label
 var _skip: GlassButton
 var _busy := false
+var _race := ""
+
+const PATH_COLORS := {"herb": Color("#8ff08a"), "omni": Color("#ffd27a"), "carn": Color("#ff8f7a")}
 
 
 func _ready() -> void:
@@ -53,6 +58,8 @@ func _ready() -> void:
 		_box.add_child(_skip)
 	else:
 		_logo.reveal = 1.0
+		if step in ["path", "dna"] and AccountManager.path() != "":
+			_cell.set_blueprint(Blueprint.default_creature("Primordia", AccountManager.path()))
 		_show(step)
 
 
@@ -134,8 +141,14 @@ func _show(id: String) -> void:
 		v.add_theme_constant_override("separation", UI.S3)
 	var panel := UI.panel(UI.Glass.DEEP, UI.S6 if not touch else UI.S4)
 	panel.custom_minimum_size.x = minf(560.0, size.x - 40.0) if not touch else minf(size.x * 0.54 - UI.safe.z, 560.0)
-	panel.add_child(FitScroll.wrap(v, size.y - (100.0 if not touch else 60.0) - UI.safe.y - UI.safe.w))
+	_foot = UI.vbox(0)      # i tasti che decidono restano fermi in fondo: scorre solo il testo
 	call("_step_" + id, v)
+	var room := size.y - (100.0 if not touch else 60.0) - UI.safe.y - UI.safe.w
+	if _foot.get_child_count() == 0:
+		_foot.free()
+		panel.add_child(FitScroll.wrap(v, room))
+	else:
+		panel.add_child(UI.vbox(UI.S3, [FitScroll.wrap(v, room - _foot.get_combined_minimum_size().y - UI.S3), _foot]))
 	var holder := CenterContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.anchor_left = 0.42
@@ -146,7 +159,9 @@ func _show(id: String) -> void:
 	holder.add_child(panel)
 	_box.add_child(holder)
 	UI.appear(panel)
-	SceneManager._focus_first.call_deferred(v.get_instance_id())
+	if id == "path" and touch:
+		return      # con le dita niente fuoco: sposterebbe la pagina e nasconderebbe il titolo
+	SceneManager._focus_first.call_deferred(_foot.get_instance_id() if is_instance_valid(_foot) else v.get_instance_id())
 
 
 func _choice_button(icon_name: String, title: String, text: String, action: Callable, kind: String = "normal") -> GlassButton:
@@ -155,7 +170,8 @@ func _choice_button(icon_name: String, title: String, text: String, action: Call
 	UI.expand(info)
 	var b := GlassButton.new()
 	b.setup("", "", kind)
-	b.set_content(UI.hbox(UI.S4, [UI.icon(icon_name, 30, UI.TEXT if main else UI.ACCENT), info]), Vector4(18, 14, 18, 14))
+	var air := 14 if step != "path" or not UI.touch() else 7
+	b.set_content(UI.hbox(UI.S4, [UI.icon(icon_name, 30, UI.TEXT if main else UI.ACCENT), info]), Vector4(18, air, 18, air))
 	b.pressed.connect(action)
 	return b
 
@@ -204,10 +220,7 @@ func _step_account(v: VBoxContainer) -> void:
 		_show("name"))
 	var login := _choice_button("user_plus", "ONB_LOGIN", "ONB_LOGIN_TEXT", func() -> void:
 		if await AccountForms.open("login"):
-			if AccountManager.profile.creatures.is_empty():
-				_show("dna")
-			else:
-				SceneManager.go("menu", {}))
+			_enter())
 	guest.disabled = true
 	login.disabled = true
 	v.add_child(_choice_button("play", "ONB_LOCAL", "ONB_LOCAL_TEXT", func() -> void:
@@ -227,10 +240,81 @@ func _step_account(v: VBoxContainer) -> void:
 
 func _open_form(kind: String) -> void:
 	if await AccountForms.open(kind):
-		if AccountManager.profile.creatures.is_empty():
-			_show("dna")
-		else:
+		_enter()
+
+
+## Dopo l'accesso: prima di tutto la razza, se quest'account non l'ha ancora scelta.
+func _enter() -> void:
+	if AccountManager.path() == "":
+		_show("path")
+	elif AccountManager.profile.creatures.is_empty():
+		_show("dna")
+	else:
+		SceneManager.go("menu", {})
+
+
+func _veteran() -> bool:
+	return not (AccountManager.profile.get("creatures", []) as Array).is_empty()
+
+
+## Le tre razze. Toccandone una se ne leggono pregi e difetti prima di confermare.
+func _step_path(v: VBoxContainer) -> void:
+	v.add_child(UI.label("PATH_TITLE", "title" if not UI.touch() else "heading"))
+	v.add_child(UI.label("PATH_INTRO_OLD" if _veteran() else "PATH_INTRO", "small", UI.MUTED, true))
+	for id: String in Catalog.balance.diets:
+		var key := "PATH_" + id.to_upper()
+		v.add_child(_choice_button("path_" + id, "DIET_" + id.to_upper(), key + "_S", _open_path.bind(id)))
+
+
+func _open_path(id: String) -> void:
+	AudioManager.ui("unlock")
+	_race = id
+	_cell.set_blueprint(Blueprint.default_creature("Primordia", id))
+	_show("race")
+
+
+func _step_race(v: VBoxContainer) -> void:
+	var def: Dictionary = Catalog.balance.diets[_race]
+	var key := "PATH_" + _race.to_upper()
+	var text := "body" if not UI.touch() else "small"
+	v.add_child(UI.hbox(UI.S3, [UI.icon("path_" + _race, 38 if not UI.touch() else 28, PATH_COLORS[_race]), UI.expand(UI.label("DIET_" + _race.to_upper(), "title" if not UI.touch() else "heading"))]))
+	var chips := UI.flow(8, [UI.chip("%s ×%s" % [tr("PATH_GROWTH"), Progression.short(float(def.growth))], "arrow_up", UI.good() if float(def.growth) > 1.0 else (UI.WARN if float(def.growth) < 1.0 else UI.MUTED)),
+		UI.chip("%s ×%s" % [tr("PATH_ATTACK"), Progression.short(float(def.damage))], "ab_bite", UI.good() if float(def.damage) > 1.0 else UI.MUTED),
+		UI.chip(key + "_FOOD", "path_" + _race, UI.ACCENT)])
+	v.add_child(chips)
+	for side: Array in [["pro", "check", UI.good()], ["con", "minus", UI.bad()]]:
+		var i := 1
+		var line := "%s_%s1" % [key, str(side[0]).to_upper()]
+		while tr(line) != line:
+			v.add_child(UI.hbox(UI.S3, [UI.icon(side[1], 22, side[2]), UI.expand(UI.label(line, text, UI.TEXT, true))]))
+			i += 1
+			line = "%s_%s%d" % [key, str(side[0]).to_upper(), i]
+	_foot.add_theme_constant_override("separation", UI.S2)
+	_foot.add_child(UI.label("PATH_FOREVER", "small", UI.WARN, true))
+	_foot.add_child(UI.hbox(UI.S3, [UI.button("PATH_OTHERS", "back", "normal", func() -> void: _show("path")), UI.spacer(), UI.button("CONFIRM", "check", "primary", _choose_race)]))
+
+
+func _choose_race() -> void:
+	if _busy:
+		return
+	_busy = true
+	var ok := SceneManager.check(await AccountManager.choose_path(_race))
+	_busy = false
+	if ok:
+		AudioManager.sfx("evolve", -4.0)
+		_show("power")
+
+
+## Le regole nuove, in cinque righe: numeri, attacco, vista, potenziamenti, grandezza vera.
+func _step_power(v: VBoxContainer) -> void:
+	v.add_child(UI.label("POW_TITLE", "title" if not UI.touch() else "heading"))
+	for item: Array in [["heart", "POW_1", UI.DANGER], ["at_bite", "POW_2", UI.WARN], ["eye", "POW_3", UI.ACCENT], ["dna", "POW_4", UI.DNA], ["ruler", "POW_5", UI.ACCENT_2]]:
+		v.add_child(UI.hbox(UI.S3, [UI.icon(item[0], 26, item[2]), UI.expand(UI.label(item[1], "body" if not UI.touch() else "small", UI.TEXT, true))]))
+	_foot.add_child(UI.button("CONTINUE", "next", "primary", func() -> void:
+		if _veteran():
 			SceneManager.go("menu", {})
+		else:
+			_show("dna")))
 
 
 func _step_name(v: VBoxContainer) -> void:
@@ -254,7 +338,7 @@ func _step_name(v: VBoxContainer) -> void:
 			AccountManager.create_local(n)
 		_busy = false
 		if ok:
-			_show("dna")
+			_show("path")
 	f.text_submitted.connect(go)
 	v.add_child(UI.hbox(UI.S3, [UI.button("BACK", "back", "normal", func() -> void: _show("account")), UI.spacer(), UI.button("CONTINUE", "next", "primary", go)]))
 
@@ -271,4 +355,4 @@ func _step_dna(v: VBoxContainer) -> void:
 	for item: Array in [["dna", "ONB_DNA_1", UI.DNA], ["star", "ONB_DNA_2", UI.WARN], ["mass", "ONB_DNA_3", UI.ACCENT]]:
 		v.add_child(UI.hbox(UI.S3, [UI.icon(item[0], 26, item[2]), UI.expand(UI.label(item[1], "body", UI.TEXT, true))]))
 	v.add_child(UI.button("ONB_CREATE", "creature", "primary", func() -> void:
-		SceneManager.go("editor", {"onboarding": true, "blueprint": Blueprint.default_creature(AccountManager.profile.name)})))
+		SceneManager.go("editor", {"onboarding": true, "blueprint": Blueprint.default_creature(AccountManager.profile.name, AccountManager.path())})))

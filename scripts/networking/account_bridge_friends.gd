@@ -61,9 +61,9 @@ func _checked(msg: Dictionary) -> Dictionary:
 	for item: Variant in msg.owned:
 		owned[str(item)] = true
 	var lv: Variant = msg.get("level", 1)
-	var level := clampi(int(lv), 1, 100) if lv is float or lv is int else 1
+	var level := clampi(int(lv), 1, int(Catalog.balance.progression.max_level)) if lv is float or lv is int else 1
 	var err := Blueprint.validate(bp, owned, level)
-	return {"ok": true, "blueprint": bp, "level": level} if err == "" else {"ok": false, "error": err}
+	return {"ok": true, "blueprint": bp, "level": level, "upgrades": Upgrades.clean(msg.get("upgrades"), level)} if err == "" else {"ok": false, "error": err}
 
 
 func commit(account: String, id: String, payload: Dictionary) -> Dictionary:

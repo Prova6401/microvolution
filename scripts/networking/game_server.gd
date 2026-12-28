@@ -240,6 +240,7 @@ func _hello(s: Session, msg: Dictionary) -> void:
 	s.level = int(auth.level)
 	s.party = str(auth.get("party", ""))
 	s.blueprint = auth.blueprint
+	s.upgrades = Upgrades.clean(auth.get("upgrades"), s.level)
 	for b: String in auth.get("discovered", []):
 		s.discovered[b] = true
 	s.paths = Passage.clean_all(auth.get("paths"))
@@ -292,7 +293,7 @@ func _welcome(s: Session, resumed: bool, ascended: bool = false) -> void:
 
 
 func _spawn(s: Session, near_party: bool = true, mass: float = -1.0) -> void:
-	s.creature = _sim(s).add_player(s.account, s.display, s.blueprint, s.level, s.party if near_party else "", mass)
+	s.creature = _sim(s).add_player(s.account, s.display, s.blueprint, s.level, s.party if near_party else "", mass, s.upgrades)
 	s.creature.party = s.party
 	_guide(s)
 	s.peak_mass = s.creature.mass
@@ -378,6 +379,7 @@ func _request(s: Session, msg: Dictionary) -> void:
 					if got.get("ok", false):
 						s.blueprint = got.blueprint
 						s.level = int(got.get("level", s.level))
+						s.upgrades = Upgrades.clean(got.get("upgrades"), s.level)
 				if s.phase != Session.Phase.DEAD:
 					return
 				s.stage = _era(s.blueprint)
@@ -404,11 +406,19 @@ func _request(s: Session, msg: Dictionary) -> void:
 					s.blueprint = got.blueprint
 					s.level = int(got.get("level", s.level))
 					c.level = s.level
+					s.upgrades = Upgrades.clean(got.get("upgrades"), s.level)
+					c.upgrades = s.upgrades
 					here.evolve(c, got.blueprint)
 					if s.morph >= 0:
 						_change_stage(s, s.morph)
 				else:
 					_event(s, {"t": "error", "error": str(got.get("error", "ERR_CREATURE"))})
+		"upgrade":      # potenziamenti comprati a partita in corso: valgono subito
+			var got: Dictionary = await bridge.fetch_creature(s.account, str(s.blueprint.get("id", "")), msg)
+			if got.get("ok", false) and s.creature == c and c != null and c.alive:
+				s.level = int(got.get("level", s.level))
+				s.upgrades = Upgrades.clean(got.get("upgrades"), s.level)
+				_sim(s).raise(c, s.upgrades, s.level)
 		"ping":
 			var kind := str(msg.get("k", "")).left(12)
 			if kind in ["follow", "danger", "food", "help", "retreat", "attack", "evolve", "done", "mark"] and s.party != "":
@@ -650,8 +660,7 @@ func _apply_inputs(s: Session) -> void:
 		s.last_seq = cmd[0]
 		s.last_dir = cmd[1]
 		s.last_flags = cmd[2]
-		if cmd[2] & Protocol.IN_ATTACK:
-			sim.try_attack(c)
+		Strikes.hold(sim, c, cmd[2] & Protocol.IN_ATTACK != 0)
 		for k in 3:
 			if cmd[2] & (Protocol.IN_ABILITY << k):
 				sim.try_ability(c, k)
@@ -699,13 +708,13 @@ func _dispatch_events(sim: SimWorld) -> void:
 				for o: Session in here:
 					if o.creature and (o.creature.pos().distance_to(e.p) < sim.world.view_half(o.creature.mass) * 1.4 or o == s):
 						_batch(batches, o, {"t": "death", "id": e.id, "x": roundi(e.p.x), "y": roundi(e.p.y), "by": e.by, "s": 1 if e.cause == "swallow" else 0, "m": roundi(float(e.get("m", 0.0)) * sim.world.scale)})
-			"fx", "evolve", "tier", "boost":
+			"fx", "evolve", "tier", "boost", "raise":
 				var data: Dictionary = e.duplicate()
 				data["x"] = roundi(e.p.x)
 				data["y"] = roundi(e.p.y)
 				data.erase("p")
 				for o: Session in here:
-					if o.creature and o.creature.pos().distance_to(e.p) < sim.world.view_half(o.creature.mass) * 1.4:
+					if o.creature and o.creature.pos().distance_to(e.p) < _reach(sim, o.creature) * 1.2:
 						_batch(batches, o, data)
 			"event":
 				for o: Session in here:
@@ -769,13 +778,20 @@ func _self_state(s: Session) -> Array:
 		c.life.dna, c.life.xp, clampi(roundi(c.speed_mult(sim.time) * 10000.0), 0, 65535), cds]
 
 
+## Fin dove arriva ciò che si trasmette a un giocatore: il suo campo visivo, o quello che avverte senza vederlo.
+## Il resto non gli viene mandato affatto, così il buio non si può aggirare modificando il gioco.
+static func _reach(sim: SimWorld, c: SimCreature) -> float:
+	var st := c.stats
+	return sim.world.view_half(c.mass) * st.lens() * clampf(maxf(st.field() * 1.25, st.feel()), 0.55, 1.0) + Catalog.num("net/view_margin")
+
+
 func _broadcast(sim: SimWorld) -> void:
 	var q := {}      # stato quantizzato, calcolato una sola volta per tutti i client
 	for s: Session in sessions.values():
 		if s.stage != sim.world.stage or s.creature == null or (s.phase != Session.Phase.PLAYING and s.phase != Session.Phase.DEAD):
 			continue
 		var center := s.creature.motion.pos
-		var view := sim.world.view_half(s.creature.mass) + Catalog.num("net/view_margin")
+		var view := _reach(sim, s.creature)
 		var visible := {}
 		var strangers := []      # [distanza, creatura]: di queste il client non conosce ancora l'aspetto
 		# Tutto ciò che è entro la vista viene trasmesso, senza eccezioni: nessuno deve poter mordere senza essere visto.
@@ -795,7 +811,7 @@ func _broadcast(sim: SimWorld) -> void:
 		for row: Array in strangers.slice(0, 6):
 			var c: SimCreature = row[1]
 			s.known[c.id] = c.bp_version
-			transport.send(s.peer, Protocol.pack_json(Protocol.INFO, {"id": c.id, "v": c.bp_version, "n": c.name, "k": c.kind, "l": c.level, "p": c != s.creature and s.party != "" and c.party == s.party, "b": c.blueprint}), true)
+			transport.send(s.peer, Protocol.pack_json(Protocol.INFO, {"id": c.id, "v": c.bp_version, "n": c.name, "k": c.kind, "l": c.level, "u": c.upgrades if c.kind == SimCreature.Kind.PLAYER else {}, "p": c != s.creature and s.party != "" and c.party == s.party, "b": c.blueprint}), true)
 		s.snap_seq = (s.snap_seq + 1) % 0xFFFF
 		var base := s.ack_snap if s.history.has(s.ack_snap) else Protocol.NO_BASE
 		transport.send(s.peer, SnapshotCodec.encode(s.snap_seq, base, sim.time, s.last_seq, _self_state(s), visible, s.history.get(base, {})), false)

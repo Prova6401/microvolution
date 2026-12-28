@@ -188,6 +188,12 @@ func _settle(res: Dictionary) -> void:
 static func contains(a: Dictionary, b: Dictionary) -> bool:
 	if float(a.get("xp", 0)) < float(b.get("xp", 0)) or a.get("ledger") is not Array or a.get("creatures") is not Array:
 		return false
+	if str(b.get("path", "")) != "" and str(a.get("path", "")) != str(b.path):
+		return false
+	var got: Dictionary = a.get("upgrades") if a.get("upgrades") is Dictionary else {}
+	for t: Variant in (b.get("upgrades") as Dictionary) if b.get("upgrades") is Dictionary else {}:
+		if float(got.get(t, 0)) < float(b.upgrades[t]):
+			return false
 	var idem := {}
 	var oldest := INF      # prima di questo momento a ha riunito le partite in una voce sola (vedi LocalAccount.record)
 	for e: Dictionary in a.ledger:
@@ -196,7 +202,7 @@ static func contains(a: Dictionary, b: Dictionary) -> bool:
 			oldest = minf(oldest, float(e.get("created_at", 0)))
 	for e: Dictionary in b.ledger:
 		var folded: bool = idem.has("match:earlier") and e.get("type", "") == "match" and float(e.get("created_at", 0)) <= oldest
-		if not idem.has(e.get("idem", "")) and not folded:
+		if not idem.has(e.get("idem", "")) and not folded and e.get("type", "") != "upgrade":
 			return false
 	var born := {}
 	for c: Dictionary in a.creatures:

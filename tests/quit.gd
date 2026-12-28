@@ -6,6 +6,7 @@ func _ready() -> void:
 	AccountManager.session_path = "user://test_quit_%s.cfg" % OS.get_process_id()
 	SettingsManager.persist = false
 	AccountManager.create_local("Quit")
+	AccountManager.choose_path("omni")
 	var stage := int(a[0])
 	await TestKit.veteran(stage)
 	SceneManager.go("world", {"offline": {"seed": 4242, "bots": 10, "stage": stage}})

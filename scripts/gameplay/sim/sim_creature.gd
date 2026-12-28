@@ -6,6 +6,8 @@ enum Kind { PLAYER, BOT, FAUNA, BOSS }
 const BOOSTS: PackedStringArray = ["magnet", "double", "turbo", "shield"]      ## potenziamenti a tempo, nell'ordine dei bit di rete
 const MARK_GOLD := 16                      ## pesce d'oro
 const MARK_RIVAL := 32                     ## rivale che cresce insieme a un giocatore
+const SIGN_CHARGE := 64                    ## sta caricando un colpo potente
+const SIGN_WOUND := 128                    ## perde vita per una ferita o un veleno
 enum Flag { SPRINT = 1, ATTACK = 2, SURGE = 4, FORTIFY = 8, STUN = 16, PROTECTED = 32, DOCKED = 64, SLOWED = 128 }
 
 var id := 0
@@ -16,6 +18,8 @@ var party := ""
 var level := 1
 var blueprint: Dictionary = {}
 var bp_version := 0
+var upgrades := {}          ## gradi comprati con il DNA (vedi Upgrades); per gli abitanti del mondo, quelli dello stadio
+var grade := 1.0            ## scala del mondo
 var stats: CreatureStats
 var motion := Motion.State.new()
 var mass := 10.0
@@ -32,7 +36,17 @@ var input_seq := 0
 # Combattimento ed effetti (tempi in secondi di simulazione).
 var cooldowns := {}
 var contact_ready := 0.0
-var attack_until := 0.0
+var attack_until := 0.0           ## finché dura il gesto del colpo
+var trigger := Strikes.Trigger.new()
+var charge_from := -1.0           ## da quando si sta caricando il colpo potente
+var combo := 0
+var combo_time := -100.0
+var swing := ""                   ## tipo del colpo in corso
+var swing_until := 0.0
+var swing_power := 1.0
+var swing_hits: Array[int] = []
+var wounds := {}                  ## "bleed" / "poison" -> [danno al secondo, fino a, chi]
+var wound_sum := 0.0
 var fortify_until := 0.0
 var surge_until := 0.0
 var one_blow := 0                 ## chi l'ha abbattuto con un colpo solo (0 = nessuno)
@@ -96,6 +110,8 @@ func radius() -> float:
 func set_blueprint(d: Dictionary, ready: CreatureStats = null) -> void:
 	blueprint = d
 	stats = ready if ready else StatsCalculator.compute(d)
+	stats.grade = grade
+	Upgrades.apply(stats, upgrades, kind)
 	bp_version = (bp_version + 1) % 256
 
 
@@ -159,6 +175,10 @@ func boost_bits(time: float) -> int:
 		for i in BOOSTS.size():
 			if time < float(boosts.get(BOOSTS[i], 0.0)):
 				f |= 1 << i
+	if charge_from >= 0.0 and time - charge_from > 0.18:
+		f |= SIGN_CHARGE
+	if not wounds.is_empty():
+		f |= SIGN_WOUND
 	return f
 
 

@@ -5,7 +5,7 @@ const TABS := [["audio", "SET_AUDIO"], ["video", "SET_VIDEO"], ["controls", "SET
 const GROUPS := {
 	"audio": ["vol_master", "vol_music", "vol_ambience", "vol_sfx", "vol_ui", "mute_unfocused"],
 	"video": ["quality", "window", "vsync", "fps_cap", "shake"],
-	"controls": ["move_mode", "deadzone", "aim_smooth", "zoom", "vibration", "touch", "joystick", "auto_bite", "touch_size", "touch_alpha", "touch_spots", "left_handed"],
+	"controls": ["move_mode", "deadzone", "aim_smooth", "zoom", "vibration", "touch", "joystick", "auto_attack", "touch_size", "touch_alpha", "touch_spots", "left_handed"],
 	"access": ["text_scale", "hud_scale", "high_contrast", "reduced_motion", "reduced_particles", "reduced_glow", "color_mode"],
 	"general": ["show_names", "show_minimap", "show_fps", "show_tips", "open_game", "upnp"],
 }
@@ -135,7 +135,7 @@ func _touch_settings(v: VBoxContainer) -> void:
 	v.add_child(UI.label("SET_TOUCH", "heading"))
 	_pick(v, "touch", [["auto", "Q_AUTO"], ["on", "ON"], ["off", "OFF"]])
 	_pick(v, "joystick", [["dynamic", "JOY_DYNAMIC"], ["fixed", "JOY_FIXED"]])
-	_toggle(v, "auto_bite", "SET_AUTO_BITE_D")
+	_toggle(v, "auto_attack", "SET_AUTO_ATTACK_D")
 	_slide(v, "touch_size", 0.7, 1.5)
 	_slide(v, "touch_alpha", 0.3, 1.0)
 	_toggle(v, "left_handed")

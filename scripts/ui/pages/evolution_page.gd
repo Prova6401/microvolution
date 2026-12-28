@@ -1,18 +1,31 @@
 extends MenuPage
-## Albero evolutivo: ricerca, filtri, anteprima e sblocco permanente delle parti.
+## Evoluzione: i potenziamenti comprati con il DNA e l'albero delle parti (ricerca, filtri, anteprima, sblocco permanente).
 
 static var selected := "flag_double"
 static var view := {}
+static var tab := "upgrades"
+
+const UpgradesPage := preload("res://scripts/ui/pages/upgrades_page.gd")
 
 var _tree: EvolutionTree
 var _detail: VBoxContainer
 
 
 func build() -> void:
+	tab = args.get("tab", tab)
+	args.erase("tab")
+	var tabs := Segmented.new([["upgrades", "UPG_TITLE", "dna"], ["tree", "EVO_TREE", "evolution"]], tab, true)
+	tabs.selected.connect(func(t: String) -> void:
+		tab = t
+		rebuild())
+	if tab == "upgrades":
+		header("NAV_EVOLUTION", [tabs])
+		add_child(UpgradesPage.grid(self))
+		return
 	var search := UI.field(tr("SEARCH"))
 	search.custom_minimum_size.x = 200 if not UI.touch() else 150
 	var filter := Segmented.new([["all", "FILTER_ALL"], ["owned", "FILTER_OWNED"], ["afford", "FILTER_AFFORD"]], "all", true)
-	header("NAV_EVOLUTION", [filter, search])
+	header("NAV_EVOLUTION", [tabs, filter, search])
 	var line := UI.hbox(UI.S4)
 	UI.expand(line, true)
 	add_child(line)
@@ -83,6 +96,7 @@ func _show_detail() -> void:
 func _price(info: Dictionary, has: bool) -> void:
 	if has:
 		_detail.add_child(UI.chip("OWNED", "check"))
+		_family()
 		_detail.add_child(UI.button("ED_USE", "pencil", "normal", func() -> void: SceneManager.go("editor", {"blueprint": AccountManager.active_creature().blueprint, "baseline": AccountManager.active_creature().blueprint})))
 		return
 	_detail.add_child(UI.hbox(UI.S2, [UI.expand(UI.label("ED_UNLOCK", "body", UI.MUTED) if not UI.touch() else UI.gap(1)), MenuPage.dna_label(int(info.cost))]))
@@ -96,3 +110,15 @@ func _price(info: Dictionary, has: bool) -> void:
 	_detail.add_child(buy)
 	if not locked and int(info.cost) > AccountManager.dna():
 		_detail.add_child(UI.label(tr("DNA_MISSING") % (int(info.cost) - AccountManager.dna()), "small", UI.WARN, true))
+
+
+## Una parte posseduta si può sempre migliorare: si potenzia la famiglia a cui appartiene.
+func _family() -> void:
+	if selected.begins_with("spec:"):
+		return
+	var track := Upgrades.track_of(Catalog.part(selected).category)
+	if track == "":
+		return
+	var n := int(AccountManager.upgrades().get(track, 0))
+	_detail.add_child(UI.hbox(UI.S2, [UI.icon(Upgrades.ICONS[track], 22, UI.DNA), UI.expand(UI.label("%s · %s" % [tr("UPG_" + track.to_upper()), tr("UPG_GRADE") % n], "small")), UI.label(UpgradesPage.percent(track, n), "small", UI.DNA)]))
+	_detail.add_child(UpgradesPage.buttons(track, self))

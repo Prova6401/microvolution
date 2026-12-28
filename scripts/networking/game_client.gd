@@ -93,6 +93,18 @@ var _acc := 0.0
 var _seq := 0
 var _pending: Array[Array] = []       ## [seq, dir, flag]
 var _action_flags := 0
+var input_attack := false:             ## tasto di attacco tenuto premuto; anche il tocco più breve conta
+	set(v):
+		_tap = _tap or (v and not input_attack)
+		input_attack = v
+var _tap := false
+var _pressed := false                   ## il tasto era premuto nell'ultimo comando mandato
+var _trigger := Strikes.Trigger.new()
+var _strike_at := 0.0                  ## da quando si può colpire di nuovo
+var _strike_rest := 0.5
+var _combo := 0
+var _combo_time := -100.0
+var _echo := 0                         ## colpi propri già mostrati, di cui il server deve ancora dare conferma
 var _history := {}
 var _last_snap := Protocol.NO_BASE
 var _time_offset := -INF
@@ -151,8 +163,28 @@ func request(msg: Dictionary) -> void:
 		_transport.send(1, Protocol.pack_json(Protocol.REQ, msg), true)
 
 
+## Il tasto di attacco nel prossimo comando. Rilasciato e premuto di nuovo tra due comandi: prima si manda il rilascio,
+## altrimenti i colpi veloci si fondono in una pressione lunga.
+func next_press(frozen: bool) -> bool:
+	var again := _tap and _pressed and not frozen
+	_pressed = (input_attack or _tap) and not frozen and not again
+	_tap = again
+	return _pressed
+
+
+## Un colpo semplice. Per caricare quello potente si tiene input_attack a true.
 func attack() -> void:
-	_action_flags |= Protocol.IN_ATTACK
+	_tap = true
+
+
+## Quanto è carico il colpo potente, da 0 a 1.
+func charge() -> float:
+	return _trigger.level(server_time())
+
+
+## Tempo che manca al prossimo colpo, da 0 (pronto) a 1.
+func attack_rest() -> float:
+	return clampf((_strike_at - server_time()) / maxf(_strike_rest, 0.1), 0.0, 1.0)
 
 
 func ability(slot: int) -> void:
@@ -376,6 +408,9 @@ func _on_welcome(raw: Variant) -> void:
 	boosts.clear()
 	phase = Phase.PLAYING if w.alive else Phase.DEAD
 	_infos.clear()
+	_trigger = Strikes.Trigger.new()
+	_echo = 0
+	_strike_at = 0.0
 	_err = Vector2.ZERO
 	_err_angle = 0.0
 	welcomed.emit(w)
@@ -469,6 +504,8 @@ func _apply_info(e: Entity, d: Dictionary) -> void:
 	e.mate = d.p
 	e.blueprint = Blueprint.sanitize(d.b)
 	e.stats = StatsCalculator.compute(e.blueprint)
+	e.stats.grade = world.scale if world else 1.0
+	Upgrades.apply(e.stats, Upgrades.clean(d.get("u"), int(Catalog.balance.progression.max_level)) if e.kind == SimCreature.Kind.PLAYER else Upgrades.wild(stage), e.kind as SimCreature.Kind)
 	e.version = int(d.v)
 	if e.id == my_id:
 		my_stats = e.stats
@@ -477,6 +514,12 @@ func _apply_info(e: Entity, d: Dictionary) -> void:
 
 func _on_event(e: Dictionary) -> void:
 	match e.t:
+		"fx":
+			if str(e.get("k", "")) == "bite" and int(e.get("id", 0)) == my_id:
+				_combo = int(e.get("n", 0))
+				if _echo > 0:
+					_echo -= 1
+					return      # già visto quando è partito
 		"ascend_begin":
 			if e.get("w") is Dictionary and _world_ok(e.w):
 				_next_world = WorldDef.Job.new(int(e.w.seed), str(e.w.biome), float(e.w.radius), int(e.w.stage))
@@ -512,6 +555,9 @@ func _on_event(e: Dictionary) -> void:
 		"respawned":
 			my_id = int(e.id)
 			phase = Phase.PLAYING
+			_trigger = Strikes.Trigger.new()
+			_echo = 0
+			_strike_at = 0.0
 			_pending.clear()
 			_err = Vector2.ZERO
 			if entities.has(my_id) and entities[my_id].stats:
@@ -604,18 +650,45 @@ func _erase_food(id: int, eater: int) -> void:
 func _input_tick() -> void:
 	_seq = (_seq + 1) & 0xFFFF
 	var flags := _action_flags | (Protocol.IN_SPRINT if input_sprint else 0)
+	var press := next_press(frozen)
+	if press:
+		flags |= Protocol.IN_ATTACK
 	_action_flags = 0
 	# Stessa quantizzazione vista dal server, altrimenti la predizione diverge.
 	var dir := Vector2.ZERO if frozen else input_dir.limit_length(1.0)
 	var qx := clampi(roundi(dir.x * 127.0), -127, 127)
 	var qy := clampi(roundi(dir.y * 127.0), -127, 127)
-	var cmd := [_seq, Vector2(qx, qy) / 127.0, flags, qx, qy]
+	var cmd := [_seq, Vector2(qx, qy) / 127.0, flags, qx, qy, _strike(press)]
 	_pending.append(cmd)
 	if _pending.size() > 60:
 		_pending.pop_front()
 	_send_inputs()
 	if my_stats:
 		_predict(me, cmd, server_time())
+
+
+## Il proprio colpo parte subito, senza aspettare il giro in rete: il server fa gli stessi conti e poi conferma.
+## Restituisce lo slancio in avanti.
+func _strike(press: bool) -> float:
+	if my_stats == null or world == null or not entities.has(my_id):
+		return 0.0
+	var t := server_time()
+	var flags: int = entities[my_id].flags
+	var power := _trigger.update(t, press, flags & SimCreature.Flag.STUN != 0)
+	if power <= 0.0 or t < _strike_at or flags & (SimCreature.Flag.STUN | SimCreature.Flag.DOCKED) != 0:
+		return 0.0
+	var heavy := power > 1.0 and my_energy >= Strikes.cost(true)
+	if my_energy < Strikes.cost(heavy):
+		return 0.0
+	_trigger.fired()
+	_combo = _combo + 1 if t - _combo_time < 2.2 else 0
+	_combo_time = t
+	var style := Strikes.style_of(my_stats, _combo, heavy)
+	_strike_rest = Strikes.rest(style, heavy)
+	_strike_at = t + _strike_rest
+	_echo = mini(_echo + 1, 4)
+	game_event.emit({"t": "fx", "k": "bite", "id": my_id, "x": render_pos.x, "y": render_pos.y, "s": Strikes.KINDS.find(style), "c": Strikes.How.HEAVY if heavy else 0, "n": _combo})
+	return Strikes.impulse(my_stats, my_mass, world, style, heavy)
 
 
 func _send_inputs() -> void:
@@ -635,6 +708,8 @@ func _send_inputs() -> void:
 
 func _predict(state: Motion.State, cmd: Array, time: float) -> void:
 	var sprint: bool = cmd[2] & Protocol.IN_SPRINT != 0 and my_energy > 3.0 and (cmd[1] as Vector2).length() > 0.1
+	if cmd[5] > 0.0:
+		state.vel += Vector2.from_angle(state.angle) * float(cmd[5])
 	Motion.step(state, cmd[1], sprint, my_stats, my_mass, my_speed_mult, world, time, _dt)
 
 
@@ -647,6 +722,8 @@ func _reconcile(s: Array, ack: int) -> void:
 	my_xp = s[10]
 	my_speed_mult = s[11] / 10000.0
 	my_cooldowns = s[12]
+	if _echo == 0:
+		_strike_at = maxf(_strike_at, server_time() + float(my_cooldowns[0]) - ping_ms * 0.001)
 	var old_pos := me.pos
 	var old_angle := me.angle
 	me.pos = Vector2(s[1], s[2])

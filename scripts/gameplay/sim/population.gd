@@ -291,6 +291,7 @@ func _embody(s: Soul) -> void:
 	var c := SimCreature.new()
 	c.kind = SimCreature.Kind.BOT
 	c.level = s.level
+	c.upgrades = _sim.wild
 	c.set_blueprint(s.bp if not s.bp.is_empty() else CreatureGenerator.random(s.seed, s.level, s.kind, {}, s.era))
 	c.name = s.name
 	c.blueprint["name"] = s.name
@@ -331,6 +332,7 @@ func _join(s: Soul) -> bool:
 	var c := SimCreature.new()
 	c.kind = SimCreature.Kind.FAUNA
 	c.party = "herd_%d" % s.get_instance_id()
+	c.upgrades = _sim.wild
 	c.set_blueprint(s.bp, s.stats)
 	c.name = s.bp.name
 	c.pace = s.pace

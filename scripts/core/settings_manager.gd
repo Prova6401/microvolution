@@ -10,7 +10,7 @@ const DEFAULTS := {
 	"quality": "auto", "q_particles": 1.0, "q_water": 2, "q_glass": 2, "q_creatures": 1.0, "q_flora": 1.0, "render_scale": 1.0, "fps_cap": 0, "vsync": true, "window": "windowed",
 	"text_scale": 1.0, "hud_scale": 1.0, "high_contrast": false, "reduced_motion": false, "reduced_particles": false, "reduced_glow": false, "color_mode": "default",
 	"move_mode": "cursor", "invert_y": false, "deadzone": 0.18, "aim_smooth": 0.0, "shake": 1.0, "zoom": 1.0, "vibration": true,
-	"touch": "auto", "joystick": "dynamic", "touch_size": 1.0, "touch_alpha": 0.8, "touch_spots": {}, "left_handed": false, "auto_bite": true,
+	"touch": "auto", "joystick": "dynamic", "touch_size": 1.0, "touch_alpha": 0.8, "touch_spots": {}, "left_handed": false, "auto_attack": false,
 	"show_names": true, "show_minimap": true, "show_fps": false, "show_tips": true, "bindings": {}, "muted": [], "tutorial_done": false, "intro_seen": false, "palettes": [],
 }
 ## Ogni profilo imposta gli stessi parametri che il profilo Personalizzato espone uno per uno.

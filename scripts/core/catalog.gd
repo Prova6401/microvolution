@@ -14,6 +14,7 @@ static var materials: Dictionary = {}
 static var palettes: Dictionary = {}
 static var missions: Dictionary = {}
 static var abilities: Dictionary = {}
+static var attacks: Dictionary = {}       ## tipi di attacco
 static var events: Dictionary = {}
 static var boosts: Dictionary = {}        ## potenziamenti raccoglibili (data/events.json, boosts)
 static var achievements: Dictionary = {}
@@ -52,6 +53,7 @@ static func load_all() -> void:
 	palettes = looks.get("palettes", {})
 	missions = _read("missions")
 	abilities = _read("abilities")
+	attacks = _read("attacks")
 	events = _read("events")
 	boosts = events.get("boosts", {})
 	achievements = _read("achievements")

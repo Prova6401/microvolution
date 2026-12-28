@@ -30,7 +30,7 @@ static func skin(bp: Dictionary, pattern: String, material_id: String, box: Vect
 	var c := bp.duplicate(true)
 	c.parts = []
 	c.body.nodes = [{"g": 0.0, "w": 24.0, "y": 0.0, "a": 0.0}, {"g": 30.0, "w": 27.0, "y": 0.0, "a": 0.0}, {"g": 30.0, "w": 24.0, "y": 0.0, "a": 0.0}]
-	c.pattern.id = pattern
+	Blueprint.dress(c, pattern)
 	if pattern != "none" and float(c.pattern.intensity) < 0.4:
 		c.pattern.intensity = 0.8
 	c.material.id = material_id

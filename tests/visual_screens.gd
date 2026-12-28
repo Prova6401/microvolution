@@ -30,7 +30,7 @@ func _ready() -> void:
 			get_window().mode = Window.MODE_WINDOWED
 			get_window().size = Vector2i(1704, 786) if points < 600.0 else Vector2i(1180, 820)
 			SettingsManager.apply_scale()
-		elif a == "nosafe":      # il telefono non dichiara la tacca
+		elif a in ["nosafe", "nopath"]:      # il telefono non dichiara la tacca
 			pass
 		elif a.begins_with("keyboard="):   # tastiera del telefono aperta, altezza in unità; il cursore va nel primo campo
 			keyboard = float(a.substr(9))
@@ -41,6 +41,8 @@ func _ready() -> void:
 		else:
 			wanted.append(a)
 	AccountManager.create_local("Nilo")
+	if not "nopath" in OS.get_cmdline_user_args():
+		AccountManager.choose_path("omni")
 	AccountManager.local.add_xp(4200)
 	AccountManager.local.record(3000, "test", "test", "test")
 	AccountManager.save_creature(Blueprint.default_creature("Primordia"), true)
@@ -165,14 +167,36 @@ func shot_menu(page: String) -> void:
 
 
 func shot_onboarding(id: String) -> void:
-	SceneManager.go("onboarding", {"step": id})
+	SceneManager._busy = false
+	SceneManager.go("onboarding", {"step": "path" if id.begins_with("race-") else id})
 	await get_tree().create_timer(1.0).timeout
 	if id == "cinematic":
 		for t in [2.6, 4.0, 5.0]:
 			await get_tree().create_timer(t).timeout
 			await snap("onb_cinematic_%d" % int(t), 0.01)
+	elif id.begins_with("race-"):
+		SceneManager.current._open_path(id.substr(5))
+		await snap("onb_" + id)
 	else:
 		await snap("onb_" + id)
+
+
+## Tutte le skin sulla stessa creatura.
+func shot_skins(_a: String) -> void:
+	SceneManager._busy = false
+	var g := UI.grid(4, UI.S3)
+	for id: String in Catalog.patterns:
+		if Catalog.patterns[id].has("skin"):
+			var bp: Dictionary = AccountManager.profile.creatures[1].blueprint.duplicate(true)
+			Blueprint.dress(bp, id)
+			g.add_child(UI.vbox(0, [CreatureDisplay.make(bp, Vector2(380, 210), false), UI.label("PATTERN_" + id.to_upper(), "small")]))
+	var back := ColorRect.new()
+	back.color = Color("0a4a5c")
+	UI.full(back)
+	get_tree().root.add_child.call_deferred(back)
+	back.add_child(g)
+	await snap("skins", 1.0)
+	back.queue_free()
 
 
 func shot_boot(_a: String) -> void:

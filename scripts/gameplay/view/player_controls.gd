@@ -16,6 +16,7 @@ var enabled := false
 var device := "mouse"
 var moved := false                     ## usato dal tutorial
 var _attacking := false
+var _auto_in := 0.0
 var _keys_drive := false
 var _mouse_travel := 0.0
 var _smooth := Vector2.ZERO
@@ -77,21 +78,21 @@ func update(delta: float) -> void:
 	if not enabled:
 		client.input_dir = Vector2.ZERO
 		client.input_sprint = false
+		client.input_attack = false
 		_attacking = false
 		return
 	var dir := Vector2.ZERO
 	var sprint := Input.is_action_pressed("sprint")
+	var strike := _attacking
 	var keys := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if touch and touch.visible and device == "touch":
 		dir = touch.direction
 		sprint = sprint or touch.held.has("sprint")
-		if touch.held.has("attack") or (SettingsManager.read("auto_bite") and _bite_ready()):
-			client.attack()
+		strike = strike or touch.held.has("attack")
 	elif device == "pad":
 		dir = stick()
 		sprint = sprint or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT) > 0.4
-		if Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.4:
-			client.attack()
+		strike = strike or Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) > 0.4
 	elif keys != Vector2.ZERO or _keys_drive or SettingsManager.read("move_mode") == "keys":
 		_keys_drive = true
 		dir = keys
@@ -99,7 +100,10 @@ func update(delta: float) -> void:
 		var rel: Vector2 = get_viewport().get_mouse_position() - to_screen.call(client.render_pos)
 		var near := clampf(body_px * 0.7, 14.0, 70.0)
 		dir = rel.normalized() * clampf((rel.length() - near) / 90.0, 0.0, 1.0)
-	if _attacking:
+	client.input_attack = strike      # un colpo quando si preme, quello potente quando si rilascia
+	_auto_in -= delta
+	if not strike and _auto_in <= 0.0 and SettingsManager.read("auto_attack") and _bite_ready():
+		_auto_in = 0.12
 		client.attack()
 	_smooth = _smooth.lerp(dir, 1.0 - exp(-24.0 * delta)) if device != "mouse" else dir
 	client.input_dir = _smooth
@@ -108,9 +112,9 @@ func update(delta: float) -> void:
 		moved = true
 
 
-## Con le dita non si può mirare e premere insieme: se davanti alla bocca c'è una preda, il morso parte da solo.
+## Aiuto facoltativo (spento di partenza): se davanti alla bocca c'è una preda, il colpo semplice parte da solo.
 func _bite_ready() -> bool:
-	if layer == null or client.my_stats == null or client.my_cooldowns[0] > 0.0 or client.my_stats.diet.meat < 0.3 or client.my_energy < client.my_stats.max_energy() * 0.2:
+	if layer == null or client.my_stats == null or client.attack_rest() > 0.0 or client.my_stats.diet.meat < 0.3 or client.my_energy < client.my_stats.max_energy() * 0.2:
 		return false
 	var r := client.my_stats.radius(client.my_mass)
 	var ahead := Vector2.from_angle(client.render_angle)

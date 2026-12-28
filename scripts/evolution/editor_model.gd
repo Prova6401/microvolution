@@ -10,6 +10,7 @@ signal history_changed
 
 const LIMIT := 120
 
+var path := AccountManager.path()      ## razza dell'account, "" se non ancora scelta
 var bp := {}
 var baseline := {}                   ## ultima versione salvata, per i confronti
 var owned := {}
@@ -27,6 +28,7 @@ var _key := ""
 
 func load_blueprint(d: Dictionary, p_baseline: Dictionary = {}) -> void:
 	bp = Blueprint.sanitize(d)
+	_keep_path()
 	baseline = p_baseline if not p_baseline.is_empty() else bp.duplicate(true)
 	shape = BodyShape.build(bp.body.nodes)
 	selection.clear()
@@ -48,11 +50,18 @@ func edit(fn: Callable, key: String = "", look_only: bool = false) -> void:
 	_key = key
 	fn.call()
 	bp = Blueprint.sanitize(bp)
+	_keep_path()
 	if look_only:
 		look_changed.emit()
 	else:
 		shape = BodyShape.build(bp.body.nodes)
 		shape_changed.emit()
+
+
+## La razza è quella dell'account, qualunque modello si usi.
+func _keep_path() -> void:
+	if path != "":
+		bp["diet"] = path
 
 
 func end_group() -> void:
@@ -311,6 +320,11 @@ func apply_shape(id: String) -> void:
 
 func set_look(section: String, key: String, value: Variant) -> void:
 	edit(func() -> void: bp[section][key] = value, section + key, true)
+
+
+## Una skin porta con sé i colori di pinne e occhi: poi si possono cambiare come sempre.
+func wear(id: String) -> void:
+	edit(func() -> void: Blueprint.dress(bp, id), "patternid", true)
 
 
 func set_palette(colors: Dictionary) -> void:

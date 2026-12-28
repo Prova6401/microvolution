@@ -36,6 +36,8 @@ export function createApp(options = {}) {
     if (!bp || typeof bp !== 'object') throw new GameError('ERR_BP_INVALID');
     return db.tx(() => {
       const level = eco.level(me);
+      const path = db.get('SELECT path FROM accounts WHERE id = ?', me).path;
+      if (path) bp = { ...bp, diet: path };
       // Prima la struttura (con inventario ipotetico), poi l'acquisto, infine il controllo reale.
       const check = validateBlueprint(bp, { has: () => true }, level);
       if (check) throw new GameError(check);
@@ -72,7 +74,7 @@ export function createApp(options = {}) {
     return {
       id: a.id, name: a.username, avatar: a.avatar, guest: !!a.guest, friend_code: a.friend_code, created: a.created_at, xp: a.xp, level: levelFromXp(a.xp), dna: a.dna,
       active: a.active_creature ?? '', settings: JSON.parse(a.settings), privacy: JSON.parse(a.privacy), owned: [...eco.owned(me)], creatures: creatures(me),
-      missions: eco.missionList(me), achievements: eco.achievementList(me), stats: Object.fromEntries(db.all('SELECT stat, value FROM stats WHERE account_id = ?', me).map((r) => [r.stat, r.value])), discovered: eco.discovered(me),
+      missions: eco.missionList(me), achievements: eco.achievementList(me), stats: Object.fromEntries(db.all('SELECT stat, value FROM stats WHERE account_id = ?', me).map((r) => [r.stat, r.value])), discovered: eco.discovered(me), path: a.path, upgrades: JSON.parse(a.upgrades),
     };
   }
   const withProfile = (me) => ({ profile: profile(me) });
@@ -110,6 +112,8 @@ export function createApp(options = {}) {
     'GET /v1/ledger': (me) => ({ entries: db.all('SELECT id, amount, type, reason, created_at, balance_before, balance_after, purchase_ref FROM ledger WHERE account_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 100', me) }),
     'GET /v1/matches': (me) => ({ matches: db.all('SELECT server_id, started_at, updated_at, dna, xp, max_mass, kills FROM matches WHERE account_id = ? ORDER BY updated_at DESC LIMIT 30', me) }),
     'POST /v1/shop/buy': (me, b) => { eco.buy(me, b.items); return withProfile(me); },
+    'POST /v1/upgrades/buy': (me, b) => { eco.upgrade(me, b.track, b.n ?? 1); return withProfile(me); },
+    'POST /v1/path': (me, b) => { eco.choosePath(me, b.path); return withProfile(me); },
     'POST /v1/creatures/save': (me, b) => { saveCreature(me, b.blueprint, b.buy === true); return withProfile(me); },
     'POST /v1/creatures/active': (me, b) => { own(me, b.id); db.run('UPDATE accounts SET active_creature = ? WHERE id = ?', b.id, me); return withProfile(me); },
     'POST /v1/creatures/delete': (me, b) => db.tx(() => {
@@ -150,7 +154,7 @@ export function createApp(options = {}) {
     const a = db.get('SELECT * FROM accounts WHERE id = ?', account);
     if (!a) throw new GameError('ERR_ACCOUNT', 404);
     const c = own(account, creatureId ?? a.active_creature);
-    return { account, name: a.username, level: levelFromXp(a.xp), blueprint: JSON.parse(c.blueprint), owned: [...eco.owned(account)], discovered: eco.discovered(account),
+    return { account, name: a.username, level: levelFromXp(a.xp), blueprint: JSON.parse(c.blueprint), owned: [...eco.owned(account)], discovered: eco.discovered(account), upgrades: JSON.parse(a.upgrades),
       stats: Object.fromEntries(db.all('SELECT stat, value FROM stats WHERE account_id = ?', account).map((r) => [r.stat, r.value])) };
   };
   const internal = {

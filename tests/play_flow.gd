@@ -283,7 +283,9 @@ func run_first_run() -> bool:
 	await pause(0.3)
 	await type("Nilo")
 	await key(KEY_ENTER)
-	check("profilo locale creato", await until(func() -> bool: return AccountManager.profile.get("name", "") == "Nilo" and onb.step == "dna", 3.0), AccountManager.profile.get("name", ""))
+	check("profilo locale creato", await until(func() -> bool: return AccountManager.profile.get("name", "") == "Nilo" and onb.step == "path", 3.0), AccountManager.profile.get("name", ""))
+	await choose_race()
+	await until(func() -> bool: return onb.step == "dna", 3.0)
 	check("esattamente 2000 DNA iniziali", AccountManager.dna() == 2000, AccountManager.dna())
 	await pause(0.4)
 	await click("ONB_CREATE")
@@ -339,12 +341,26 @@ func run_first_run() -> bool:
 	halt()
 	check("tutorial: scatto", passed.call("sprint").call())
 	# Un bersaglio vicino, poi morsi reali con il mouse.
-	var prey: SimCreature
-	for o: SimCreature in NetworkManager.server.sim.creatures.values():
-		if o != me() and o.mass < me().mass and (prey == null or o.motion.pos.distance_to(me().motion.pos) < prey.motion.pos.distance_to(me().motion.pos)):
-			prey = o
-	me().motion.pos = prey.motion.pos + Vector2(60, 0)
+	var meet := func() -> void:
+		var prey: SimCreature
+		for o: SimCreature in NetworkManager.server.sim.creatures.values():
+			if o != me() and o.mass < me().mass and (prey == null or o.motion.pos.distance_to(me().motion.pos) < prey.motion.pos.distance_to(me().motion.pos)):
+				prey = o
+		if prey:
+			me().motion.pos = prey.motion.pos + Vector2(60, 0)
+	meet.call()
 	me().protect_until = 0.0
+	var tries := 0
+	var seen := {"colpi": 0, "a segno": 0, "uccise": 0}
+	var closest := INF
+	var watch := func(e: Dictionary) -> void:
+		if e.t == "fx" and e.k == "bite" and int(e.id) == c.my_id:
+			seen.colpi += 1
+		elif e.t == "fx" and e.k == "hit" and int(e.get("a", 0)) == c.my_id:
+			seen["a segno"] += 1
+		elif e.t == "death" and int(e.by) == c.my_id:
+			seen.uccise += 1
+	c.game_event.connect(watch)
 	end = Time.get_ticks_msec() + 14000
 	while not passed.call("bite").call() and Time.get_ticks_msec() < end:
 		me().health = me().stats.max_health(me().mass)
@@ -356,11 +372,23 @@ func run_first_run() -> bool:
 				if d.length() < near:
 					near = d.length()
 					dir = d.normalized()
+		closest = minf(closest, near)
+		tries += 1
+		if near > 320.0 and tries % 20 == 0:      # la preda è fuggita nel buio: se ne raggiunge un'altra
+			meet.call()
 		steer(dir)
 		await mouse(w.get_global_rect().get_center() + Vector2(0, 160), true)
 		await mouse(w.get_global_rect().get_center() + Vector2(0, 160), false)
 	halt()
-	check("tutorial: morso a segno", passed.call("bite").call())
+	c.game_event.disconnect(watch)
+	check("tutorial: morso a segno", passed.call("bite").call(), "%s, più vicina %.0f, energia %.0f, passo %s, giri %d" % [seen, closest, c.my_energy, t.STEPS[t.step] if is_instance_valid(t) else "", tries])
+	await pause(0.9)
+	await mouse(w.get_global_rect().get_center() + Vector2(0, 160), true)
+	await pause(1.25)
+	check("tenendo premuto l'anello si riempie", c.charge() > 0.95, c.charge())
+	await snap("charge")
+	await mouse(w.get_global_rect().get_center() + Vector2(0, 160), false)
+	check("tutorial: colpo potente al rilascio", await until(passed.call("charge"), 2.0))
 	check("tutorial: crescita", await graze(passed.call("grow"), 25.0), "massa %.1f" % c.my_mass)
 	return true
 
@@ -369,6 +397,7 @@ func run_first_run() -> bool:
 func run_match() -> bool:
 	SettingsManager.write("move_mode", "keys")      # il cursore reale di chi usa il PC non deve guidare la creatura
 	AccountManager.create_local("Nilo")
+	AccountManager.choose_path("omni")
 	AccountManager.save_creature(Blueprint.default_creature("Primordia"), true)
 	SceneManager.go("world", {"offline": {"bots": 6, "difficulty": 0.6, "biome": "surface"}, "tutorial": true})
 	if not check("ingresso nel mondo", await enter_world()):
@@ -450,8 +479,25 @@ func run_match() -> bool:
 	return true
 
 
+## Razza: si guardano pregi e difetti di una, si torna indietro, se ne conferma un'altra. Poi le regole nuove.
+func choose_race() -> void:
+	await click("DIET_CARN")
+	await pause(0.3)
+	check("la razza si spiega prima di confermare", SceneManager.current.step == "race" and find("CONFIRM") != null and AccountManager.path() == "")
+	await click("PATH_OTHERS")
+	await pause(0.3)
+	await click("DIET_OMNI")
+	await pause(0.3)
+	await click("CONFIRM")
+	check("razza scelta", await until(func() -> bool: return AccountManager.path() == "omni", 6.0), AccountManager.path())
+	await pause(0.3)
+	await click("CONTINUE")
+	await pause(0.3)
+
+
 func _hunter(level_xp: int = 0) -> void:
 	AccountManager.create_local("Nilo")
+	AccountManager.choose_path("omni")
 	if level_xp > 0:
 		AccountManager.local.add_xp(level_xp)
 	var bp := Blueprint.default_creature("Primordia")
@@ -589,7 +635,7 @@ func metamorphose(to: int, first: bool = false) -> bool:
 	await until(func() -> bool: return absf(w._zoom - w._target_zoom()) < 0.02, 6.0)
 	await snap("arrived_%d" % to)
 	check("ambiente e corpo adatti", Catalog.biome_in(w._biome, to) and int(me().blueprint.era) == to, "%s, corpo %d" % [w._biome, me().blueprint.era])
-	check("la massa mostrata prosegue", absf(c.shown_mass() / float(from.ascend) - 1.0) < 0.08 and w._hud._badge.tier.text == tr("TIER_" + Progression.tier_id(Progression.tier_of(c.shown_mass())).to_upper()), "%.0f %s" % [c.shown_mass(), w._hud._badge.tier.text])
+	check("la massa mostrata prosegue", absf(c.shown_mass() / float(from.ascend) - 1.0) < 0.08 and w._hud._badge.tier.text == Progression.tier_name(Progression.tier_of(c.shown_mass())), "%.0f %s" % [c.shown_mass(), w._hud._badge.tier.text])
 	check("comandi attivi e vista pulita", w.controls.enabled and not w._surge.visible)
 	return true
 
@@ -816,6 +862,7 @@ func run_touch() -> bool:
 	SettingsManager.apply_scale()
 	await pause(0.4)
 	AccountManager.create_local("Nilo")
+	AccountManager.choose_path("omni")
 	AccountManager.save_creature(Blueprint.default_creature("Primordia"), true)
 	SceneManager.go("menu", {"page": "play"})
 	await screen_is("menu")
@@ -846,7 +893,7 @@ func run_touch() -> bool:
 	await touch(1, _button("sprint"), false)
 	await touch(1, _button("attack"), true)
 	await pause(0.3)
-	check("pulsante attacco", c.my_cooldowns[0] > 0.0)
+	check("pulsante attacco", me().combo_time > 0.0 and c.charge() > 0.1, c.charge())
 	await touch(1, _button("attack"), false)
 	await touch(0, base + Vector2(230, 0), false)
 	await pause(0.4)
@@ -1011,7 +1058,8 @@ func sign_in(player: String) -> bool:
 	await pause(0.3)
 	await type(player)
 	await key(KEY_ENTER)
-	check("ospite creato sul backend", await until(func() -> bool: return AccountManager.mode == AccountManager.Mode.ONLINE and SceneManager.current.step == "dna", 6.0), AccountManager.profile.get("name", ""))
+	check("ospite creato sul backend", await until(func() -> bool: return AccountManager.mode == AccountManager.Mode.ONLINE and SceneManager.current.step == "path", 6.0), AccountManager.profile.get("name", ""))
+	await choose_race()
 	check("2000 DNA verificati dal backend", AccountManager.dna() == 2000, AccountManager.dna())
 	await click("ONB_CREATE")
 	await screen_is("editor")
@@ -1184,6 +1232,7 @@ func run_online_b() -> bool:
 func join_room(player: String) -> bool:
 	SettingsManager.write("move_mode", "keys")
 	AccountManager.create_local(player)
+	AccountManager.choose_path("omni")
 	AccountManager.save_creature(Blueprint.default_creature(player), true)
 	SceneManager.go("menu", {"page": "play"})
 	await screen_is("menu")
@@ -1359,6 +1408,7 @@ func _friend(role: String, player: String) -> bool:
 func _newcomer(player: String) -> void:
 	SettingsManager.write("move_mode", "keys")
 	AccountManager.create_local(player)
+	AccountManager.choose_path("omni")
 	AccountManager.save_creature(Blueprint.default_creature(player), true)
 
 
@@ -1800,6 +1850,8 @@ func run_account() -> bool:
 	check("accanto c'è il codice amico, diverso", friend_code.length() == 9 and _modal_text().contains(friend_code) and not recovery.contains(friend_code), friend_code)
 	await snap("codes")
 	await click("ACC_SAVED_IT")
+	await until(func() -> bool: return SceneManager.current.step == "path", 4.0)
+	await choose_race()
 	check("si prosegue con il DNA iniziale", await until(func() -> bool: return SceneManager.current.step == "dna", 4.0) and AccountManager.dna() == 2000 and AccountManager.profile.name == user)
 	await click("ONB_CREATE")
 	await screen_is("editor")

@@ -73,32 +73,85 @@ static func level_up_dna(level: int) -> int:
 	return int(e.level_up_dna_base + e.level_up_dna_per_level * level)
 
 
-## Stadio di crescita per massa mostrata (quella della simulazione moltiplicata per la scala dello stadio).
+static var _mins := PackedFloat64Array()      ## soglie di tutti i gradi, fino all'ultima specie
+
+## Grado di crescita per massa mostrata. Ogni specie (data/balance.json, mass.tiers) ha gli stessi gradi, a passi uguali
+## in proporzione; dopo l'ultima si continua: ogni raddoppio vale altri cinque gradi, senza fine.
 static func tier_of(mass: float) -> int:
-	var tiers: Array = Catalog.balance.mass.tiers
-	var out := 0
-	for i in tiers.size():
-		if mass >= float(tiers[i].min):
-			out = i
-	# Dopo l'ultimo grado si continua: ogni raddoppio vale un grado in più, senza fine.
-	return out if out < tiers.size() - 1 else out + int(floorf(log(mass / float(tiers[-1].min)) / log(2.0) + 1e-9))
+	if _mins.is_empty():
+		for i in (species_count() - 1) * _grades() + 1:
+			_mins.append(tier_min(i))
+	if mass < _mins[-1]:
+		return maxi(_mins.bsearch(mass, false) - 1, 0)
+	return _mins.size() - 1 + int(floorf(log(mass / _mins[-1]) / log(2.0) * _grades() + 1e-9))
 
 
+static func _grades() -> int:
+	return int(Catalog.balance.mass.grades)
+
+
+static func species_count() -> int:
+	return (Catalog.balance.mass.tiers as Array).size()
+
+
+## Specie a cui appartiene un grado.
 static func tier_id(index: int) -> String:
-	return Catalog.balance.mass.tiers[mini(index, Catalog.balance.mass.tiers.size() - 1)].id
+	return Catalog.balance.mass.tiers[mini(index / _grades(), species_count() - 1)].id
 
 
 ## Punti da cui parte un grado.
 static func tier_min(index: int) -> float:
 	var tiers: Array = Catalog.balance.mass.tiers
-	return float(tiers[index].min) if index < tiers.size() else float(tiers[-1].min) * pow(2.0, index - tiers.size() + 1)
+	var n := _grades()
+	if index <= 0:
+		return 0.0
+	if index >= (tiers.size() - 1) * n:
+		return float(tiers[-1].min) * pow(2.0, float(index - (tiers.size() - 1) * n) / n)
+	var from := maxf(float(tiers[index / n].min), 8.0)
+	return from * pow(float(tiers[index / n + 1].min) / from, float(index % n) / n)
 
 
-## Nome del grado nella lingua scelta; oltre l'ultimo si numera: Divinità II, III, IV…
+## Nome del grado nella lingua scelta: Girino III.
 static func tier_name(index: int) -> String:
-	var over := index - (Catalog.balance.mass.tiers as Array).size() + 1
-	var text := str(TranslationServer.translate("TIER_" + tier_id(index).to_upper()))
-	return text if over <= 0 else "%s %s" % [text, roman(over + 1)]
+	var step := index % _grades() if index < species_count() * _grades() else index - (species_count() - 1) * _grades()
+	return "%s %s" % [species_name(index), roman(step + 1)]
+
+
+static func species_name(index: int) -> String:
+	return str(TranslationServer.translate("TIER_" + tier_id(index).to_upper()))
+
+
+## Lunghezza vera in metri per massa mostrata: dal decimo di micron ai trenta metri dell'essere più grande mai vissuto in acqua.
+static func size_of(mass: float) -> float:
+	var list: Array = Catalog.balance.mass.sizes
+	for i in range(1, list.size()):
+		if mass <= float(list[i][0]) or i == list.size() - 1:
+			var u := inverse_lerp(log(float(list[i - 1][0])), log(float(list[i][0])), log(maxf(mass, 1.0)))
+			return exp(lerpf(log(float(list[i - 1][1])), log(float(list[i][1])), minf(u, 1.0)))
+	return 0.0
+
+
+## La stessa lunghezza come la si legge: 0,1 µm, 35 µm, 1,2 mm, 4 cm, 12 m.
+static func size_text(mass: float) -> String:
+	var m := size_of(mass)
+	for unit: Array in [[1.0, "m"], [0.01, "cm"], [0.001, "mm"], [1e-6, "µm"]]:
+		if m >= float(unit[0]) * 0.9995 or unit[1] == "µm":
+			return "%s %s" % [short(m / float(unit[0])), unit[1]]
+	return ""
+
+
+## Numero breve: 0,4 · 7,5 · 48 · 1.240 · 12,3k · 4,1M.
+static func short(v: float) -> String:
+	var comma := "," if TranslationServer.get_locale().begins_with("it") else "."
+	if v < 9.95:
+		return ("%.1f" % v).trim_suffix(".0").replace(".", comma)
+	if v < 10000.0:
+		return str(roundi(v))
+	for unit: Array in [[1.0e9, "G"], [1.0e6, "M"], [1.0e3, "k"]]:
+		if v >= float(unit[0]):
+			var n := v / float(unit[0])
+			return ("%.1f" % n).trim_suffix(".0").replace(".", comma) + str(unit[1]) if n < 99.95 else str(roundi(n)) + str(unit[1])
+	return str(roundi(v))
 
 
 static func roman(n: int) -> String:

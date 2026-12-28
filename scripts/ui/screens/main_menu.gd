@@ -24,6 +24,9 @@ func _ready() -> void:
 	if AccountManager.profile.is_empty():
 		SceneManager.go.call_deferred("onboarding", {"step": "account"})
 		return
+	if AccountManager.path() == "":      # chi giocava prima della 0.7 sceglie la razza una volta sola
+		SceneManager.go.call_deferred("onboarding", {"step": "path"})
+		return
 	var args: Dictionary = get_meta("args", {})
 	_water = WaterBackground.new()
 	add_child(_water)

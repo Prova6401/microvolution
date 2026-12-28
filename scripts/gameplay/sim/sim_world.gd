@@ -14,6 +14,8 @@ var rng := RandomNumberGenerator.new()
 var out: Array[Dictionary] = []         ## eventi di gioco da recapitare ai client
 var eaten := {}                         ## id cibo -> id creatura (per l'animazione lato client)
 var clouds: Array[Dictionary] = []      ## {pos, r, until, slow, owner}
+var wild := {}                          ## potenziamenti di chi abita questo mondo
+var widest := 0.0                       ## ingombro della creatura più grande presente
 var souls: Population                   ## chi vive nel mondo, anche dove nessuno guarda
 var pastures: Pastures                  ## il cibo, che appartiene ai luoghi
 var _every := 5                          ## ogni quanti tick si muove chi è lontano da tutti (sul telefono il doppio)
@@ -35,6 +37,7 @@ var _names := {}
 func _init(config: Dictionary = {}) -> void:
 	var stage := int(config.get("stage", 0))
 	rules = Catalog.stage(stage)
+	wild = Upgrades.wild(stage)
 	rng.seed = int(config.get("seed", randi()))
 	world = config.get("world")
 	if world == null:
@@ -85,6 +88,8 @@ func _register(c: SimCreature) -> SimCreature:
 	_next_id = _next_id % 65000 + 1
 	while creatures.has(_next_id):
 		_next_id = _next_id % 65000 + 1
+	c.grade = world.scale
+	c.stats.grade = world.scale
 	c.health = c.stats.max_health(c.mass)
 	c.energy = c.stats.max_energy()
 	c.last_tier = Progression.tier_of(shown(c))
@@ -116,7 +121,7 @@ func neighbours(c: SimCreature) -> Array:
 ## near: le creature che aveva attorno, nelle stesse posizioni e proporzioni.
 func adopt(old: SimCreature, from: SimWorld, near: Array = []) -> SimCreature:
 	var mass := maxf(from.shown(old) / world.scale, float(rules.start) * 0.6)
-	var c := add_player(old.account, old.name, old.blueprint, old.level, old.party, mass)
+	var c := add_player(old.account, old.name, old.blueprint, old.level, old.party, mass, old.upgrades)
 	c.life = old.life
 	c.born = time - (from.time - old.born)
 	c.counters = old.counters
@@ -134,13 +139,14 @@ func adopt(old: SimCreature, from: SimWorld, near: Array = []) -> SimCreature:
 	return c
 
 
-func add_player(account: String, display: String, bp: Dictionary, level: int, party: String = "", start_mass: float = -1.0) -> SimCreature:
+func add_player(account: String, display: String, bp: Dictionary, level: int, party: String = "", start_mass: float = -1.0, upgrades: Dictionary = {}) -> SimCreature:
 	var c := SimCreature.new()
 	c.kind = SimCreature.Kind.PLAYER
 	c.account = account
 	c.name = display
 	c.level = level
 	c.party = party
+	c.upgrades = upgrades
 	c.set_blueprint(bp)
 	c.mass = start_mass if start_mass > 0.0 else float(rules.start)
 	c.landed = time
@@ -277,6 +283,7 @@ func spawn_custom(bp: Dictionary, mass: float, p: Vector2, kind: SimCreature.Kin
 	var c := SimCreature.new()
 	c.kind = kind
 	c.party = party
+	c.upgrades = wild
 	c.set_blueprint(bp)
 	c.name = bp.name
 	c.mass = mass
@@ -405,7 +412,7 @@ func _times(c: SimCreature) -> float:
 
 ## Premio di un evento o di un gioco: punti in proporzione a chi li riceve, più DNA ed esperienza.
 func prize(c: SimCreature, portions: float, dna: float = 0.0, xp: float = 0.0) -> float:
-	var gain := portion(c.mass) * portions * float(rules.prize) * maxf(appetite(c.mass), 0.25)
+	var gain := portion(c.mass) * portions * float(rules.prize) * maxf(appetite(c.mass), 0.25) * c.stats.growth
 	var cap := c.stats.max_health(c.mass)
 	c.mass += gain
 	c.health *= c.stats.max_health(c.mass) / cap
@@ -478,7 +485,7 @@ func _consume(c: SimCreature, id: int, food: Dictionary, eff: float) -> void:
 	eaten[id] = c.id
 	foods.remove(id)
 	var worth := Catalog.num("mass/food_worth")
-	add_mass(c, float(food.mass) * worth * amount * eff * (_times(c) if c.kind == SimCreature.Kind.PLAYER else 1.0))
+	add_mass(c, float(food.mass) * worth * amount * eff * c.stats.meal * (_times(c) if c.kind == SimCreature.Kind.PLAYER else 1.0))
 	c.energy = minf(c.energy + float(food.energy) * worth * lerpf(0.5, 1.0, minf(eff, 1.0)), c.stats.max_energy())
 	if c.kind != SimCreature.Kind.PLAYER:
 		return
@@ -501,7 +508,7 @@ func appetite(mass: float) -> float:
 func add_mass(c: SimCreature, amount: float) -> void:
 	var cap := c.stats.max_health(c.mass)
 	if c.kind == SimCreature.Kind.PLAYER:
-		amount *= float(rules.graze) * appetite(c.mass)
+		amount *= float(rules.graze) * appetite(c.mass) * c.stats.growth
 	if c.kind == SimCreature.Kind.BOT and c.mass > maxf(c.limit, float(rules.bot_max)):
 		amount *= 0.12      # nessun concorrente cresce all'infinito
 	amount *= float(rules.gain) * swell(c.mass)
@@ -515,7 +522,7 @@ func _take_all(c: SimCreature, prey: SimCreature) -> float:
 	var cap := c.stats.max_health(c.mass)
 	var gain := prey.mass * _times(c)
 	if prey.kind != SimCreature.Kind.PLAYER:
-		gain = minf(gain * float(rules.feed) * appetite(c.mass), c.mass * 0.12)
+		gain = minf(gain * float(rules.feed) * appetite(c.mass) * c.stats.meal, c.mass * 0.12) * c.stats.growth
 	c.mass += gain
 	c.health *= c.stats.max_health(c.mass) / cap
 	return gain
@@ -626,14 +633,9 @@ func hostile(a: SimCreature, b: SimCreature) -> bool:
 	return time >= a.protect_until and time >= b.protect_until
 
 
+## Un colpo semplice. I giocatori passano da Strikes.hold, che distingue anche la carica.
 func try_attack(c: SimCreature) -> bool:
-	if not _pay(c, "bite"):
-		return false
-	c.attack_until = time + 0.38
-	c.protect_until = minf(c.protect_until, time)
-	c.motion.vel += Vector2.from_angle(c.motion.angle) * Catalog.num("combat/bite_lunge") * minf(c.stats.speed, 1.2) * minf(world.sight_scale(c.mass), 1.7)
-	out.append({"t": "fx", "k": "bite", "id": c.id, "p": c.pos()})
-	return true
+	return Strikes.launch(self, c)
 
 
 func _pay(c: SimCreature, ability: String) -> bool:
@@ -677,12 +679,12 @@ func try_ability(c: SimCreature, slot: int) -> bool:
 			if best:
 				best.motion.vel += (p - best.pos()).normalized() * float(def.pull) * clampf(c.mass / best.mass, 0.3, 1.3)
 				_slow(best, float(def.slow), float(def.duration))
-				damage(c, best, 4.0 * c.stats.attack_power(c.mass))
+				damage(c, best, float(def.damage) * c.stats.attack_power(c.mass))
 		"shock":
 			for o: SimCreature in grid.query(p, float(def.range) + r + 160.0):
 				if hostile(c, o) and o.pos().distance_to(p) < float(def.range) + r + o.radius():
 					o.stun_until = time + float(def.stun) * (1.0 - o.stats.resist)
-					damage(c, o, float(def.damage) * pow(CreatureStats.heft(c.mass) / 10.0, 0.3) * (1.0 - 0.4 * o.stats.resist))
+					damage(c, o, float(def.damage) * c.stats.attack_power(c.mass) * (1.0 - 0.4 * o.stats.resist), Vector2.INF, 0.5)
 		"cloud":
 			clouds.append({"pos": p, "r": float(def.range) + r, "until": time + float(def.duration), "slow": float(def.slow), "owner": c.id})
 		"heal":
@@ -701,14 +703,17 @@ func _slow(c: SimCreature, amount: float, duration: float) -> void:
 
 
 ## Danno grezzo da a verso b, applicando difesa del settore colpito e limiti anti-eliminazione istantanea.
-func damage(a: SimCreature, b: SimCreature, raw: float, origin: Vector2 = Vector2.INF) -> float:
+## pierce: parte di corazza ignorata. how: vedi Strikes.How.
+func damage(a: SimCreature, b: SimCreature, raw: float, origin: Vector2 = Vector2.INF, pierce: float = 0.0, how: int = 0) -> float:
 	var cb: Dictionary = Catalog.balance.combat
 	var from := origin if origin != Vector2.INF else a.pos()
 	var sector := StatsCalculator.sector_of((from - b.pos()).rotated(-b.motion.angle))
 	var guard := b.stats.sector_defense[sector]
 	if time < b.fortify_until:
 		guard = maxf(guard, 0.0) + float(Catalog.abilities.fortify.defense) * (1.0 - maxf(guard, 0.0))
-	var amount := raw * (1.0 - clampf(guard, -0.3, 0.88))
+	if guard > 0.0:
+		guard *= 1.0 - pierce
+	var amount := raw * (1.0 - clampf(guard, -0.3, 0.88)) / lerpf(b.stats.armor, 1.0, pierce * 0.5)
 	var cap := b.stats.max_health(b.mass)
 	if b.boosted("shield", time):
 		out.append({"t": "fx", "k": "block", "id": b.id, "p": from.lerp(b.pos(), 0.5), "a": a.id})
@@ -716,8 +721,8 @@ func damage(a: SimCreature, b: SimCreature, raw: float, origin: Vector2 = Vector
 	var tiny := a.mass > b.mass * float(rules.swallow_ratio)
 	if tiny and b.kind != SimCreature.Kind.PLAYER and b.kind != SimCreature.Kind.BOSS:
 		amount = cap                  # chi è tanto più piccolo cade al primo morso
-	else:
-		amount = minf(amount, cap * (0.5 if tiny and a.stats.diet.meat > 0.3 else float(cb.max_hit_fraction)))
+	elif b.kind == SimCreature.Kind.PLAYER:
+		amount = minf(amount, cap * float(cb.max_hit_player if a.kind == SimCreature.Kind.PLAYER else cb.max_hit_by_life))      # c'è sempre il tempo di reagire
 	b.one_blow = a.id if b.damagers.is_empty() and amount >= b.health else 0
 	b.health -= amount
 	b.last_combat = time
@@ -732,7 +737,7 @@ func damage(a: SimCreature, b: SimCreature, raw: float, origin: Vector2 = Vector
 		a.health = minf(a.health + amount * a.stats.drain, a.stats.max_health(a.mass))
 	if a.stats.slow > 0.0:
 		_slow(b, a.stats.slow, 1.2)
-	out.append({"t": "fx", "k": "hit", "id": b.id, "p": from.lerp(b.pos(), 0.5), "v": roundi(amount), "a": a.id})
+	out.append({"t": "fx", "k": "hit", "id": b.id, "p": from.lerp(b.pos(), 0.5), "v": snappedf(amount, 0.1), "a": a.id, "c": how})
 	return amount
 
 
@@ -760,9 +765,7 @@ func _contacts(c: SimCreature) -> void:
 				c.motion.pos = world.resolve(c.motion.pos - n * push * share, c.radius() * 0.72)
 			o.motion.pos = world.resolve(o.motion.pos + n * push * (1.0 - share), o.radius() * 0.72)
 		if hostile(c, o):
-			_strike(c, sa, o, sb, hit.x > 0.0)
-			if o.alive and c.alive:
-				_strike(o, sb, c, sa, hit.x > 0.0)
+			_gulp(c, o)
 
 
 func _overlap(a: SimCreature, sa: float, b: SimCreature, sb: float) -> Vector2:
@@ -788,53 +791,33 @@ func _hits(c: SimCreature, s: float) -> PackedVector2Array:
 	return c.hits
 
 
-func _distance_to_body(p: Vector2, b: SimCreature, sb: float) -> float:
-	var best := INF
+## Punto del corpo di b più vicino a p (x, y) e distanza dalla sua superficie (z).
+func nearest(p: Vector2, b: SimCreature) -> Vector3:
+	var best := Vector3(b.motion.pos.x, b.motion.pos.y, INF)
+	var sb := b.stats.body_scale(b.mass)
 	var hb := _hits(b, sb)
 	var rb := b.stats.hit_radii
 	var q := p - b.motion.pos
 	for k in hb.size():
-		best = minf(best, q.distance_to(hb[k]) - rb[k] * sb)
+		var gap := q.distance_to(hb[k]) - rb[k] * sb
+		if gap < best.z:
+			best = Vector3(b.motion.pos.x + hb[k].x, b.motion.pos.y + hb[k].y, gap)
 	return best
 
 
-func _strike(a: SimCreature, sa: float, b: SimCreature, sb: float, touching: bool) -> void:
-	if time < a.contact_ready or time < a.stun_until:
+func mouth_of(c: SimCreature) -> Vector2:
+	return c.pos() + (c.stats.mouth_offset * c.stats.body_scale(c.mass)).rotated(c.motion.angle)
+
+
+## Ciò che è minuscolo rispetto a noi finisce in bocca da solo, come il cibo. Tutto il resto va attaccato (vedi Strikes).
+func _gulp(a: SimCreature, b: SimCreature) -> void:
+	if time < a.contact_ready or time < a.stun_until or not _can_swallow(a, b):
 		return
-	var cb: Dictionary = Catalog.balance.combat
-	var attacking := time < a.attack_until
-	var total := 0.0
-	var origin := a.pos()
-	var mouth := a.pos() + (a.stats.mouth_offset * sa).rotated(a.motion.angle)
-	if _can_swallow(a, b) and _distance_to_body(mouth, b, sb) < a.radius() * (0.5 + 0.4 * a.stats.reach) + 5.0:
+	if b.mark & SimCreature.MARK_GOLD == 0 and a.mass < b.mass * float(rules.swallow_ratio) * Catalog.num("combat/gulp_ratio"):
+		return
+	if nearest(mouth_of(a), b).z < a.radius() * (0.5 + 0.4 * a.stats.reach) + 5.0:
 		a.contact_ready = time + 0.14
 		_swallow(a, b)
-		return
-	var bite_reach := a.radius() * (0.32 + 0.4 * a.stats.reach) * (float(cb.bite_range) if attacking else 0.8)
-	if _distance_to_body(mouth, b, sb) < bite_reach and (attacking or a.stats.diet.meat > 0.3):
-		var ratio := clampf(pow(a.mass / b.mass, 0.35), float(cb.mass_ratio_min), float(cb.mass_ratio_max))
-		total += float(cb.bite_damage) * a.stats.attack_power(a.mass) * ratio * (1.0 if attacking else 0.5)
-		origin = mouth
-	# Armi posizionali: contano solo se la punta raggiunge davvero il bersaglio.
-	for w in a.stats.weapons:
-		var tip: Vector2 = a.pos() + ((w.pos + w.dir * w.reach) * sa).rotated(a.motion.angle)
-		if _distance_to_body(tip, b, sb) < 6.0 + a.radius() * 0.12:
-			var closing := maxf((a.motion.vel - b.motion.vel).dot((w.dir as Vector2).rotated(a.motion.angle)), 0.0)
-			total += float(w.dmg) * 7.0 * pow(CreatureStats.heft(a.mass) / 10.0, 0.34) * (0.55 + minf(closing / 220.0, 1.4))
-			origin = tip
-	if total <= 0.0:
-		return
-	a.contact_ready = time + float(cb.contact_interval)
-	damage(a, b, total, origin)
-	# Difese attive: aculei e spine restituiscono parte del danno a chi le tocca.
-	if touching or attacking:
-		var sector := StatsCalculator.sector_of((origin - b.pos()).rotated(-b.motion.angle))
-		var reflect := b.stats.sector_reflect[sector]
-		if reflect > 0.02 and a.alive:
-			var back := reflect * (float(cb.spike_reflect) * total + 5.0 * pow(CreatureStats.heft(b.mass) / 10.0, 0.34))
-			a.health -= minf(back, a.stats.max_health(a.mass) * 0.2)
-			a.damagers[b.id] = [float((a.damagers.get(b.id, [0.0, time]) as Array)[0]) + back, time]
-			out.append({"t": "fx", "k": "hit", "id": a.id, "p": origin, "v": roundi(back), "a": b.id})
 
 
 ## Boccone unico: preda molto più piccola e bocca adatta alla carne. Chi è minuscolo finisce in qualunque bocca.
@@ -844,7 +827,9 @@ func _can_swallow(a: SimCreature, b: SimCreature) -> bool:
 		return false
 	if b.mark & SimCreature.MARK_GOLD:
 		return a.kind == SimCreature.Kind.PLAYER      # si prende con qualunque bocca
-	return a.mass > b.mass * (float(rules.swallow_ratio) if float(a.stats.diet.meat) > 0.3 else 12.0)
+	if float(a.stats.diet.meat) <= 0.3:
+		return a.kind != SimCreature.Kind.PLAYER and a.mass > b.mass * 12.0      # un erbivoro uccide, ma non mangia carne
+	return a.mass > b.mass * float(rules.swallow_ratio)
 
 
 func _swallow(a: SimCreature, b: SimCreature) -> void:
@@ -895,7 +880,7 @@ func _die(c: SimCreature, cause: String) -> void:
 		if c.kind == SimCreature.Kind.BOSS:
 			_reward_boss(c)
 	# I resti restano nel mondo: la massa torna all'ecosistema. Abbattuto al primo colpo: va tutto a chi l'ha colpito.
-	var whole := killer != null and killer.kind == SimCreature.Kind.PLAYER and killer.alive and c.one_blow == killer.id
+	var whole: bool = killer != null and killer.kind == SimCreature.Kind.PLAYER and killer.alive and c.one_blow == killer.id and float(killer.stats.diet.meat) > 0.3
 	var got := _take_all(killer, c) if whole else 0.0
 	var pieces := clampi(int(2.0 + sqrt(c.mass) * 0.9), 2, 16) if not whole else 0
 	var worth := c.mass * Catalog.num("mass/remains_fraction") / (pieces * float(Catalog.foods.remains.mass))
@@ -949,9 +934,20 @@ func evolve(c: SimCreature, bp: Dictionary) -> void:
 	c.set_blueprint(bp)
 	c.health = minf(c.health, c.stats.max_health(c.mass))
 	c.cooldowns.clear()
+	c.wounds.clear()
 	c.count("evolutions")
 	gain_xp(c, 40.0)
 	out.append({"t": "evolve", "id": c.id, "p": c.pos()})
+
+
+## Potenziamenti nuovi per chi sta giocando: la vita persa resta la stessa in proporzione.
+func raise(c: SimCreature, upgrades: Dictionary, level: int) -> void:
+	var part := c.health / c.stats.max_health(c.mass)
+	c.level = level
+	c.upgrades = upgrades
+	c.set_blueprint(c.blueprint)
+	c.health = c.stats.max_health(c.mass) * part
+	out.append({"t": "raise", "id": c.id, "p": c.pos()})
 
 
 # --- ciclo principale ---------------------------------------------------------
@@ -962,11 +958,13 @@ func tick(dt: float) -> void:
 	eaten.clear()
 	grid.clear()
 	var list: Array = creatures.values()
+	widest = 0.0
 	var watchers := PackedVector3Array()      # posizione e quadrato della vista di ogni giocatore
 	_people.clear()
 	for c: SimCreature in list:
 		grid.insert(c.motion.pos, c)
 		c.girth = c.stats.bound * c.stats.body_scale(c.mass)
+		widest = maxf(widest, c.girth)
 		if c.kind == SimCreature.Kind.PLAYER:
 			var sight := maxf(1200.0, world.view_half(c.mass) + 330.0)
 			watchers.append(Vector3(c.motion.pos.x, c.motion.pos.y, sight * sight))
@@ -998,6 +996,9 @@ func tick(dt: float) -> void:
 	for c in due:
 		if c.alive and not c.far:
 			_contacts(c)
+	for c in due:
+		if c.swing != "":
+			Strikes.resolve(self, c)
 	var t4 := Time.get_ticks_usec()
 	for c in due:
 		if c.alive:
@@ -1050,6 +1051,8 @@ func _vitals(c: SimCreature, dt: float) -> void:
 		c.energy += float(v.energy_regen) * 0.5 * c.stats.regen * dt
 	if (tick_count + c.id) % 5 == 0:
 		_environment(c, dt * 5.0, cap, emax)
+	if not c.wounds.is_empty():
+		Strikes.bleed(self, c, dt)
 	if c.energy <= 0.0:
 		c.energy = 0.0
 		c.health -= cap * float(v.starve_damage) * dt
@@ -1069,8 +1072,11 @@ func _vitals(c: SimCreature, dt: float) -> void:
 	elif c.kind == SimCreature.Kind.BOT:
 		var tier := Progression.tier_of(shown(c))
 		if tier > c.last_tier:
+			var kin := Progression.tier_id(tier) == Progression.tier_id(c.last_tier)
 			c.last_tier = tier
-			c.level += 2
+			if kin:
+				return      # solo più grande: la specie è la stessa
+			c.level += 1
 			c.set_blueprint(CreatureGenerator.evolve(c.blueprint, rng, c.level))
 			out.append({"t": "evolve", "id": c.id, "p": c.pos()})
 
@@ -1136,7 +1142,7 @@ func _player_progress(c: SimCreature, dt: float) -> void:
 	var tier := Progression.tier_of(shown(c))
 	if tier != c.last_tier:
 		if tier > c.last_tier:
-			gain_xp(c, 25.0 * tier)
+			gain_xp(c, 2.0 + Catalog.num("mass/grade_xp") * tier)
 			out.append({"t": "tier", "id": c.id, "tier": tier, "p": c.pos()})
 		c.last_tier = tier
 	if ascension and float(rules.ascend) > 0.0 and c.ascend_at < 0.0 and shown(c) >= float(rules.ascend) and Passage.open(world, c.path, shown(c)):

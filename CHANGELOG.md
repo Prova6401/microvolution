@@ -1,5 +1,20 @@
 # Registro delle modifiche
 
+## 0.7.0 — 28/12/2026
+- **Tre razze.** Alla prima partita si sceglie il percorso evolutivo, una volta sola per account: Erbivoro (cresce il doppio, solo piante), Onnivoro (via di mezzo, mangia di tutto), Carnivoro (attacco doppio, sempre; cresce la metà, solo carne). Prima di confermare si leggono pregi e difetti di ognuna. Chi aveva già un account sceglie al primo avvio della 0.7.
+- **Attacco e vita in numeri.** Ogni creatura mostra vita e attacco sopra la barra. Si parte da un attacco di 1 circa e si arriva a oltre 1.000; la vita cresce in proporzione. Anche un piccolo può ferire un gigante.
+- **Si attacca quando si preme.** Il morso automatico è spento (si può riaccendere in Impostazioni → Comandi). Tenendo premuto l'anello si riempie: al rilascio parte un colpo potente. La risposta al tasto è immediata anche online.
+- **Nove tipi di attacco**, decisi da bocche e armi: morso, beccata, stretta, risucchio, trafittura, taglio, frustata, scossa, veleno. Hanno portata, ritmo ed effetti diversi.
+- **Potenziamenti senza fine.** Attacco, vita, corazza, velocità, vista, bocca ed energia si migliorano con il DNA. Ogni grado costa più del precedente; il limite è il livello dell'account, che ora arriva a 1.000. Dal menu Evoluzione o dalla pausa.
+- **Campo visivo.** All'inizio si vede solo ciò che è vicino, il resto è buio. Occhi, sensi e potenziamenti lo allargano. Chi non si vede non viene nemmeno trasmesso.
+- **Grandezza vera** accanto ai punti: da 0,1 µm a 30 metri, attraverso 52 specie con cinque gradi ciascuna.
+- 19 parti nuove nell'albero evolutivo.
+- **Skin premium**: 16 livree (bandiere, pagliaccio e altre). Solo estetica. Si comprano con il DNA: i pagamenti con denaro non sono attivi.
+- DNA più facile da ottenere, dal 30 al 35% in più.
+- Le piante ricrescono in fretta attorno agli erbivori, che non hanno prede.
+- Corretto: la cornice della minimappa era spostata rispetto alla mappa.
+- Protocollo di rete 8: non si incontra con la 0.6.
+
 ## 0.6.1 — 27/12/2026
 - **iPhone e dati mobili.** Chi gioca con i dati del telefono entra nelle partite aperte da una rete di casa, e può ospitarle: prima quasi tutte le reti cellulari facevano fallire il collegamento. I due giochi cercano da soli un passaggio diretto (qualche secondo in più all'ingresso).
 - Se esiste una partita ma nessuna strada per raggiungerla, il gioco lo dice invece di aprirne una in silenzio.

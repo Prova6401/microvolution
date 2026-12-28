@@ -233,12 +233,13 @@ func _friend_card(msg: Dictionary, creature: Dictionary = {}) -> Dictionary:
 	msg["blueprint"] = (creature if not creature.is_empty() else AccountManager.active_creature()).get("blueprint", {})
 	msg["owned"] = AccountManager.profile.get("owned", [])
 	msg["level"] = AccountManager.level()
+	msg["upgrades"] = AccountManager.upgrades()
 	return msg
 
 
 ## L'host non ha un archivio delle nostre creature: gliela mandiamo quando serve.
 func _friend_request(msg: Dictionary) -> void:
-	if msg.get("r", "") in ["evolve", "respawn"] and str(msg.get("creature", "")) != "":
+	if msg.get("r", "") in ["evolve", "respawn", "upgrade"] and str(msg.get("creature", "")) != "":
 		_friend_card(msg, AccountManager.creature(str(msg.creature)))
 
 

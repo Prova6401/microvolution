@@ -113,7 +113,7 @@ func _room() -> bool:
 
 func _new() -> void:
 	if _room():
-		SceneManager.go("editor", {"blueprint": Blueprint.default_creature(CreatureGenerator.random_name(RandomNumberGenerator.new()))})
+		SceneManager.go("editor", {"blueprint": Blueprint.default_creature(CreatureGenerator.random_name(RandomNumberGenerator.new()), AccountManager.path())})
 
 
 func _rename(c: Dictionary) -> void:

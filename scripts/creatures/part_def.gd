@@ -18,6 +18,7 @@ extends Resource
 @export var params: Dictionary
 @export var weapon: float
 @export var drain: float
+@export var hit: String           ## tipo di attacco che dà (data/attacks.json)
 @export var stage: int            ## primo stadio evolutivo in cui si può avere (0 microrganismo, 1 protopesce, 2 pesce)
 @export var last_stage: int       ## ultimo stadio in cui si può avere
 
@@ -40,6 +41,7 @@ static func from_dict(p_id: String, d: Dictionary) -> PartDef:
 	def.params = d.get("params", {})
 	def.weapon = float(d.get("weapon", 0.0))
 	def.drain = float(d.get("drain", 0.0))
+	def.hit = d.get("hit", "")
 	def.stage = int(d.get("st", 0))
 	def.last_stage = int(d.get("end", 99))
 	return def

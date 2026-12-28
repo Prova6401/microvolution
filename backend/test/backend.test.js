@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
 import { balance, parts } from '../src/data.js';
-import { xpForLevel, complexityLimit } from '../src/rules.js';
+import { xpForLevel, complexityLimit, levelUpDna, upgradeCost } from '../src/rules.js';
 
 const SECRET = 'test-secret';
 async function boot(opts = {}) {
@@ -92,7 +92,7 @@ test('economia e account', async (t) => {
     assert.equal((await internal('/internal/match/commit', c)).applied, true);
     assert.equal((await internal('/internal/match/commit', c)).applied, false);
     const p = (await u.get('/v1/profile')).profile;
-    assert.equal(p.dna, 2000 + 120 + balance.economy.biome_discovery_dna + (p.level > 1 ? 40 : 0));
+    assert.equal(p.dna, 2000 + 120 + balance.economy.biome_discovery_dna + (p.level > 1 ? levelUpDna(p.level) : 0));
     assert.equal(p.stats.hack, undefined);
     assert.equal(p.stats.max_mass, 30);
     assert.equal((await internal('/internal/match/commit', { ...c, id: 'm1:s1:2', dna: 1e9 })).error, 'ERR_COMMIT');
@@ -126,6 +126,45 @@ test('economia e account', async (t) => {
     const r = await u.post('/v1/purchases/verify', { receipt: 'finta' });
     assert.deepEqual([r.status, r.error], [501, 'ERR_STORE_UNAVAILABLE']);
     assert.equal((await u.get('/v1/profile')).profile.dna, 2000);
+  });
+});
+
+test('percorso evolutivo e potenziamenti', async (t) => {
+  const { app, user, internal } = await boot();
+  t.after(() => app.close());
+
+  await t.test('la razza si sceglie una volta sola e vale per tutte le creature', async () => {
+    const u = await user('Razza');
+    await u.post('/v1/creatures/save', { blueprint: bp() });
+    assert.equal((await u.get('/v1/profile')).profile.path, '');
+    assert.equal((await u.post('/v1/path', { path: 'drago' })).error, 'ERR_ITEM');
+    const r = await u.post('/v1/path', { path: 'carn' });
+    assert.equal(r.profile.path, 'carn');
+    assert.ok(r.profile.creatures.every((c) => c.blueprint.diet === 'carn'));
+    assert.equal((await u.post('/v1/path', { path: 'herb' })).error, 'ERR_PATH_CHOSEN');
+    const again = await u.post('/v1/creatures/save', { blueprint: { ...bp(), diet: 'herb', id: r.profile.creatures[0].id } });
+    assert.ok((again.profile ?? (await u.get('/v1/profile')).profile).creatures.every((c) => c.blueprint.diet === 'carn'));
+  });
+
+  await t.test('i potenziamenti costano sempre di più e non superano mai il livello', async () => {
+    const u = await user('Forte');
+    app.eco.record(u.id, 100_000_000, 'test', 'x', 'dono:' + u.id);
+    const before = (await u.get('/v1/profile')).profile.dna;
+    const one = await u.post('/v1/upgrades/buy', { track: 'attack' });
+    assert.equal(one.profile.upgrades.attack, 1);
+    assert.equal(one.profile.dna, before - upgradeCost(1));
+    assert.equal((await u.post('/v1/upgrades/buy', { track: 'attack' })).error, 'ERR_UPGRADE_LEVEL');
+    for (const bad of [{ track: 'soldi' }, { track: 'health', n: -3 }, { track: 'health', n: 1.5 }, { track: 'health', n: 1e9 }, { track: ['attack'] }]) assert.ok((await u.post('/v1/upgrades/buy', bad)).error);
+    app.db.run('UPDATE accounts SET xp = 60000 WHERE id = ?', u.id);
+    const many = await u.post('/v1/upgrades/buy', { track: 'attack', n: 4 });
+    assert.equal(many.profile.upgrades.attack, 5);
+    assert.equal(many.profile.dna, one.profile.dna - [2, 3, 4, 5].reduce((s, i) => s + upgradeCost(i), 0));
+    app.db.run('UPDATE accounts SET dna = 3 WHERE id = ?', u.id);
+    assert.equal((await u.post('/v1/upgrades/buy', { track: 'health' })).error, 'ERR_DNA');
+    assert.equal((await u.get('/v1/profile')).profile.upgrades.health, undefined);
+    await u.post('/v1/creatures/save', { blueprint: bp() });
+    const info = await internal('/internal/creature', { account: u.id, creature: (await u.get('/v1/profile')).profile.creatures[0]?.id });
+    assert.equal(info.upgrades.attack, 5);
   });
 });
 

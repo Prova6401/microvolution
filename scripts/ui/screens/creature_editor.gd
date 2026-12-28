@@ -72,7 +72,7 @@ func _ready() -> void:
 		source = draft.bp
 		base = draft.baseline
 	if source.is_empty():
-		source = Blueprint.default_creature(AccountManager.profile.get("name", "Primordia"))
+		source = Blueprint.default_creature(AccountManager.profile.get("name", "Primordia"), AccountManager.path())
 	morph = int(args.get("morph", -1))
 	if morph >= 0:
 		source = _successor(Blueprint.sanitize(source))
@@ -869,7 +869,7 @@ func _item_card(item: String, title: String, preview: Control, on: bool, action:
 func _pattern_page() -> void:
 	var box := _page_box()
 	for id: String in Catalog.patterns:
-		box.add_child(_item_card("pattern:" + id, "PATTERN_" + id.to_upper(), PartThumb.skin(model.bp, id, Blueprint.MATERIALS[model.era()]), model.bp.pattern.id == id, func() -> void: model.set_look("pattern", "id", id)))
+		box.add_child(_item_card("pattern:" + id, "PATTERN_" + id.to_upper(), PartThumb.skin(model.bp, id, Blueprint.MATERIALS[model.era()]), model.bp.pattern.id == id, func() -> void: model.wear(id)))
 	_tune_button()
 
 
@@ -894,9 +894,10 @@ func _diet_page() -> void:
 		box = _page_box()
 	else:
 		_content.add_child(UI.scroll(box))
+	# La razza è dell'account: qui si legge soltanto.
+	var race := str(model.bp.diet)
 	box.add_child(UI.label("ED_DIET", "small", UI.MUTED))
-	for id: String in ["herb", "omni", "carn"]:
-		box.add_child(_bio_card("DIET_" + id.to_upper(), "", model.bp.diet == id, func() -> void: model.set_bio("diet", id)))
+	box.add_child(UI.hbox(UI.S3, [UI.icon("path_" + race, 30, Onboarding.PATH_COLORS[race]), UI.expand(UI.vbox(2, [UI.label("DIET_" + race.to_upper(), "body"), UI.label("DIET_%s_D" % race.to_upper(), "caption", UI.MUTED, true)]))]))
 	box.add_child(UI.label("ED_SPEC", "small", UI.MUTED))
 	for id: String in Catalog.balance.specializations:
 		box.add_child(_bio_card("SPEC_" + id.to_upper(), "spec:" + id, model.bp.spec == id, func() -> void: model.set_bio("spec", id)))

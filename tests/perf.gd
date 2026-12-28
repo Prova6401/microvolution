@@ -25,6 +25,7 @@ func _ready() -> void:
 	if profiles.is_empty():
 		profiles = ["low", "medium", "high", "ultra"]
 	AccountManager.create_local("Perf")
+	AccountManager.choose_path("omni")
 	AccountManager.save_creature(Blueprint.default_creature("Perf"), true)
 	if stage > 0:
 		print("corpo: ", await TestKit.veteran(stage))

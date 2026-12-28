@@ -6,6 +6,8 @@ var client: GameClient
 var layer: CreatureLayer
 var to_screen: Callable
 var guides: Array[Dictionary] = []      ## {p, icon, color, text, always} indicatori di direzione
+var sight := INF                        ## raggio del campo visivo in pixel: ciò che è oltre resta nascosto
+var feel := INF                         ## fin dove si avverte una presenza nel buio
 var giants: DistantGiants               ## sagome sullo sfondo: chi è un giocatore vero porta il nome
 var _floats: Array[Dictionary] = []
 var _clock := 0.0
@@ -85,6 +87,8 @@ func _giant_names() -> void:
 		if g.name == "" or not g.view.visible:
 			continue
 		var at: Vector2 = giants.position + g.pos * giants.scale.x + Vector2(0, g.share * size.x * 0.16 + 14.0)
+		if not _in_sight(at, 0.0):
+			continue
 		var w := font.get_string_size(g.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_circle(at + Vector2(-w * 0.5 - 11.0, -5.0), 4.0, Color(UI.HUMAN, 0.6))
 		draw_string(font, at - Vector2(w * 0.5, 0), g.name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(UI.TEXT, 0.5))
@@ -96,10 +100,21 @@ func _auras() -> void:
 	for id: int in layer.bodies:
 		var b: CreatureLayer.Body = layer.bodies[id]
 		var bits := b.entity.boosts
-		if bits == 0 or not b.on_screen or b.entity.health <= 0.0:
+		if (bits == 0 and id != client.my_id) or not b.on_screen or b.entity.health <= 0.0:
 			continue
 		var c: Vector2 = to_screen.call(b.entity.pos)
 		var r := maxf(b.radius * zoom, 9.0)
+		if not _in_sight(c, r):
+			continue
+		var load := client.charge() if id == client.my_id else (1.0 if bits & SimCreature.SIGN_CHARGE else 0.0)
+		if load > 0.15:      # colpo potente in arrivo: si vede da fuori, e chi è attento fa in tempo a scansarsi
+			for i in 2:
+				draw_arc(c, r * lerpf(2.3, 1.25, fmod(_clock * 2.2 + i * 0.5, 1.0)), 0, TAU, 40, Color(UI.WARN, 0.5 * load * fmod(_clock * 2.2 + i * 0.5, 1.0)), 2.5, true)
+			draw_arc(c, r * 1.25, b.entity.angle - PI * load, b.entity.angle + PI * load, 40, Color(UI.WARN if load < 0.98 else Color.WHITE, 0.85), 3.0, true)
+		if bits & SimCreature.SIGN_WOUND:
+			for i in 3:
+				var u := fmod(_clock * 1.1 + i / 3.0, 1.0)
+				draw_circle(c + Vector2(sin(i * 2.6) * r * 0.6, r * (0.5 + u)), 3.2 * (1.0 - u * 0.6), Color(Color("ff6a5c"), 0.8 * (1.0 - u)), true, -1.0, true)
 		if bits & 1:
 			var tint := BoostRow.color("magnet")
 			for i in 3:
@@ -135,6 +150,28 @@ func _spark(p: Vector2, r: float, color: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(k, -k), p + Vector2(r, 0), p + Vector2(k, k), p + Vector2(0, r), p + Vector2(-k, k), p + Vector2(-r, 0), p + Vector2(-k, -k)]), color)
 
 
+## Una creatura è nel campo visivo? Il bordo del corpo basta.
+func _in_sight(p: Vector2, r: float) -> bool:
+	return sight == INF or p.distance_to(to_screen.call(client.render_pos)) - r < sight
+
+
+## Presenza avvertita ma non vista (antenne, linea laterale, sonar): un'onda nel buio, senza dire che cos'è.
+func _presence(at: Vector2, r: float, big: bool) -> void:
+	var u := fmod(_clock * 0.8 + at.x * 0.003, 1.0)
+	var tint := UI.bad() if big else UI.ACCENT
+	draw_arc(at, clampf(r, 8.0, 46.0) * lerpf(0.5, 1.5, u), 0, TAU, 30, Color(tint, 0.55 * sin(u * PI)), 2.0, true)
+	draw_circle(at, 3.0, Color(tint, 0.5), true, -1.0, true)
+
+
+func _figure(font: Font, at: Vector2, icon_name: String, text: String, fs: int, color: Color, a: float) -> float:
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var s := fs * 0.95
+	draw_texture_rect(UI.icon_texture(icon_name), Rect2(at + Vector2(0, -s * 0.88), Vector2(s, s)), false, Color(color, a))
+	draw_string_outline(font, at + Vector2(s + 1.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0.05, 0.08, 0.7 * a))
+	draw_string(font, at + Vector2(s + 1.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(UI.TEXT, a))
+	return s + 1.0 + w
+
+
 func _bar(c: Color) -> StyleBoxFlat:
 	_pill.bg_color = c
 	return _pill
@@ -155,17 +192,31 @@ func _names() -> void:
 		if a < 0.03:
 			continue
 		var r := b.radius * zoom
-		var at: Vector2 = to_screen.call(e.pos) - Vector2(0, r * 1.35 + 12.0)
+		var spot: Vector2 = to_screen.call(e.pos)
+		if not mine and not e.mate and not _in_sight(spot, r):
+			if spot.distance_to(to_screen.call(client.render_pos)) - r < feel:
+				_presence(spot, r, b.mass > client.my_mass * 1.3)
+			continue
+		var at := spot - Vector2(0, r * 1.35 + 12.0)
 		var tag: bool = show_names and not mine and e.kind != SimCreature.Kind.FAUNA
 		if e.mate:
 			draw_arc(to_screen.call(e.pos), r * 1.5, 0, TAU, 40, Color(UI.ACCENT, 0.32 * a), 2.0, true)
 		if e.kind == SimCreature.Kind.BOSS:
 			tag = true
-		if e.health < 0.97:
-			var w := clampf(r * 2.0, 40.0, 130.0)
+		# Vita e attacco in numeri, accanto alla barra. Le prede minuscole restano pulite finché non sono ferite.
+		if e.health < 0.97 or (not mine and e.stats and (e.kind != SimCreature.Kind.FAUNA or b.mass > client.my_mass * 0.12)):
+			var w := clampf(r * 2.0, 46.0, 130.0)
+			if e.stats:
+				var hp := Progression.short(ceilf(e.health * e.stats.max_health(b.mass)))
+				var hit := Progression.short(e.stats.attack_power(b.mass))
+				var bold := UI.font("bold")
+				var both := bold.get_string_size(hp + hit, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + fs * 1.9 + 10.0
+				var x := at.x - both * 0.5
+				x += _figure(bold, Vector2(x, at.y - 7.0), "heart", hp, fs, UI.good(), 0.95 * a) + 8.0
+				_figure(bold, Vector2(x, at.y - 7.0), "at_" + e.stats.styles[0], hit, fs, UI.WARN, 0.95 * a)
 			draw_style_box(_bar(Color(0, 0.05, 0.08, 0.6 * a)), Rect2(at.x - w * 0.5 - 1.5, at.y - 4.5, w + 3.0, 8))
 			draw_style_box(_bar(Color(UI.good() if e.health > 0.35 else UI.bad(), 0.95 * a)), Rect2(at.x - w * 0.5, at.y - 3, maxf(w * e.health, 5.0), 5))
-			at.y -= 11.0
+			at.y -= 11.0 + (fs + 2.0 if e.stats else 0.0)
 		if tag:
 			var c := UI.TEXT
 			if e.mate:

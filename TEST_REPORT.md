@@ -1,6 +1,34 @@
 # Rapporto delle prove
 
-Versione 0.6.1, 27/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito. **Nessuna prova della 0.6.1 su un telefono vero.**
+Versione 0.7.0, 28/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito. **Nessuna prova della 0.7.0 su un telefono, un iPhone o un Mac veri.**
+
+## 0.7.0
+| Prova | Esito |
+|---|---|
+| Prove unitarie (4 gruppi) | 3.188 verifiche, 0 fallite. Nuove: razza scelta una volta, potenziamenti e limite del livello, rapporti tra le razze, colpo semplice e potente, pressioni veloci, campo visivo, grandezze |
+| Regole in Godot e nel backend (`parity`) | 1.476 confronti, 0 differenze |
+| Backend, sicurezza, punto di appoggio, rete di base | passati |
+| Primo avvio con clic veri: scelta della razza, editor, tutorial fino alla crescita (`first_run`) | dopo le correzioni passa; prima falliva 3 volte su 5 per i due difetti descritti sotto |
+| Partita, tocco, negozio, uscita, dalla goccia all'oceano, chiusura | passati |
+| Account, partita aperta, amici, lista amici, amicizia e party in partita, amici in mondi diversi, reti che rifiutano il collegamento, server dedicato | 9 gruppi su 9, con i servizi locali |
+| Fotogrammi nella barriera, qualità alta | 227 al secondo, p99 5,6 ms |
+| Passo di simulazione | 2,6 ms nella goccia, 3,8 nell'oceano; picco 16 ms |
+
+Per una modifica fatta dopo quelle prove (il conteggio delle pressioni veloci spostato in una funzione, con lo stesso comportamento) sono state ripetute le prove unitarie, non quelle in rete già avviate.
+
+**Vita e attacco** (`tests/duel.tscn`): secondi per abbattere un avversario premendo di continuo, senza che si difenda.
+
+| Mondo | Vita | Attacco (carnivoro) | Pari taglia | Sei volte più grande | Con potenziamenti al grado 30: vita, attacco |
+|---|---|---|---|---|---|
+| Goccia | 16 | 3,7 (7,3) | 3,4 (1,3) | 10,3 (4,8) | 55, 12 (25) |
+| Acque basse | 93 | 25 (50) | 2,6 (2,0) | 8,6 (5,1) | 317, 86 (172) |
+| Costa | 265 | 67 (134) | 6,0 (3,1) | 16,1 (6,7) | 902, 227 (454) |
+| Barriera | 617 | 102 (204) | 8,2 (3,7) | 19,5 (9,0) | 2.097, 346 (693) |
+| Oceano | 1.018 | 184 (367) | 8,5 (4,5) | 21,2 (11,3) | 3.463, 624 (1.248) |
+
+**Crescita delle razze** (`tests/growth.tscn`, giocatore automatico, primo mondo, 10 minuti, due mari diversi): erbivoro 497 e 487 punti, onnivoro 472 e 413, carnivoro 370 e 316. L'erbivoro arriva a 300 in 6 minuti, l'onnivoro in 8 o 9, il carnivoro in 8 o 10. Il rapporto ×2, ×1, ×0,5 vale per ogni boccone; nel tempo le distanze si accorciano, perché chi è più grande consuma di più e il carnivoro caccia meglio. Nella costa, in 5 minuti e in due mari, partendo da 2.500: erbivoro 4.192 e 5.141, onnivoro 4.938 e 3.447, carnivoro 3.222 e 3.486. In un mare l'onnivoro ha superato l'erbivoro. Sono poche partite, e il giocatore automatico non è una persona.
+
+**Difetti trovati e corretti.** Il tutorial non contava una preda ingoiata o abbattuta al primo colpo. Premendo l'attacco molto in fretta, i colpi dopo il primo si fondevano in una pressione lunga e la creatura smetteva di colpire: un colpo in 14 secondi. Ora 13 colpi nella stessa prova; prova permanente `fast_taps`.
 
 ## 0.6.1
 **Batteria completa (`python tests/run_all.py`):** 25 gruppi su 26 in 583 s. Il gruppo mancante, `first_run`, è fallito perché nel tutorial il cibo raro faceva durare troppo i primi sei bocconi. Ora il mare del tutorial è più ricco e la prova passa 3 volte su 3; dopo questa modifica sono stati ripetuti i gruppi senza finestra: 9 su 10 al primo giro. Il decimo aveva un errore nel conteggio della prova `leave_host`, non nel gioco: corretto, è passata 20 volte su 20.

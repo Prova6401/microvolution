@@ -158,6 +158,85 @@ vec3 rainbow(float x) {
 	return 0.5 + 0.5 * cos(6.2832 * (x + vec3(0.0, 0.33, 0.67)));
 }
 
+float band(float x, float a, float b, float w) {
+	return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x));
+}
+
+// Skin: colori propri sul dorso, senza toccare la tavolozza. t: dalla testa alla coda, s: da un fianco all'altro (-1..1).
+vec3 livery(vec2 rest, float t, float s) {
+	float a = body_len / max(body_w, 1.0);
+	vec2 p = vec2((t - 0.5) * a, s);              // stesse proporzioni in lungo e in largo
+	const vec3 white = vec3(0.97, 0.98, 1.0);
+	float e = 0.012;
+	if (pattern_id == 18) return mix(mix(vec3(0.0, 0.57, 0.27), white, smoothstep(0.345 - e, 0.345 + e, t)), vec3(0.81, 0.13, 0.2), smoothstep(0.655 - e, 0.655 + e, t));
+	if (pattern_id == 19) {
+		vec3 c = mix(vec3(0.75, 0.1, 0.19), white, smoothstep(-0.12, 0.12, sin((s + 1.0) * 6.5 * 3.14159)));
+		float canton = (1.0 - smoothstep(0.42 - e, 0.42 + e, t)) * (1.0 - smoothstep(0.06, 0.1, s));
+		vec2 g = vec2(t * a * 4.2, (s + 1.0) * 4.2);
+		g.x += step(1.0, mod(g.y, 2.0)) * 0.5;
+		vec2 f = fract(g) - 0.5;
+		float star = 1.0 - smoothstep(0.2, 0.27, length(f) * (1.0 + 0.32 * cos(atan(f.y, f.x) * 5.0)));
+		return mix(c, mix(vec3(0.09, 0.17, 0.42), white, star), canton);
+	}
+	if (pattern_id == 20) return mix(mix(vec3(0.0, 0.2, 0.62), white, smoothstep(0.345 - e, 0.345 + e, t)), vec3(0.9, 0.16, 0.2), smoothstep(0.655 - e, 0.655 + e, t));
+	if (pattern_id == 21) return mix(mix(vec3(0.05), vec3(0.86, 0.05, 0.05), smoothstep(-0.36, -0.3, s)), vec3(1.0, 0.8, 0.05), smoothstep(0.3, 0.36, s));
+	if (pattern_id == 22) return mix(vec3(0.76, 0.06, 0.13), vec3(1.0, 0.78, 0.08), band(s, -0.5, 0.5, 0.03));
+	if (pattern_id == 23) return mix(vec3(0.8, 0.03, 0.18), white, smoothstep(0.52, 0.56, length(p)));
+	if (pattern_id == 24) {
+		vec3 c = mix(vec3(1.0, 0.85, 0.0), vec3(0.0, 0.55, 0.24), smoothstep(0.96, 1.0, abs(p.x) / (a * 0.4) + abs(p.y) / 0.82));
+		float r = length(p);
+		c = mix(vec3(0.0, 0.15, 0.45), c, smoothstep(0.4, 0.43, r));
+		return mix(c, white, (1.0 - smoothstep(0.04, 0.07, abs(length(p - vec2(0.12, 0.95)) - 0.98))) * (1.0 - smoothstep(0.38, 0.4, r)));
+	}
+	if (pattern_id == 25) {
+		float k = a * 0.5;
+		float d1 = abs(p.x / k - p.y) * 0.7;
+		float d2 = abs(p.x / k + p.y) * 0.7;
+		float d = min(d1, d2);
+		vec3 c = mix(vec3(0.0, 0.14, 0.41), white, 1.0 - smoothstep(0.17, 0.2, d));
+		c = mix(c, vec3(0.78, 0.06, 0.18), 1.0 - smoothstep(0.06, 0.08, d));
+		float q = min(abs(p.x), abs(p.y));
+		c = mix(c, white, 1.0 - smoothstep(0.3, 0.33, q));
+		return mix(c, vec3(0.78, 0.06, 0.18), 1.0 - smoothstep(0.17, 0.2, q));
+	}
+	if (pattern_id == 26) {
+		vec2 g = rest / 15.0 + 3.0;
+		g.x += step(1.0, mod(g.y, 2.0)) * 0.5;
+		float id = hash(floor(g) + 3.0);
+		vec3 dot_c = id < 0.25 ? vec3(0.95, 0.18, 0.25) : (id < 0.5 ? vec3(0.15, 0.55, 0.98) : (id < 0.75 ? vec3(1.0, 0.78, 0.1) : vec3(0.2, 0.8, 0.4)));
+		vec3 c = mix(dot_c, white, smoothstep(0.32, 0.37, length(fract(g) - 0.5)));
+		return mix(vec3(0.95, 0.1, 0.16), c, smoothstep(0.08, 0.1, t));
+	}
+	if (pattern_id == 27) return mix(vec3(0.1, 0.08, 0.06), vec3(1.0, 0.78, 0.12), smoothstep(-0.2, 0.2, sin(t * 24.0 + 0.6)));
+	if (pattern_id == 28) {
+		float w = sin(p.x * 9.0 + (noise(rest / 9.0) - 0.5) * 5.0 + abs(s) * 1.5);
+		vec3 c = mix(vec3(1.0, 0.56, 0.14), vec3(1.0, 0.93, 0.82), smoothstep(0.55, 0.95, abs(s)));
+		return mix(c, vec3(0.09, 0.05, 0.03), smoothstep(0.45, 0.7, w) * smoothstep(0.05, 0.3, abs(s) + 0.12));
+	}
+	if (pattern_id == 29) {
+		vec3 c = mix(vec3(0.96, 0.24, 0.32), vec3(0.86, 1.0, 0.76), smoothstep(0.66, 0.7, abs(s)));
+		c = mix(c, vec3(0.1, 0.48, 0.2), smoothstep(0.76, 0.8, abs(s)));
+		vec2 g = rest / 12.0;
+		g.x += step(1.0, mod(g.y, 2.0)) * 0.5;
+		return mix(vec3(0.1, 0.05, 0.05), c, max(smoothstep(0.13, 0.17, length((fract(g) - 0.5) * vec2(0.7, 1.3))), smoothstep(0.52, 0.56, abs(s))));
+	}
+	if (pattern_id == 30) return rainbow(s * 0.42 + 0.05 * sin(p.x * 4.0 + clock)) * 0.92 + 0.08;
+	if (pattern_id == 31) {
+		float sheen = pow(0.5 + 0.5 * sin(p.x * 5.0 + s * 2.4 + clock * 0.9 + noise(rest / 14.0) * 3.0), 3.0);
+		return mix(vec3(0.72, 0.44, 0.07), vec3(1.0, 0.92, 0.55), sheen);
+	}
+	if (pattern_id == 32) {
+		float neb = fbm(rest / 17.0 + vec2(clock * 0.04, 0.0));
+		vec3 c = mix(vec3(0.03, 0.02, 0.12), vec3(0.5, 0.18, 0.82), smoothstep(0.35, 0.75, neb));
+		c = mix(c, vec3(0.1, 0.62, 0.9), smoothstep(0.55, 0.85, fbm(rest / 13.0 + 31.0)) * 0.6);
+		vec3 st = cells(rest / 6.5);
+		return c + (1.0 - smoothstep(0.03, 0.12, st.x)) * step(0.35, st.z) * (0.6 + 0.4 * sin(clock * 3.0 + st.z * 40.0));
+	}
+	vec3 cr = cells(rest / 11.0);
+	float hot = 1.0 - smoothstep(0.03, 0.16, cr.y);
+	return mix(vec3(0.11, 0.06, 0.055) * (0.8 + 0.6 * cr.z), mix(vec3(1.0, 0.25, 0.03), vec3(1.0, 0.85, 0.3), hot * (0.6 + 0.4 * sin(clock * 1.6 + cr.z * 9.0))), hot);
+}
+
 void fragment() {
 	int k = int(v_kind + 0.5);
 	vec2 light = turn(vec2(-0.45, -0.75), -rot);
@@ -183,7 +262,8 @@ void fragment() {
 		vec3 n = vec3(n2, sqrt(max(1.0 - r * r, 0.0)));
 		float g = mat_a.x < 0.5 ? 0.0 : (mat_a.x < 1.5 ? smoothstep(0.1, 0.95, t) : r * r);
 		col = mix(col_p.rgb, col_s.rgb, g * mat_a.y);
-		float m = pattern(v_rest, t, s);
+		bool dressed = pattern_id >= 18;
+		float m = dressed ? 0.0 : pattern(v_rest, t, s);
 		col = mix(col, col_t.rgb, m);
 		// Interno cellulare: nucleo, vacuoli e citoplasma in movimento lento.
 		float inner = 1.0 - smoothstep(0.45, 0.95, r);
@@ -233,11 +313,12 @@ void fragment() {
 			// Testa più liscia e compatta del tronco.
 			if (abs(mat_b.w - 2.0) > 0.5) col = mix(col, mix(col, col_p.rgb, 0.4), 1.0 - trunk);
 		}
+		if (dressed) col = mix(col, livery(v_rest, t, s), 0.94);
 		float diff = clamp(dot(n, normalize(vec3(light, 0.75))), 0.0, 1.0);
 		col *= 0.62 + 0.55 * diff;
 		// Membrana: bordo luminoso con sottile linea scura interna.
 		float rim = smoothstep(0.74, 0.93, r);
-		col = mix(col, mix(col_p.rgb, vec3(1.0), 0.42) * (0.75 + 0.4 * diff), rim * (mat_b.w > 0.5 ? 0.3 : 0.62));
+		col = mix(col, mix(col_p.rgb, vec3(1.0), 0.42) * (0.75 + 0.4 * diff), rim * (dressed ? 0.22 : (mat_b.w > 0.5 ? 0.3 : 0.62)));
 		col *= 1.0 - 0.18 * smoothstep(0.62, 0.74, r) * (1.0 - rim);
 		float iri = mat_a.w;
 		col = mix(col, col * 0.55 + rainbow(r * 0.9 + diff * 0.6 + t * 0.8 + clock * 0.03) * 0.6, iri * (0.25 + 0.6 * r) * 0.75);
@@ -245,7 +326,7 @@ void fragment() {
 		col += vec3(0.9, 1.0, 1.0) * spec * mat_b.x * 0.75;
 		emit = mat_b.y * (0.25 * rim + 0.75 * m) * (0.75 + 0.25 * sin(clock * 1.9 - t * 5.0));
 		col = mix(col, col_glow.rgb, emit * 0.45);
-		alpha = mix(mat_a.z * 0.9, 1.0, max(rim, m * 0.5)) * (1.0 - smoothstep(1.0 - fw * 1.5, 1.0, r));
+		alpha = mix(mat_a.z * 0.9, 1.0, max(rim, dressed ? 0.95 : m * 0.5)) * (1.0 - smoothstep(1.0 - fw * 1.5, 1.0, r));
 	} else if (k == 2 || k == 11) {
 		float u = UV.x;
 		float shade = sqrt(max(1.0 - u * u, 0.0));

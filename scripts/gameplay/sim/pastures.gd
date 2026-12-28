@@ -42,6 +42,10 @@ func tick() -> void:
 	for i in mini(3, _due.size()):
 		open_next()
 	_regrow()
+	if _sim.tick_count % int(Catalog.num("world/browse_ticks")) == 0:
+		for c: SimCreature in _sim._people:
+			if c.alive and float(c.stats.diet.meat) < 0.3:
+				_sprout(c)
 
 
 ## Quali appezzamenti servono adesso. Quelli lontani da tutti si chiudono ricordando quanto cibo restava.
@@ -221,6 +225,31 @@ func welcome(c: SimCreature) -> void:
 			break
 	for i in (9 - near) if type != "" else 0:
 		_drop(c.pos() + Vector2.from_angle(i / 3 * 2.1 + _sim.rng.randf() * 0.5) * _sim.rng.randf_range(150.0, 430.0) * view, type)
+
+
+## Chi mangia solo piante non ha prede: attorno a lui le piante ricrescono in fretta, sempre oltre ciò che vede.
+func _sprout(c: SimCreature) -> void:
+	if _density <= 0.0:
+		return
+	var sight := _sim.world.view_half(c.mass) * minf(c.stats.field(), 1.0)
+	var near := 0
+	for id in _sim.foods.ids_near(c.pos(), sight * 1.7):
+		if SimWorld.food_efficiency(c, Catalog.foods[Catalog.food_ids[_sim.foods.type[id]]].kind) >= 0.6:
+			near += 1
+			if near >= int(Catalog.num("world/browse_near")):
+				return
+	var ahead := c.motion.vel.angle() if c.motion.vel.length() > 20.0 else _sim.rng.randf() * TAU
+	var p := c.pos() + Vector2.from_angle(ahead + _sim.rng.randfn() * 0.8) * sight * _sim.rng.randf_range(1.15, 1.6)
+	if not _sim.world.within(p, 200.0) or not _sim.world.is_open(p, 20.0):
+		return
+	var type := ""
+	for biome: String in [_sim.world.biome_at(p), str(_sim.rules.main)] + _sim.world.regions():
+		var kinds: Array = Catalog.biomes[biome].food.keys().filter(func(id: String) -> bool: return Catalog.foods[id].kind == "plant")
+		if not kinds.is_empty():
+			type = kinds[_sim.rng.randi() % kinds.size()]
+			break
+	for i in _sim.rng.randi_range(2, 4) if type != "" else 0:
+		_drop(p + Vector2(_sim.rng.randfn(), _sim.rng.randfn()) * 58.0 * _sim.world.view, type)
 
 
 ## Un appezzamento per volta: se manca qualcosa rispunta una chiazza, dove nessuno la vede nascere.

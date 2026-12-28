@@ -2,7 +2,7 @@ class_name Protocol
 extends RefCounted
 ## Formato dei messaggi. Binario per i flussi ad alta frequenza, JSON per i messaggi rari.
 
-const VERSION := 7
+const VERSION := 8
 
 # client -> server
 const HELLO := 1

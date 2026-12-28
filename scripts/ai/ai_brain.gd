@@ -120,7 +120,7 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 			continue
 		var near := 1.0 - d / maxf(sight, 1.0)
 		var ratio := o.mass / c.mass
-		if ratio > 1.12 and (o.stats.diet.meat > 0.3 or o.stats.damage > 0.95) and sim.time >= o.protect_until:
+		if ratio > 1.12 and (o.stats.diet.meat > 0.3 or (o.brain == null and o.stats.damage > 1.5)) and sim.time >= o.protect_until:
 			var danger := minf((ratio - 0.9) * 0.9, 1.4) * near * (1.3 if o.brain and o.brain.target_id == c.id else 1.0)
 			if danger > threat:
 				threat = danger
@@ -271,6 +271,8 @@ func _steer(sim: SimWorld, c: SimCreature, dt: float) -> void:
 	var want := Vector2.ZERO
 	var throttle := 0.75
 	var sprint := false
+	if goal != Goal.HUNT:
+		c.charge_from = -1.0
 	match goal:
 		Goal.FLEE:
 			var foe: SimCreature = sim.creatures.get(target_id)
@@ -295,8 +297,20 @@ func _steer(sim: SimWorld, c: SimCreature, dt: float) -> void:
 				throttle = 1.0
 				sprint = d < 330.0 * sim.world.view + c.radius() and c.energy > 30.0
 				var reach := c.radius() * 1.7 + prey.radius()
-				if d < reach and absf(angle_difference(want.angle(), c.motion.angle)) < 0.6:
-					sim.try_attack(c)
+				var ahead := absf(angle_difference(want.angle(), c.motion.angle)) < 0.6
+				if c.charge_from >= 0.0:
+					# Un colpo potente si vede arrivare: prima si carica, poi parte.
+					var held := sim.time - c.charge_from
+					if held > 0.75 and d < reach * 1.5 and ahead:
+						Strikes.launch(sim, c, Strikes.charge(held))
+						c.charge_from = -1.0
+					elif held > 1.8:
+						c.charge_from = -1.0
+				elif d < reach and ahead and sim.time >= float(c.cooldowns.get("bite", 0.0)):
+					if c.energy > 30.0 and prey.mass * 3.0 > c.mass and sim.rng.randf() < (0.35 if mode == Mode.BOSS else 0.2 * skill):
+						c.charge_from = sim.time
+					else:
+						sim.try_attack(c)
 			else:
 				_next_think = sim.time
 				goal = Goal.EXPLORE

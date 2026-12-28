@@ -15,6 +15,7 @@ static func compute(d: Dictionary, shape: BodyShape = null) -> CreatureStats:
 	var mouth_diet := {"plant": 0.0, "meat": 0.0, "detritus": 0.0, "mineral": 0.0}
 	var mouth_damage := 0.0
 	var has_mouth := false
+	var hits := {}                       # tipo di attacco -> danno che porta
 
 	for inst in Blueprint.expand(d):
 		var def := inst.def
@@ -38,17 +39,16 @@ static func compute(d: Dictionary, shape: BodyShape = null) -> CreatureStats:
 				sector_def[k] += def_v * share
 				sector_ref[k] += ref_v * share
 		var dmg := float(def.stats.get("damage", 0.0)) * inst.power
+		if def.hit != "" or def.category == "mouth":
+			var kind := def.hit if def.hit != "" else "bite"
+			hits[kind] = float(hits.get(kind, 0.0)) + maxf(dmg, 0.01)
+		mouth_damage += dmg
 		if def.category == "mouth":
 			has_mouth = true
-			mouth_damage += dmg
 			st.mouth_offset = pos
 			st.drain = maxf(st.drain, def.drain)
 			for food: String in def.diet:
 				mouth_diet[food] = maxf(float(mouth_diet.get(food, 0.0)), float(def.diet[food]))
-		elif def.weapon > 0.0:
-			st.weapons.append({"pos": pos, "dir": dir, "dmg": dmg * def.weapon, "reach": def.p("len", 30.0) * inst.scale * inst.len})
-		elif dmg > 0.0:
-			mouth_damage += dmg * 0.5
 		if def.ability != "" and not st.abilities.has(def.ability) and st.abilities.size() < 3:
 			st.abilities.append(def.ability)
 
@@ -73,7 +73,12 @@ static func compute(d: Dictionary, shape: BodyShape = null) -> CreatureStats:
 	st.health = (1.0 + _curve(raw, "health")) * lerpf(1.14, 0.88, slim) * float(sp.get("health", 1.0))
 	st.energy = 1.0 + _curve(raw, "energy")
 	st.regen = 1.0 + _curve(raw, "regen")
-	st.damage = (0.35 + _soft(mouth_damage, "damage")) * float(dt.damage) * float(sp.get("damage", 1.0)) * lerpf(0.94, 1.08, front_ratio)
+	st.damage = (Catalog.num("combat/damage_base") + _soft(mouth_damage, "damage")) * float(dt.damage) * float(sp.get("damage", 1.0))
+	st.growth = float(dt.growth)
+	var kinds := hits.keys()
+	kinds.sort_custom(func(a: String, b: String) -> bool: return hits[a] > hits[b])
+	if not kinds.is_empty():
+		st.styles = PackedStringArray(kinds.slice(0, 3))
 	st.defense = _curve(raw, "defense")
 	st.reflect = _curve(raw, "reflect")
 	st.vision = 0.72 + _curve(raw, "vision")
@@ -89,7 +94,11 @@ static func compute(d: Dictionary, shape: BodyShape = null) -> CreatureStats:
 	st.complexity = Blueprint.complexity(d)
 	st.upkeep = (1.0 + float(raw.get("upkeep", 0.0)) + st.complexity * 0.004) * float(dt.upkeep) * (1.0 - metabolism)
 	for food: String in st.diet:
-		var eff := float(mouth_diet.get(food, 0.0)) * float(dt.get(food, 0.0)) * float(sp.get(food, 1.0))
+		# Il percorso decide che cosa si mangia, la bocca quanto rende: un cibo del proprio percorso nutre sempre qualcosa.
+		var path := float(dt.get(food, 0.0))
+		if food == "detritus" and float(sp.get(food, 1.0)) > 1.0:
+			path = maxf(path, 0.5)
+		var eff := maxf(float(mouth_diet.get(food, 0.0)), 0.6 if path >= 1.0 else 0.0) * path * float(sp.get(food, 1.0))
 		st.diet[food] = clampf(eff, 0.0, 2.6) if has_mouth else 0.0
 	if float(mouth_diet.mineral) == 0.0:
 		st.diet.mineral = 0.25 * float(dt.mineral)
@@ -133,8 +142,8 @@ static func summary(st: CreatureStats) -> Dictionary:
 	for v: float in st.diet.values():
 		best = maxf(best, v)
 	return {
-		"HEALTH": st.max_health(10.0) / 190.0, "SPEED": (st.speed - 0.35) / 1.2, "ACCEL": (st.accel - 0.3) / 1.4,
-		"AGILITY": (st.agility - 0.3) / 1.5, "DAMAGE": st.damage / 2.6, "DEFENSE": st.defense / 0.62,
+		"HEALTH": st.max_health(10.0) / 19.0, "SPEED": (st.speed - 0.35) / 1.2, "ACCEL": (st.accel - 0.3) / 1.4,
+		"AGILITY": (st.agility - 0.3) / 1.5, "DAMAGE": st.damage / 5.0, "DEFENSE": st.defense / 0.62,
 		"ENERGY": (st.energy - 0.5) / 1.4, "EFFICIENCY": 1.0 - clampf((st.upkeep - 0.7) / 0.9, 0.0, 1.0),
 		"FEEDING": best / 2.2, "PERCEPTION": st.perception() / 850.0, "RESIST": st.resist / 0.85,
 	}

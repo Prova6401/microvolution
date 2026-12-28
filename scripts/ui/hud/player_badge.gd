@@ -5,6 +5,11 @@ extends Control
 
 var points: Label
 var tier: Label
+var length: Label                      ## grandezza vera: dal decimo di micron ai trenta metri
+var life: Label
+var force: Label
+var _blade: TextureRect
+var _style := ""
 var health: LifeBar
 var energy: LifeBar                    ## solo senza tocco: con le dita l'energia è nella bolla dello scatto
 var extra: HBoxContainer
@@ -30,7 +35,15 @@ func _init(radius: float, width: float, p_energy: bool) -> void:
 	tier = UI.label("", "small", UI.WARN)
 	tier.add_theme_font_override("font", UI.font("bold"))
 	tier.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	for l: Label in [points, tier]:
+	length = UI.label("", "small", UI.ACCENT)
+	life = UI.label("", "small", UI.TEXT)
+	force = UI.label("", "small", UI.WARN)
+	for l: Label in [length, life, force]:
+		l.add_theme_font_override("font", UI.font("bold"))
+		l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	length.size_flags_vertical = Control.SIZE_SHRINK_END
+	_blade = UI.icon("at_bite", 16, UI.WARN)
+	for l: Label in [points, tier, length, life, force]:
 		GameHud.outline(l)
 		l.add_theme_constant_override("line_spacing", 0)
 	health = LifeBar.create(UI.good(), 15.0)
@@ -39,7 +52,11 @@ func _init(radius: float, width: float, p_energy: bool) -> void:
 	extra = UI.hbox(8)
 	extra.visible = p_energy
 	extra.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var side := UI.vbox(1, [points, tier, UI.gap(3), health, energy, extra])
+	var head := UI.hbox(8, [points, length])
+	var numbers := UI.hbox(5, [UI.icon("heart", 16, UI.good()), life, UI.gap(5), _blade, force])
+	for c: Control in [head, numbers]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var side := UI.vbox(1, [head, tier, UI.gap(3), health, numbers, energy, extra])
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side.position = Vector2(radius * 2.0 + 24.0, -4.0)
 	side.size = Vector2(width, 0)
@@ -57,6 +74,12 @@ func _process(delta: float) -> void:
 	var low := client.my_health <= 0.35
 	health.color = UI.good() if not low else UI.bad()
 	if client.my_stats:
+		var top := client.my_stats.max_health(client.my_mass)
+		life.text = "%s / %s" % [Progression.short(ceilf(client.my_health * top)), Progression.short(ceilf(top))]
+		force.text = Progression.short(client.my_stats.attack_power(client.my_mass))
+		if client.my_stats.styles[0] != _style:
+			_style = client.my_stats.styles[0]
+			_blade.texture = UI.icon_texture("at_" + _style)
 		energy.value = client.my_energy / maxf(client.my_stats.max_energy(), 1.0)
 	var mass := client.shown_mass()
 	if _count < 0.0 or UI.reduced_motion() or absf(mass - _count) < 0.6:
@@ -70,6 +93,7 @@ func _process(delta: float) -> void:
 	points.text = LocalizationManager.number(floorf(_count + 0.01))
 	var t := Progression.tier_of(mass)
 	tier.text = Progression.tier_name(t)
+	length.text = Progression.size_text(mass)
 	orb.ring = clampf(inverse_lerp(Progression.tier_min(t), Progression.tier_min(t + 1), mass), 0.0, 1.0)
 	orb.glow = 0.3 * _pop
 	orb.tint = UI.ACCENT if not low else UI.bad()

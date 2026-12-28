@@ -14,7 +14,19 @@ const PATTERN_KEYS := {"scale": [0.3, 3.0, 1.0], "density": [0.0, 1.0, 0.5], "ro
 const DIETS: PackedStringArray = ["herb", "omni", "carn"]
 
 
-static func default_creature(creature_name: String = "Primordia") -> Dictionary:
+const PATH_PALETTES := {"herb": "moss", "omni": "lagoon", "carn": "coral"}
+
+
+## La prima creatura. path: razza scelta dall'account, che decide bocca e colori di partenza.
+static func default_creature(creature_name: String = "Primordia", path: String = "") -> Dictionary:
+	var d := _first(creature_name)
+	if DIETS.has(path):
+		d = on_path(d, path)
+		d["colors"] = palette_colors(PATH_PALETTES[path])
+	return d
+
+
+static func _first(creature_name: String) -> Dictionary:
 	return sanitize({
 		"v": SCHEMA, "id": new_id(), "owner": "", "name": creature_name,
 		"body": {"nodes": [
@@ -29,6 +41,18 @@ static func default_creature(creature_name: String = "Primordia") -> Dictionary:
 		"pattern": {"id": "none"}, "material": {"id": "membrane"},
 		"diet": "herb", "spec": "none", "era": 0,
 	})
+
+
+## La stessa creatura sul percorso evolutivo scelto: cambia ciò che mangia e, se ha ancora quella di partenza, la bocca.
+static func on_path(d: Dictionary, path: String) -> Dictionary:
+	var out := d.duplicate(true)
+	if not DIETS.has(path):
+		return out
+	out["diet"] = path
+	for p: Dictionary in out.parts:
+		if p.id == "mouth_filter":
+			p.id = str(Catalog.balance.diets[path].start)
+	return out
 
 
 static func new_id() -> String:
@@ -47,6 +71,14 @@ static func palette_colors(id: String) -> Dictionary:
 	for i in COLOR_KEYS.size():
 		out[COLOR_KEYS[i]] = list[i]
 	return out
+
+
+## Mette un motivo; se è una skin mette anche i suoi colori.
+static func dress(d: Dictionary, id: String) -> void:
+	d.pattern["id"] = id
+	var skin: Array = Catalog.patterns[id].get("skin", [])
+	for i in skin.size():
+		d.colors[COLOR_KEYS[i]] = skin[i]
 
 
 ## Porta blueprint di versioni precedenti allo schema corrente.

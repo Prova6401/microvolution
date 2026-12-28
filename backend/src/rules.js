@@ -18,6 +18,18 @@ export const cosmeticLimit = (level) => Math.min(Math.trunc(P.cosmetic_slots_bas
 export const creatureSlots = (level) => Math.min(P.creature_slots_base + P.creature_slots_per_10_levels * Math.floor(level / 10), P.creature_slots_max);
 export const levelUpDna = (level) => Math.trunc(balance.economy.level_up_dna_base + balance.economy.level_up_dna_per_level * level);
 
+// Potenziamenti comprati con il DNA: gemelli di scripts/evolution/upgrades.gd.
+export const TRACKS = Object.keys(balance.upgrades.tracks);
+export const PATHS = Object.keys(balance.diets);
+export const upgradeCost = (n) => Math.round(balance.upgrades.cost_base * n * Math.pow(balance.upgrades.cost_growth, n - 1));
+export function upgradeGain(track, n) {
+  const t = balance.upgrades.tracks[track];
+  return 1 + t.k * (t.curve === 'line' ? n : Math.log(1 + n));
+}
+
+// La stessa creatura sul percorso evolutivo scelto (Blueprint.on_path).
+export const onPath = (bp, path) => ({ ...bp, diet: path, parts: bp.parts.map((p) => (p.id === 'mouth_filter' ? { ...p, id: balance.diets[path].start } : p)) });
+
 export function itemInfo(item) {
   const own = (o, k) => (Object.hasOwn(o, k) ? o[k] : null);
   if (item.startsWith('pattern:')) { const p = own(looks.patterns, item.slice(8)); return p && { cost: p.cost, level: p.lvl }; }
@@ -124,7 +136,7 @@ export function validateBlueprint(bp, owned, level) {
   if (!drive) return 'ERR_BP_DRIVE';
   for (const k of ['p', 's', 't', 'app', 'eye', 'mem', 'glow']) if (!color(bp.colors?.[k])) return 'ERR_BP_COLOR';
   if (!Object.hasOwn(looks.patterns, bp.pattern?.id ?? '') || !Object.hasOwn(looks.materials, bp.material?.id ?? '')) return 'ERR_BP_INVALID';
-  if (!['herb', 'omni', 'carn'].includes(bp.diet) || !Object.hasOwn(balance.specializations, bp.spec ?? '')) return 'ERR_BP_INVALID';
+  if (!PATHS.includes(bp.diet) || !Object.hasOwn(balance.specializations, bp.spec ?? '')) return 'ERR_BP_INVALID';
   if (misfits(bp).length) return 'ERR_BP_ERA';
   if (lacks(bp).length) return 'ERR_BP_NEEDS';
   if (requiredItems(bp).some((i) => !owned.has(i))) return 'ERR_BP_OWNED';

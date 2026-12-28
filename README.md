@@ -6,7 +6,7 @@
 
 Gioco di evoluzione acquatica di Crono Games Studio. Si costruisce una creatura pezzo per pezzo, la si fa crescere mangiando e le si cambia corpo ogni volta che l'acqua intorno non basta più: goccia, acque basse, costa, barriera, oceano. Da soli contro il computer, con chi sta giocando in quel momento o con gli amici. Gratis, in italiano e inglese.
 
-È una **beta**. Su un Mac vero non l'abbiamo mai avviata: [che cosa è stato provato e che cosa no](TEST_REPORT.md).
+La versione in lavorazione è la 0.7.0 ([novità](CHANGELOG.md)); sito e pagina di scarico sono fermi alla 0.5. È una **beta**. Su un Mac vero non l'abbiamo mai avviata: [che cosa è stato provato e che cosa no](TEST_REPORT.md).
 
 ## Installare
 | Sistema | File | Al primo avvio |

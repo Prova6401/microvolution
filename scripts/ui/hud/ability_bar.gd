@@ -68,11 +68,17 @@ static func dress(b: HudBubble, id: String, c: GameClient) -> String:
 	b.level = 1.0
 	b.glow = 0.0
 	if id == "attack":
-		b.icon = "jaws"
+		var style: String = c.my_stats.styles[0] if c.my_stats else "bite"
+		b.icon = "jaws" if style == "bite" else "at_" + style
+		b.icon_tint = Color.WHITE
 		b.tint = HudBubble.COLORS.attack
-		b.glow = 0.22
-		b.bursts = false      # si morde di continuo: niente onda a ogni colpo
-		b.level = 1.0 - clampf(c.my_cooldowns[0] / Catalog.num("combat/bite_cooldown"), 0.0, 1.0)
+		b.bursts = false
+		b.level = 1.0 - c.attack_rest()
+		var load := c.charge() if c.my_energy >= Strikes.cost(true) else 0.0      # anello: quanto è carico il colpo potente
+		b.ring = load if load > 0.12 else -1.0
+		b.glow = 0.22 + 0.7 * load
+		if c.my_energy < Strikes.cost(false):
+			b.icon_alpha = 0.4
 		return "AB_BITE"
 	var energy := c.my_energy / maxf(c.my_stats.max_energy(), 1.0) if c.my_stats else 1.0
 	if id == "sprint":

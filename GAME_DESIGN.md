@@ -1,7 +1,27 @@
 # Regole del gioco
 
 ## Ciclo
-Mangiare, crescere, combattere o fuggire, entrare in una Camera Evolutiva, modificare la creatura, ripartire. DNA, livello e taglia restano tra una partita e l'altra; morendo si perde una parte della taglia.
+Scegliere una razza, mangiare, crescere, combattere o fuggire, entrare in una Camera Evolutiva, modificare la creatura, potenziarla con il DNA, ripartire. DNA, livello e taglia restano tra una partita e l'altra; morendo si perde una parte della taglia.
+
+## Percorso evolutivo (`diets` in `data/balance.json`)
+Si sceglie una volta per account e vale per tutte le creature.
+
+| | Erbivoro | Onnivoro | Carnivoro |
+|---|---|---|---|
+| Crescita | ×2 | ×1 | ×0,5 |
+| Attacco | ×1 | ×1 | ×2, anche dopo i potenziamenti |
+| Mangia | solo piante | tutto | solo carne |
+
+L'erbivoro può uccidere un carnivoro ma non se ne nutre. In cambio le piante ricrescono in fretta attorno a lui, sempre fuori dalla sua vista (`browse_ticks`, `browse_near`).
+
+## Combattimento (`data/attacks.json`, `strikes.gd`)
+Vita e attacco crescono con la massa (`power_exponent`), con le parti e con i potenziamenti. Il tipo di attacco lo decidono bocca e armi: morso, beccata, stretta, risucchio, trafittura, taglio, frustata, scossa, veleno; ognuno ha portata, angolo, ritmo ed effetti suoi. Una pressione è un colpo. Tenendo premuto almeno 0,4 secondi il rilascio dà un colpo potente, fino a 2,6 volte il danno dopo 1,1 secondi, che costa energia. Un colpo non toglie mai più di una parte della vita di una persona (`max_hit_player`). Durata degli scontri: `tests/duel.tscn`.
+
+## Potenziamenti permanenti (`upgrades` in `data/balance.json`)
+Attacco, vita, corazza, velocità, vista, bocca, energia. Nessun tetto, tranne il livello dell'account. Attacco, vita e corazza crescono in linea retta; gli altri rallentano, perché velocità e vista infinite romperebbero il gioco.
+
+## Campo visivo (`sight` in `data/balance.json`)
+Attorno alla creatura si vede un cerchio, oltre è buio. Lo allargano occhi, sensi e potenziamento della vista. Il server manda solo ciò che sta dentro il cerchio o che i sensi percepiscono.
 
 ## Cinque mondi (`data/stages.json`)
 | | Goccia | Acque basse | Costa | Barriera | Oceano |
@@ -28,7 +48,7 @@ Chi muore rinasce nel mondo in cui era, con una parte della taglia (`keep`). Chi
 
 **Quanto si cresce.** Una persona ingoiata cede tutti i suoi punti; bot e animali solo una parte (`feed`), il cibo un'altra (`graze`). Tutto rende sempre meno man mano che ci si allontana dalla taglia di partenza del mondo (`slow`): il primo pasto conta, il centesimo quasi niente. Ogni boccone rende al massimo una piccola parte della propria massa (`meal_max`), un corpo grande consuma di più (`decay`), e il cibo mangiato impiega minuti a ricrescere. Nell'ultimo oceano non c'è un tetto. Quello che si trova cresce insieme al giocatore (`swell_exponent`) e alcuni concorrenti, sparsi per la mappa, crescono con lui (`rival_mass`), così resta sempre qualcuno alla sua altezza. Il corpo smette di ingrandirsi sullo schermo quando coprirebbe la mappa; i punti no.
 
-**Potenziamenti.** Calamita (il cibo vola verso di te), punti doppi, turbo, scudo, banchetto (cibo tutto attorno), onda (allontana chi è vicino). Si trovano nel mare e negli eventi, e li vedono tutti.
+**Bolle da raccogliere.** Calamita (il cibo vola verso di te), punti doppi, turbo, scudo, banchetto (cibo tutto attorno), onda (allontana chi è vicino). Si trovano nel mare e negli eventi, e li vedono tutti.
 
 ## Eventi e sfide (`data/events.json`)
 | Tipo | Che cosa succede |
@@ -39,11 +59,11 @@ Chi muore rinasce nel mondo in cui era, con una parte della taglia (`keep`). Chi
 
 Nascono in un punto qualunque della mappa (`per_zone`, `count`), lontani tra loro e mai sotto gli occhi di qualcuno. Aspettano qualche minuto (`wait_s`): cominciano quando un giocatore è quasi arrivato (`wake`), altrimenti svaniscono e ne nasce un altro altrove. La mappa grande mostra tutte le sfide e i guardiani; tesori e fenomeni si scoprono solo da vicino.
 
-## Livelli di crescita (massa mostrata)
-Micro 0, Piccolo 25, Sviluppato 80, Dominante 160, Larva 300, Girino 900, Protopesce 2.500, Corazzato 5.000, Pesciolino 10.000, Pesce 16.000, Pesce predatore 25.000, Pesce grande 35.000, Gigante 50.000, Titano 70.000, Leviatano 100.000, Behemoth 200.000, Colosso 500.000, Sovrano degli oceani 1 milione, Leggenda vivente 2,5, Forza della natura 5, Isola vivente 10, Continente vivente 25, Pianeta vivente 50, Divinità del mare 100 milioni.
+## Specie e grandezza
+52 specie con cinque gradi ciascuna, dal protobatterio alla creatura-oceano (`tiers` in `data/balance.json`). Accanto ai punti c'è la grandezza vera (`sizes`): 0,1 µm all'inizio, 0,5 mm all'uscita dalla goccia, 12 cm sulla costa, 1,2 m nella barriera, 25 m a 10 milioni di punti, 30 m al massimo.
 
 ## Creatura
-Corpo da 3 a 10 segmenti, fino a 48 parti (109 disponibili, ognuna adatta a certi mondi), colori, motivi, materiali. Le parti cambiano le statistiche con rendimenti decrescenti; la complessità massima cresce con il livello del giocatore. Diete: erbivora, onnivora, carnivora. Sei specializzazioni.
+Corpo da 3 a 10 segmenti, fino a 48 parti (128 disponibili, ognuna adatta a certi mondi), colori, motivi, materiali. Le parti cambiano le statistiche con rendimenti decrescenti; la complessità massima cresce con il livello del giocatore. Sei specializzazioni. Le skin (`skin` in `data/looks.json`) cambiano solo i colori.
 
 ## Cibo
 32 tipi: alghe, plancton e detriti nella goccia; larve, vermi, uova, molluschi, crostacei, piante marine, pesciolini, meduse e carne nei mondi successivi. La dieta decide quanto rende ognuno.

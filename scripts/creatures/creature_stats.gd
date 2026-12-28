@@ -11,6 +11,13 @@ var energy := 1.0
 var regen := 1.0
 var upkeep := 1.0
 var damage := 1.0
+var armor := 1.0                              ## divide ogni danno subito (potenziamento della corazza)
+var styles := PackedStringArray(["bite"])      ## tipi di attacco (data/attacks.json), dal più forte: i colpi si alternano
+var growth := 1.0                             ## quanto cresce mangiando: dipende dal percorso evolutivo
+var meal := 1.0                               ## resa del cibo (potenziamento della bocca)
+var sight := 0.0                              ## campo visivo guadagnato con i potenziamenti
+var grade := 1.0                              ## scala del mondo: attacco e vita seguono i punti mostrati
+var raised := false                           ## potenziamenti già applicati
 var defense := 0.0
 var reflect := 0.0
 var vision := 1.0
@@ -33,7 +40,6 @@ var complexity := 0
 var abilities := PackedStringArray()
 var sector_defense := PackedFloat32Array()   ## 8 settori attorno al corpo (0 = fronte)
 var sector_reflect := PackedFloat32Array()
-var weapons: Array[Dictionary] = []          ## {pos, dir, dmg, reach} in spazio corpo
 var area := 1.0
 var hit_centers := PackedVector2Array()
 var hit_radii := PackedFloat32Array()
@@ -89,9 +95,16 @@ func turn_rate(mass: float) -> float:
 	return float(m.base_turn) * agility / pow(maxf(heft(mass), 1.0) / 10.0, float(m.turn_mass_exponent))
 
 
+## Forza data dalla taglia. Vita e attacco la usano allo stesso modo: tra pari un duello dura uguale a ogni grandezza,
+## e un piccolo toglie sempre qualcosa a un gigante.
+func power(mass: float) -> float:
+	var cb: Dictionary = Catalog.balance.combat
+	return pow(maxf(mass * grade, 1.0) / float(cb.power_from), float(cb.power_exponent))
+
+
+## Vita massima, nei numeri che vede il giocatore.
 func max_health(mass: float) -> float:
-	var v: Dictionary = Catalog.balance.vitals
-	return (float(v.health_base) + float(v.health_mass) * pow(heft(mass), float(v.health_mass_exponent))) * health
+	return float(Catalog.balance.vitals.health_unit) * power(mass) * health
 
 
 func max_energy() -> float:
@@ -103,10 +116,29 @@ func upkeep_per_s(mass: float) -> float:
 	return (float(v.upkeep_base) + float(v.upkeep_mass) * pow(heft(mass), float(v.upkeep_mass_exponent))) * upkeep
 
 
+## Attacco, nei numeri che vede il giocatore: quanto toglie un colpo semplice a chi non ha difese.
 func attack_power(mass: float) -> float:
-	return damage * pow(maxf(heft(mass), 1.0) / 10.0, float(Catalog.balance.combat.damage_mass_exponent))
+	return damage * power(mass)
 
 
 func perception(light: float = 1.0) -> float:
 	var dark := clampf(1.0 - light, 0.0, 1.0)
-	return 430.0 * vision * lerpf(1.0, clampf(0.55 + dark_vision, 0.35, 1.15), dark) + 260.0 * sense
+	return 430.0 * (vision + sight) * lerpf(1.0, clampf(0.55 + dark_vision, 0.35, 1.15), dark) + 260.0 * sense
+
+
+## Campo visivo come parte di mezzo schermo: 0,4 da piccoli, oltre 1,16 non resta più buio ai bordi e la vista si allarga.
+## light: luce dell'ambiente (0..1).
+func field(light: float = 1.0) -> float:
+	var s: Dictionary = Catalog.balance.sight
+	var f := float(s.base) + float(s.vision) * (vision - 0.72) + sight
+	return clampf(f * (1.0 - float(s.dark) * clampf(1.0 - light - dark_vision, 0.0, 1.0)), float(s.min), float(s.max))
+
+
+## Quanto si allarga l'inquadratura quando la vista supera lo schermo.
+func lens() -> float:
+	return 1.0 + maxf(field() - float(Catalog.balance.sight.full), 0.0) * 0.6
+
+
+## Fin dove si avverte una presenza senza vederla (antenne, linea laterale, sonar), nella stessa misura.
+func feel() -> float:
+	return field() + float(Catalog.balance.sight.sense) * sense

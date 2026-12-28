@@ -11,6 +11,7 @@ var display := ""
 var level := 1
 var party := ""
 var blueprint: Dictionary = {}
+var upgrades := {}               ## gradi comprati con il DNA
 var creature: SimCreature
 var stage := 0               ## mondo in cui si trova: 0 goccia, 1 acque basse, 2 mare
 var morph := -1              ## stadio verso cui sta cambiando: attende il nuovo corpo (-1 = nessuno)

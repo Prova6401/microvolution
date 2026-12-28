@@ -1,6 +1,6 @@
 keys,it,en
-AB_BITE,Morso,Bite
-AB_BITE_D,Attacco ravvicinato con la bocca.,Close attack with the mouth.
+AB_BITE,Attacco,Attack
+AB_BITE_D,Premi per colpire. Tieni premuto e rilascia per un colpo potente.,Press to strike. Hold and release for a powerful blow.
 AB_CLOUD,Nube,Cloud
 AB_CLOUD_D,Rilascia una nube che rallenta gli inseguitori.,Releases a cloud that slows pursuers.
 AB_FORTIFY,Corazza,Fortify
@@ -116,6 +116,7 @@ BACK,Indietro,Back
 BACKEND_URL,Indirizzo del servizio online (invio per salvare),Online service address (Enter to save)
 BACK_EDITOR,Torna all'editor,Back to editor
 BANNER_EVOLVED,Evoluzione completata,Evolution complete
+BANNER_SIZE,Nuova specie · ora misuri %s,New species · you now measure %s
 BANNER_TIER,Nuovo stadio di crescita,New growth stage
 BIOME_ABYSS,Abisso,Abyss
 BIOME_ABYSS_D,"Buio quasi totale, prede rare e predatori silenziosi.","Near-total darkness, rare prey and silent predators."
@@ -257,6 +258,7 @@ COLOR_P,Base,Base
 COLOR_S,Secondo,Second
 COLOR_T,Terzo,Third
 COMPARE_WITH,Confronta con,Compare with
+CONFIRM,Conferma,Confirm
 CONTINUE,Continua,Continue
 COPIED,Copiato,Copied
 COPY,Copia,Copy
@@ -276,11 +278,11 @@ DELETE,Elimina,Delete
 DELETE_TEXT,La creatura e la sua storia andranno perse. Le parti sbloccate restano tue.,The creature and its history will be lost. Unlocked parts stay yours.
 DELETE_TITLE,Eliminare %s?,Delete %s?
 DIET_CARN,Carnivoro,Carnivore
-DIET_CARN_D,"Ricava molto dalla carne e colpisce forte, ma consuma di più.","Gains a lot from meat and hits hard, but burns more energy."
+DIET_CARN_D,"Attacco sempre doppio, crescita dimezzata. Mangia solo carne.","Attack always doubled, growth halved. Eats only meat."
 DIET_HERB,Erbivoro,Herbivore
-DIET_HERB_D,"Ottimo con alghe e plancton, consuma poco, morde piano.","Great with algae and plankton, low upkeep, weak bite."
+DIET_HERB_D,Cresce il doppio più in fretta. Mangia solo piante.,Grows twice as fast. Eats only plants.
 DIET_OMNI,Onnivoro,Omnivore
-DIET_OMNI_D,Mangia quasi tutto senza eccellere in nulla.,Eats almost anything without excelling.
+DIET_OMNI_D,Crescita e attacco normali. Mangia di tutto.,Normal growth and attack. Eats everything.
 DIFF_CALM,Calma,Calm
 DIFF_NORMAL,Normale,Normal
 DIFF_WILD,Selvaggia,Wild
@@ -321,7 +323,7 @@ ED_DELETE,Elimina (Canc),Delete (Del)
 ED_DEL_NODE,Elimina punto,Delete point
 ED_DEPTH,Profondità,Depth
 ED_DESELECT,Deseleziona,Deselect
-ED_DIET,Alimentazione,Diet
+ED_DIET,Razza dell'account,Account race
 ED_DUPLICATE,Duplica (Ctrl+D),Duplicate (Ctrl+D)
 ED_FINISH_FIRST,Completa la tua prima creatura per continuare,Finish your first creature to continue
 ED_FIT,Centra la creatura,Center creature
@@ -436,6 +438,7 @@ ERR_PARTY_CODE,Codice party non valido,Invalid party code
 ERR_PARTY_FULL,Il party è pieno,The party is full
 ERR_PASSWORD,La password deve avere almeno 8 caratteri,The password needs at least 8 characters
 ERR_PASSWORD_WRONG,Password errata,Wrong password
+ERR_PATH_CHOSEN,La razza è già stata scelta e non si può cambiare.,The race has already been chosen and can't be changed.
 ERR_PRIVACY,Questo giocatore non accetta richieste,This player doesn't accept requests
 ERR_QUERY,Scrivi un codice o un nome,Type a code or a name
 ERR_RATE,Troppe richieste: attendi un momento,Too many requests: wait a moment
@@ -457,6 +460,7 @@ ERR_STAT,Classifica inesistente,No such leaderboard
 ERR_STORE_OFF,I pagamenti non sono ancora attivi: non ti è stato addebitato nulla e non è stato aggiunto nulla.,Payments are not active yet: nothing was charged and nothing was added.
 ERR_STORE_UNAVAILABLE,Acquisti non attivi,Purchases not active
 ERR_TICKET,Accesso al server scaduto: riprova,Server access expired: try again
+ERR_UPGRADE_LEVEL,Prima devi salire di livello: i potenziamenti arrivano al massimo al livello dell'account.,Level up first: upgrades can't go beyond your account level.
 ERR_USERNAME,"Usa da 3 a 16 lettere, numeri o spazi","Use 3 to 16 letters, numbers or spaces"
 ERR_USERNAME_TAKEN,Nome già in uso,Name already taken
 ERR_VERSION,Aggiorna il gioco per entrare,Update the game to join
@@ -501,6 +505,7 @@ EVENT_VORTEX,Gorgo,Whirlpool
 EVENT_VORTEX_D,Trascina il cibo al centro. E anche te.,It drags food to its centre. And you too.
 EVENT_WHALEFALL,Carcassa di balena,Whale fall
 EVENT_WHALEFALL_D,Un gigante è affondato: ce n'è per tutti,A giant has sunk: there's plenty for all
+EVO_TREE,Albero,Tree
 FILTER_AFFORD,Acquistabili,Affordable
 FILTER_ALL,Tutte,All
 FILTER_OWNED,Sbloccate,Unlocked
@@ -837,19 +842,27 @@ PARTY_SIZE,%d membri,%d members
 PART_ANTENNA,Antenna,Antenna
 PART_ARMOR_PLATE,Placca,Armor plate
 PART_BARBELS,Barbigli,Barbels
+PART_BLADE_FINS,Pinne a lama,Blade fins
+PART_BLUBBER,Strato di grasso,Blubber
 PART_CAMO_SKIN,Pelle a impulsi,Pulse skin
 PART_CILIA_ROW,Fila di ciglia,Cilia row
+PART_CLAW_PINCERS,Chele,Pincers
 PART_CONTACT_BLADES,Lame,Blades
 PART_CREST,Cresta,Crest
+PART_CRYSTAL_SCALES,Squame di cristallo,Crystal scales
 PART_DORSAL_STRIPE,Fascia dorsale,Dorsal stripe
+PART_DOUBLE_HEART,Doppio cuore,Double heart
+PART_DRILL_HORN,Corno a trivella,Drill horn
 PART_ELECTRO_ORGAN,Organo elettrico,Electric organ
 PART_EMISSION_GLAND,Ghiandola a nube,Cloud gland
 PART_ENERGY_VACUOLE,Vacuolo energetico,Energy vacuole
+PART_EYE_ABYSS,Occhio abissale,Abyssal eye
 PART_EYE_BULGING,Occhio sporgente,Bulging eye
 PART_EYE_CLUSTER,Grappolo di occhi,Eye cluster
 PART_EYE_COMPOUND,Occhio composto,Compound eye
 PART_EYE_DARK,Occhio notturno,Night eye
 PART_EYE_FISH,Occhio di pesce,Fish eye
+PART_EYE_HAWK,Occhio di falco,Hawk eye
 PART_EYE_LIGHT,Occhio luminoso,Glowing eye
 PART_EYE_ORNATE,Occhio ornato,Ornate eye
 PART_EYE_SIMPLE,Occhio semplice,Simple eye
@@ -871,6 +884,7 @@ PART_FIN_RIBBON,Pinna a nastro,Ribbon fin
 PART_FIN_SICKLE,Pinna a falce,Sickle fin
 PART_FIN_SIDE,Pinna laterale,Side fin
 PART_FIN_SPINY,Dorsale spinosa,Spiny dorsal fin
+PART_FIN_TURBO,Pinna a getto,Jet fin
 PART_FIN_WING,Pinna ad ala,Wing fin
 PART_FISH_SCALES,Corazza di squame,Scale armor
 PART_FLAG_DOUBLE,Doppio flagello,Twin flagella
@@ -886,6 +900,7 @@ PART_GLASS_PLUME,Piuma di vetro,Glass plume
 PART_GRASPER,Tentacolo prensile,Grasper
 PART_GUARD_ARMS,Bracci difensivi,Guard arms
 PART_HEAD_SHIELD,Scudo osseo,Bony head shield
+PART_HIDE_THICK,Pelle spessa,Thick hide
 PART_HORN_DECO,Cornetti,Hornlets
 PART_JET_SIPHON,Sifone a getto,Jet siphon
 PART_LATERAL_LINE,Linea laterale,Lateral line
@@ -895,6 +910,7 @@ PART_LURE_LIGHT,Esca luminosa,Light lure
 PART_MEMBRANE_THICK,Membrana spessa,Thick membrane
 PART_MEMBRANE_WAVE,Membrana ondulante,Rippling membrane
 PART_MITOCHONDRIA,Mitocondri,Mitochondria
+PART_MOUTH_ABYSS,Fauci abissali,Abyssal maw
 PART_MOUTH_BASKER,Bocca filtrante gigante,Giant filter mouth
 PART_MOUTH_BEAK,Becco,Beak
 PART_MOUTH_CARN,Bocca carnivora,Predator mouth
@@ -903,13 +919,16 @@ PART_MOUTH_DETRITUS,Bocca detritivora,Detritus mouth
 PART_MOUTH_FILTER,Bocca filtrante,Filter mouth
 PART_MOUTH_FRY,Bocca da pesciolino,Fry mouth
 PART_MOUTH_GAPE,Bocca senza mascella,Jawless mouth
+PART_MOUTH_GRINDER,Macina,Grinder
 PART_MOUTH_HERB,Bocca erbivora,Grazing mouth
+PART_MOUTH_HOOK,Becco a uncino,Hooked beak
 PART_MOUTH_JAWS,Mascelle,Jaws
 PART_MOUTH_MANDIBLE,Mandibole,Mandibles
 PART_MOUTH_MAW,Fauci,Maw
 PART_MOUTH_OMNI,Bocca onnivora,Omnivore mouth
 PART_MOUTH_PARASITE,Bocca parassita,Parasite mouth
 PART_MOUTH_PROBOSCIS,Proboscide,Proboscis
+PART_MOUTH_SAW,Mascella a sega,Saw jaw
 PART_MOUTH_SCRAPER,Raschiatore,Scraper
 PART_MOUTH_SEGMENT,Bocca segmentata,Segmented mouth
 PART_MOUTH_SHEAR,Lame ossee,Bone shears
@@ -927,18 +946,23 @@ PART_SCALE_PLATES,Scaglie dure,Hard scales
 PART_SCUTES,Scudetti ossei,Bony scutes
 PART_SHELL_DOME,Guscio,Shell
 PART_SLOW_APPARATUS,Filamenti collosi,Sticky filaments
+PART_SONAR_ORGAN,Organo sonar,Sonar organ
 PART_SPEAR_HORN,Corno a lancia,Spear horn
 PART_SPIKE_QUILL,Aculei,Quills
 PART_SPIKE_SHORT,Spina corta,Short spike
 PART_SPOTS,Macchie,Spots
+PART_STINGER,Pungiglione,Stinger
+PART_STORM_CELLS,Cellule tempesta,Storm cells
 PART_STRIPE_BAND,Fascia,Stripe band
 PART_SWIM_BLADDER,Vescica natatoria,Swim bladder
 PART_SWORD_BILL,Rostro,Sword bill
 PART_SYMBIONT_POD,Simbionte,Symbiont pod
+PART_TAIL_CLUB,Coda a mazza,Club tail
 PART_TAIL_FALCATE,Coda a mezzaluna,Crescent tail
 PART_TAIL_FAN,Coda a ventaglio,Fan tail
 PART_TAIL_LARVAL,Coda larvale,Larval tail
 PART_TAIL_LOBE,Coda carnosa,Lobed tail
+PART_TENTACLE_CROWN,Corona di tentacoli,Tentacle crown
 PART_TENTACLE_DECO,Tentacoli decorativi,Decorative tentacles
 PART_VEIL,Velo,Veil
 PART_VERTEBRAE,Vertebre,Vertebrae
@@ -961,23 +985,66 @@ PASS_READY,"Sei grande abbastanza, ma non basta","You are big enough, but that's
 PASS_TITLE,Prossimo mondo: %s,Next world: %s
 PASS_Z,Luoghi scoperti,Places found
 PASS_Z_D,"Zone fertili, zone contese e nicchie nascoste.","Fertile zones, contested zones and hidden niches."
+PATH_ATTACK,Attacco,Attack
+PATH_CARN_CON1,Cresce alla metà della velocità normale: diventa grande più tardi.,Grows at half the normal speed: it gets big later.
+PATH_CARN_CON2,Mangia solo carne: per crescere deve cacciare.,Eats only meat: it has to hunt to grow.
+PATH_CARN_CON3,Difficilmente raggiunge la taglia di un erbivoro.,It rarely reaches the size of a herbivore.
+PATH_CARN_FOOD,Solo carne,Meat only
+PATH_CARN_PRO1,"Attacco doppio fin dall'inizio, e resta doppio dopo ogni potenziamento.","Double attack from the start, and it stays double after every upgrade."
+PATH_CARN_PRO2,Inghiotte in un boccone chi è molto più piccolo.,Swallows much smaller creatures in one bite.
+PATH_CARN_S,"Attacco doppio, cresce più piano, mangia solo carne","Double attack, grows more slowly, eats only meat"
+PATH_FOREVER,La scelta è definitiva: vale per tutto l'account.,This choice is final and applies to the whole account.
+PATH_GROWTH,Crescita,Growth
+PATH_HERB_CON1,"Solo piante: se uccide, la carne non lo nutre.","Only plants: meat doesn't feed it, even after a kill."
+PATH_HERB_CON2,Il suo attacco è la metà di quello di un carnivoro.,Its attack is half that of a carnivore.
+PATH_HERB_FOOD,Solo piante,Plants only
+PATH_HERB_PRO1,Cresce al doppio della velocità: raggiunge per primo le grandi dimensioni.,Grows at twice the speed: first to reach great sizes.
+PATH_HERB_PRO2,Da grande è difficile mangiarlo in un boccone.,"Once large, it's hard to swallow in a single bite."
+PATH_HERB_PRO3,"Può combattere, e anche uccidere un carnivoro.","It can fight back, and even kill a carnivore."
+PATH_HERB_S,"Cresce il doppio più in fretta, mangia solo piante","Grows twice as fast, eats only plants"
+PATH_INTRO,È il tuo percorso evolutivo: si sceglie una volta sola e vale per sempre. Tocca una razza per scoprire vantaggi e svantaggi.,This is your evolutionary path: you choose it once and it lasts forever. Tap a race to see its strengths and weaknesses.
+PATH_INTRO_OLD,"Novità della 0.7: ogni account ha una razza, scelta una volta sola. Toccane una per scoprire vantaggi e svantaggi.","New in 0.7: every account has a race, chosen only once. Tap one to see its strengths and weaknesses."
+PATH_OMNI_CON1,Cresce a velocità normale: la metà di un erbivoro.,Grows at normal speed: half that of a herbivore.
+PATH_OMNI_CON2,Attacco normale: la metà di un carnivoro.,Normal attack: half that of a carnivore.
+PATH_OMNI_FOOD,Mangia tutto,Eats everything
+PATH_OMNI_PRO1,"Mangia tutto: piante, carne e resti. Trova cibo ovunque.","Eats everything: plants, meat and scraps. Finds food anywhere."
+PATH_OMNI_PRO2,Inghiotte in un boccone chi è molto più piccolo.,Swallows much smaller creatures in one bite.
+PATH_OMNI_S,Via di mezzo: mangia di tutto,The middle way: eats everything
+PATH_OTHERS,Guarda le altre,See the others
+PATH_TITLE,Quale razza vuoi essere?,Which race do you want to be?
 PATTERN_ASYMMETRIC,Asimmetrico,Asymmetric
+PATTERN_BEE,Ape,Bee
 PATTERN_CAMO,A chiazze,Blotched
 PATTERN_CELLULAR,Cellulare,Cellular
 PATTERN_CHEVRONS,Frecce,Chevrons
+PATTERN_CLOWN,Pagliaccio,Clown
 PATTERN_CONSTELLATION,Costellazione,Constellation
 PATTERN_DOTTED,Punteggiato,Dotted
+PATTERN_FLAG_BRAZIL,Brasile,Brazil
+PATTERN_FLAG_FRANCE,Francia,France
+PATTERN_FLAG_GERMANY,Germania,Germany
+PATTERN_FLAG_ITALY,Italia,Italy
+PATTERN_FLAG_JAPAN,Giappone,Japan
+PATTERN_FLAG_SPAIN,Spagna,Spain
+PATTERN_FLAG_UK,Regno Unito,United Kingdom
+PATTERN_FLAG_USA,Stati Uniti,United States
+PATTERN_GALAXY,Galassia,Galaxy
+PATTERN_GOLD,Oro,Gold
 PATTERN_LABYRINTH,Labirinto,Labyrinth
+PATTERN_LAVA,Lava,Lava
 PATTERN_MARBLED,Marmorizzato,Marbled
 PATTERN_NONE,Nessuno,None
 PATTERN_RADIAL,Radiale,Radial
+PATTERN_RAINBOW,Arcobaleno,Rainbow
 PATTERN_RETICULAR,Reticolato,Reticular
 PATTERN_RINGS,Anelli,Rings
 PATTERN_SCALES,Scaglie,Scales
 PATTERN_SEGMENTED,Segmentato,Segmented
 PATTERN_SPOTTED,Maculato,Spotted
 PATTERN_STRIPED,Striato,Striped
+PATTERN_TIGER,Tigre,Tiger
 PATTERN_VEINS,Venature,Veins
+PATTERN_WATERMELON,Anguria,Watermelon
 PATTERN_WAVY,Ondulato,Wavy
 PAT_CONTRAST,Contrasto,Contrast
 PAT_DENSITY,Densità,Density
@@ -1013,6 +1080,12 @@ PLAY_SOLO,Rete non raggiungibile: giochi da solo,Network unreachable: you're pla
 PLAY_WHO,Giocatori,Players
 PLEASE_WAIT,Un momento…,One moment…
 POINTS_N,%s punti,%s points
+POW_1,"Ogni creatura ha un numero di vita e uno di attacco. Crescono insieme alla taglia, e anche un piccolo può ferire un gigante.","Every creature has a life number and an attack number. They grow with size, and even a small one can hurt a giant."
+POW_2,"Si attacca quando premi tu. Tieni premuto e rilascia per un colpo potente. Becchi, corna, pungiglioni e tentacoli colpiscono in modi diversi.","You attack when you press. Hold and release for a powerful blow. Beaks, horns, stingers and tentacles all strike differently."
+POW_3,All'inizio vedi solo ciò che hai vicino: intorno è buio. Occhi e sensi migliori allargano il campo visivo.,At first you only see what's close: everything else is dark. Better eyes and senses widen your view.
+POW_4,"Con il DNA potenzi attacco, vita, corazza, velocità, vista, bocca ed energia, senza un tetto. Il limite è il livello del tuo account.","DNA upgrades attack, life, armour, speed, sight, mouth and energy, with no ceiling. The limit is your account level."
+POW_5,Parti da un decimo di micron. L'essere più grande che sia mai vissuto in acqua misura 30 metri: quello è il traguardo.,You start at a tenth of a micron. The largest creature that ever lived in water is 30 metres long: that's the goal.
+POW_TITLE,Come si diventa forti,How to grow strong
 PRESENCE_EDITOR,Nell'editor,In the editor
 PRESENCE_GAME,In partita,In game
 PRESENCE_MATCHMAKING,Cerca una partita,Looking for a match
@@ -1110,6 +1183,8 @@ SET_ACT_PAUSE,Pausa,Pause
 SET_ACT_SPRINT,Scatto,Sprint
 SET_ACT_WHEEL,Messaggi rapidi,Quick messages
 SET_AUDIO,Audio,Audio
+SET_AUTO_ATTACK,Attacco automatico,Automatic attack
+SET_AUTO_ATTACK_D,Colpisce da solo la preda che hai davanti. Il colpo potente resta sempre tuo.,Strikes the prey in front of you by itself. The powerful blow is always yours.
 SET_AUTO_BITE,Morso automatico,Automatic bite
 SET_AUTO_BITE_D,Con le dita: morde da solo la preda che hai davanti,On touch: bites the prey in front of you by itself
 SET_CLASH,Già usato per: %s,Already used for: %s
@@ -1179,6 +1254,10 @@ SHOP_EARN_4,Sopravvivi e sconfiggi altre creature,Survive and defeat other creat
 SHOP_LEVELS,Pacchetti livello,Level packs
 SHOP_LOOKS,Aspetto,Looks
 SHOP_LOOKS_TEXT,Solo estetica: nessun vantaggio in partita. Si paga con il DNA guadagnato giocando.,Cosmetic only: no gameplay advantage. Paid with DNA you earn by playing.
+SHOP_SKINS,Skin premium,Premium skins
+SHOP_SKINS_TEXT,"Solo estetica, nessun vantaggio in partita.","Cosmetic only, no advantage in play."
+SHOP_WEAR,Indossa,Wear
+SHOP_WORN,Indossata,Wearing
 SKIP,Salta,Skip
 SPEC_DETRITIVORE,Detritivoro,Detritivore
 SPEC_DETRITIVORE_D,Rende molto dai detriti e resiste all'ambiente.,Thrives on detritus and resists the environment.
@@ -1248,30 +1327,76 @@ TAB_BOARDS,Classifiche,Leaderboards
 TAB_LEDGER,Registro DNA,DNA ledger
 TAB_MATCHES,Partite,Matches
 TAB_STATS,Statistiche,Stats
-TIER_ARMORED,Corazzato,Armored
+TIER_ACANTHODIAN,Acantodo,Acanthodian
+TIER_AMOEBA,Ameba,Amoeba
+TIER_ARMORED,Ostracoderma,Ostracoderm
+TIER_BACTERIUM,Batterio,Bacterium
+TIER_BARRACUDA,Barracuda,Barracuda
+TIER_BASS,Spigola,Sea bass
 TIER_BEHEMOTH,Behemoth,Behemoth
 TIER_BIGFISH,Pesce grande,Big fish
+TIER_BLUEWHALE,Balenottera azzurra,Blue whale
+TIER_BREAM,Orata,Sea bream
+TIER_CILIATE,Grande ciliato,Great ciliate
 TIER_COLOSSUS,Colosso,Colossus
+TIER_CONODONT,Conodonte,Conodont
 TIER_CONTINENT,Continente vivente,Living continent
+TIER_COPEPOD,Copepode,Copepod
+TIER_CYANO,Cianobatterio,Cyanobacterium
 TIER_DEITY,Divinità del mare,Deity of the sea
 TIER_DEVELOPED,Sviluppato,Developed
+TIER_DIATOMITE,Diatomea,Diatom
+TIER_DOLPHIN,Delfino,Dolphin
 TIER_DOMINANT,Dominante,Dominant
+TIER_DUNKLE,Dunkleosteo,Dunkleosteus
+TIER_FINWHALE,Balenottera comune,Fin whale
 TIER_FISH,Pesce,Fish
+TIER_FLAGELLATE,Flagellato,Flagellate
+TIER_FLATWORM,Planaria,Flatworm
 TIER_FORCE,Forza della natura,Force of nature
-TIER_FRY,Pesciolino,Fry
+TIER_FRY,Avannotto,Fry
 TIER_GIANT,Gigante,Giant
+TIER_GREATWHITE,Squalo bianco,Great white shark
+TIER_HUMPBACK,Megattera,Humpback whale
 TIER_HUNTERFISH,Pesce predatore,Hunter fish
+TIER_ICHTHYOTITAN,Ittiotitano,Ichthyotitan
 TIER_ISLAND,Isola vivente,Living island
+TIER_JAWLESS,Agnato,Jawless fish
+TIER_KRAKEN,Kraken,Kraken
+TIER_LANCELET,Anfiosso,Lancelet
 TIER_LARVA,Larva,Larva
 TIER_LEGEND,Leggenda vivente,Living legend
 TIER_LEVIATHAN,Leviatano,Leviathan
+TIER_MAKO,Squalo mako,Mako shark
+TIER_MANTA,Manta gigante,Giant manta
+TIER_MEGALODON,Megalodonte,Megalodon
 TIER_MICRO,Micro,Micro
+TIER_MICROBE,Microbo,Microbe
+TIER_MOSASAUR,Mosasauro,Mosasaur
+TIER_MULLET,Triglia,Red mullet
+TIER_OCEAN,Signore dell'oceano,Lord of the ocean
+TIER_ORCA,Orca,Orca
+TIER_PARAMECIUM,Paramecio,Paramecium
+TIER_PIKAIA,Pikaia,Pikaia
+TIER_PLACODERM,Placoderma,Placoderm
 TIER_PLANET,Pianeta vivente,Living planet
-TIER_PROTOFISH,Protopesce,Proto-fish
+TIER_PLESIOSAUR,Plesiosauro,Plesiosaur
+TIER_PLIOSAUR,Pliosauro,Pliosaur
+TIER_PROTOBACTERIUM,Protobatterio,Protobacterium
+TIER_PROTOFISH,Protopesce,Protofish
+TIER_SARDINE,Sardina,Sardine
+TIER_SHONISAUR,Shonisauro,Shonisaurus
 TIER_SMALL,Piccolo,Small
 TIER_SOVEREIGN,Sovrano degli oceani,Sovereign of the oceans
+TIER_SPERMWHALE,Capodoglio,Sperm whale
+TIER_SWORDFISH,Pesce spada,Swordfish
 TIER_TADPOLE,Girino,Tadpole
+TIER_TIGERSHARK,Squalo tigre,Tiger shark
 TIER_TITAN,Titano,Titan
+TIER_TUNA,Tonno,Tuna
+TIER_WATERFLEA,Pulce d'acqua,Water flea
+TIER_WHALESHARK,Squalo balena,Whale shark
+TIER_WHEEL,Rotifero,Rotifer
 TIP_1,Le Camere Evolutive sono segnate sulla minimappa: lì puoi cambiare corpo senza perdere la massa.,Evolution Chambers are marked on the minimap: change your body there without losing mass.
 TIP_10,Le sfide aspettano in punti lontani: apri la mappa e raggiungile prima che svaniscano.,Challenges wait in faraway spots: open the map and get there before they fade.
 TIP_2,Tra le alghe i predatori ti inseguono da meno lontano: è un buon rifugio quando sei piccolo.,Among the algae predators chase you from a shorter distance: a good shelter while you are small.
@@ -1287,16 +1412,19 @@ TOAST_INVITE,%s ti invita nel party,%s invites you to a party
 TOAST_REQUEST,%s vuole diventare tuo amico,%s wants to be your friend
 TOUCH_EDIT,Disponi i comandi touch,Arrange touch controls
 TOUCH_RESET,Ripristina posizioni,Reset positions
-TUTS_BITE,Mordi,Bite
-TUTS_BITE_D,Avvicinati a una piccola creatura e premi %s per morderla due volte.,Get close to a small creature and press %s to bite it twice.
-TUTS_BITE_D_TOUCH,Avvicinati a una piccola creatura e premi il pulsante del morso due volte.%s,Get close to a small creature and tap the bite button twice.%s
+TUTS_BITE,Attacca,Attack
+TUTS_BITE_D,Avvicinati a una piccola creatura e premi %s due volte: ogni pressione è un colpo.,Get close to a small creature and press %s twice: each press is a strike.
+TUTS_BITE_D_TOUCH,Avvicinati a una piccola creatura e tocca due volte il tasto rosso: ogni tocco è un colpo.%s,Get close to a small creature and tap the red button twice: each tap is a strike.%s
 TUTS_CHAMBER,Camera Evolutiva,Evolution Chamber
 TUTS_CHAMBER_D,"Segui l'indicatore fino alla camera, poi premi %s e resta fermo qualche istante.","Follow the marker to the chamber, then press %s and stay still for a moment."
 TUTS_CHAMBER_D_TOUCH,"Segui l'indicatore fino alla camera, poi tocca il messaggio in basso e resta fermo.%s","Follow the marker to the chamber, then tap the prompt below and stay still.%s"
+TUTS_CHARGE,Colpo potente,Powerful blow
+TUTS_CHARGE_D,"Tieni premuto %s finché la barra è piena, poi rilascia.","Hold %s until the bar is full, then release."
+TUTS_CHARGE_D_TOUCH,"Tieni premuto il tasto rosso finché l'anello è pieno, poi rilascia.%s","Hold the red button until the ring is full, then release.%s"
 TUTS_EAT,Mangia,Eat
 TUTS_EAT_D,Passa sopra il cibo indicato per assorbirlo: aumenta la massa e ricarica l'energia.,Swim over the marked food to absorb it: it adds mass and restores energy.
 TUTS_END,Ora tocca a te,Your turn now
-TUTS_END_D,"Esplora i biomi, completa le missioni e crea la tua specie. Puoi continuare questa partita.","Explore the biomes, complete missions and create your species. You can keep playing this match."
+TUTS_END_D,"Esplora i biomi, completa le missioni e potenzia la tua creatura con il DNA: dal menu Evoluzione, o dalla pausa mentre giochi. Puoi continuare questa partita.","Explore the biomes, complete missions and upgrade your creature with DNA: from the Evolution menu, or from the pause menu while you play. You can keep playing this match."
 TUTS_EVOLVE,Evolvi,Evolve
 TUTS_EVOLVE_D,"Modifica la creatura e conferma l'evoluzione, oppure esci quando vuoi.","Change your creature and confirm the evolution, or leave whenever you like."
 TUTS_GROW,Cresci,Grow
@@ -1315,6 +1443,27 @@ TUT_TEXT,"Un breve tutorial ti insegna a muoverti, mangiare, attaccare ed evolve
 TUT_TITLE,Prima immersione,First dive
 UNBLOCK,Sblocca,Unblock
 UNLOCKED,Sbloccato,Unlocked
+UPG_ALL,Comprare %d gradi per %s DNA?,Buy %d grades for %s DNA?
+UPG_ARMOR,Corazza,Armour
+UPG_ARMOR_D,"Gusci, squame, pelle dura: ogni colpo ti toglie meno vita","Shells, scales, thick hide: each hit takes less life"
+UPG_ATTACK,Attacco,Attack
+UPG_ATTACK_D,"Becchi, denti, corna, pungiglioni, tentacoli","Beaks, teeth, horns, stingers, tentacles"
+UPG_BUY,Potenzia · %s,Upgrade · %s
+UPG_CAP,Serve il livello %d,Level %d needed
+UPG_CONFIRM,Potenzia,Upgrade
+UPG_ENERGY,Energia,Energy
+UPG_ENERGY_D,"Più riserva per scatti, colpi e abilità","More reserve for sprints, strikes and abilities"
+UPG_FEEDING,Bocca,Mouth
+UPG_FEEDING_D,Ogni boccone ti fa crescere di più,Every bite makes you grow more
+UPG_GRADE,Grado %d,Grade %d
+UPG_HEALTH,Vita,Life
+UPG_HEALTH_D,"Punti vita, a parità di grandezza","Life points, at the same size"
+UPG_INTRO,"Ogni parte migliora con il DNA, senza un tetto. Ogni grado costa più del precedente e vale per tutte le tue creature, in ogni mondo. Il grado massimo è il livello del tuo account.","Every part improves with DNA, with no ceiling. Each grade costs more than the last and applies to all your creatures, in every world. The highest grade is your account level."
+UPG_SIGHT,Vista,Sight
+UPG_SIGHT_D,Occhi e sensi: allarga il campo visivo,Eyes and senses: widens your field of view
+UPG_SPEED,Velocità,Speed
+UPG_SPEED_D,"Pinne, code, flagelli e altre parti mobili","Fins, tails, flagella and other moving parts"
+UPG_TITLE,Potenziamenti,Upgrades
 WHEEL_HINT,Scegli un messaggio,Choose a message
 WHEEL_NEEDS_PARTY,I messaggi rapidi servono a comunicare con il party.,Quick messages let you talk to your party.
 WIN_FULL,Schermo intero,Fullscreen

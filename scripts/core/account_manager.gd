@@ -63,6 +63,15 @@ func level() -> int:
 	return int(profile.get("level", 1))
 
 
+## Percorso evolutivo scelto, "" se non ancora.
+func path() -> String:
+	return str(profile.get("path", ""))
+
+
+func upgrades() -> Dictionary:
+	return profile.get("upgrades", {})
+
+
 func dna() -> int:
 	return int(profile.get("dna", 0))
 
@@ -311,8 +320,18 @@ func buy(items: Array) -> Dictionary:
 	return _apply(local.buy(items) if local else await api.post("/v1/shop/buy", {"items": items}))
 
 
+func upgrade(track: String, n: int = 1) -> Dictionary:
+	return _apply(local.upgrade(track, n) if local else await api.post("/v1/upgrades/buy", {"track": track, "n": n}))
+
+
+func choose_path(id: String) -> Dictionary:
+	return _apply(local.choose_path(id) if local else await api.post("/v1/path", {"path": id}))
+
+
 func save_creature(bp: Dictionary, buy_missing: bool) -> Dictionary:
 	var clean := Blueprint.sanitize(bp)
+	if path() != "":
+		clean["diet"] = path()
 	return _apply(local.save_creature(clean, buy_missing) if local else await api.post("/v1/creatures/save", {"blueprint": clean, "buy": buy_missing}))
 
 

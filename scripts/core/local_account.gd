@@ -45,7 +45,9 @@ func read(raw: Variant) -> bool:
 	d.dna = int(d.dna)
 	d.xp = int(d.xp)
 	d.name = Blueprint.clean_name(str(d.get("name", "Cell"))).left(16)
-	d.merge({"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0, "active": "", "history": {}, "sizes": {}})
+	d.merge({"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0, "active": "", "history": {}, "sizes": {}, "path": "", "upgrades": {}})
+	d.path = d.path if d.path is String and Catalog.balance.diets.has(d.path) else ""
+	d.upgrades = Upgrades.clean(d.upgrades, level())
 	var kept := {}
 	for k: Variant in (d.sizes as Dictionary) if d.sizes is Dictionary else {}:
 		if str(k).is_valid_int() and (d.sizes[k] is float or d.sizes[k] is int) and is_finite(d.sizes[k]):
@@ -109,7 +111,7 @@ static func fresh(player_name: String) -> LocalAccount:
 
 func _begin(player_name: String) -> void:
 	d = {"version": VERSION, "id": "local_" + Crypto.new().generate_random_bytes(8).hex_encode(), "name": player_name, "avatar": "cell", "created": Time.get_unix_time_from_system() * 1000.0,
-		"xp": 0, "dna": 0, "active": "", "owned": Array(Catalog.starter_items()), "creatures": [], "stats": {}, "progress": {}, "ledger": [], "commits": [], "matches": [], "history": {}, "sizes": {}}
+		"xp": 0, "dna": 0, "active": "", "owned": Array(Catalog.starter_items()), "creatures": [], "stats": {}, "progress": {}, "ledger": [], "commits": [], "matches": [], "history": {}, "sizes": {}, "path": "", "upgrades": {}}
 	record(int(Catalog.num("economy/starting_dna")), "grant", "signup", "signup:" + d.id)
 
 
@@ -134,20 +136,22 @@ func record(amount: int, type: String, reason: String, idem: String) -> bool:
 	d.ledger.append({"id": Crypto.new().generate_random_bytes(8).hex_encode(), "amount": amount, "type": type, "reason": reason, "created_at": Time.get_unix_time_from_system() * 1000.0,
 		"balance_before": d.dna, "balance_after": d.dna + amount, "idem": idem})
 	d.dna += amount
-	# Riunisce solo le voci di partita più vecchie: gli id univoci degli acquisti restano per sempre e la somma torna sempre.
+	# Riunisce solo le voci di partita (o di potenziamento) più vecchie: gli id univoci degli acquisti restano per sempre e la somma torna sempre.
 	if d.ledger.size() > 1500:
-		var oldest := []
-		for i in d.ledger.size():
-			if d.ledger[i].type == "match":
-				oldest.append(i)
-				if oldest.size() == 2:
-					break
-		if oldest.size() == 2:
-			var first: Dictionary = d.ledger[oldest[0]]
-			first.amount = int(first.amount) + int(d.ledger[oldest[1]].amount)
-			first.balance_after = int(first.balance_before) + int(first.amount)
-			first.idem = "match:earlier"
-			d.ledger.remove_at(oldest[1])
+		for kind: String in ["match", "upgrade"]:
+			var oldest := []
+			for i in d.ledger.size():
+				if d.ledger[i].type == kind:
+					oldest.append(i)
+					if oldest.size() == 2:
+						break
+			if oldest.size() == 2:
+				var first: Dictionary = d.ledger[oldest[0]]
+				first.amount = int(first.amount) + int(d.ledger[oldest[1]].amount)
+				first.balance_after = int(first.balance_before) + int(first.amount)
+				first.idem = kind + ":earlier"
+				d.ledger.remove_at(oldest[1])
+				break
 	return true
 
 
@@ -200,7 +204,7 @@ func profile() -> Dictionary:
 		if e.type == "discovery":
 			found.append(e.reason)
 	return {"id": d.id, "name": d.name, "avatar": d.avatar, "guest": true, "local": true, "friend_code": "", "created": d.created, "xp": d.xp, "level": level(), "dna": d.dna, "active": d.active,
-		"privacy": {}, "owned": d.owned.duplicate(), "creatures": d.creatures.duplicate(true), "missions": missions, "achievements": ach, "stats": d.stats.duplicate(), "sizes": d.sizes.duplicate(), "discovered": found}
+		"privacy": {}, "owned": d.owned.duplicate(), "creatures": d.creatures.duplicate(true), "missions": missions, "achievements": ach, "stats": d.stats.duplicate(), "sizes": d.sizes.duplicate(), "discovered": found, "path": d.path, "upgrades": d.upgrades.duplicate()}
 
 
 ## Taglia mostrata della vita in corso in un mondo, da cui si riparte la volta dopo.
@@ -247,6 +251,45 @@ func _buy(items: Array) -> String:
 	return ""
 
 
+## Potenzia una famiglia di parti: n gradi in una volta, mai oltre il livello dell'account.
+func upgrade(track: String, n: int = 1) -> Dictionary:
+	if not Upgrades.TRACKS.has(track) or n < 1:
+		return _done("ERR_ITEM")
+	var from := int(d.upgrades.get(track, 0))
+	if from + n > level():
+		return _done("ERR_UPGRADE_LEVEL")
+	var total := 0
+	for i in n:
+		total += Upgrades.cost(from + i + 1)
+	if total > d.dna:
+		return _done("ERR_DNA")
+	if not record(-total, "upgrade", "%s:%d" % [track, from + n], "upgrade:%s:%d" % [track, from + n]):
+		return _done("ERR_ITEM")
+	d.upgrades[track] = from + n
+	bump("upgrades", n)
+	return _done()
+
+
+## Il percorso evolutivo si sceglie una volta sola e vale per tutte le creature dell'account.
+func choose_path(id: String) -> Dictionary:
+	if not Catalog.balance.diets.has(id):
+		return _done("ERR_ITEM")
+	if d.path != "":
+		return _done("ERR_PATH_CHOSEN")
+	d.path = id
+	var mouth := str(Catalog.balance.diets[id].start)
+	if not d.owned.has(mouth):
+		d.owned.append(mouth)      # la bocca adatta è compresa nella scelta
+	for c: Dictionary in d.creatures:
+		var bp: Dictionary = Blueprint.on_path(c.blueprint, id)
+		if Blueprint.validate(bp, owned(), level()) == "":
+			c.blueprint = bp
+		else:
+			c.blueprint["diet"] = id
+		c.updated = Time.get_unix_time_from_system() * 1000.0
+	return _done()
+
+
 func find_creature(id: String) -> Dictionary:
 	for c: Dictionary in d.creatures:
 		if c.id == id:
@@ -257,6 +300,8 @@ func find_creature(id: String) -> Dictionary:
 func save_creature(raw: Dictionary, buy_missing: bool) -> Dictionary:
 	var bp := Blueprint.sanitize(raw)
 	bp["owner"] = d.id
+	if d.path != "":
+		bp["diet"] = d.path
 	var everything := owned()
 	for item in Blueprint.required_items(bp):
 		everything[item] = true

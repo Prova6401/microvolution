@@ -14,6 +14,7 @@ p.creatures.forEach((c, i) => {
   same(`validazione iniziale ${i}`, c.starter, R.validateBlueprint(c.bp, starter, c.level));
 });
 for (const [xp, l, cx, cos, slots, dna] of p.levels) same(`livello ${xp}`, [l, cx, cos, slots, dna], [R.levelFromXp(xp), R.complexityLimit(l), R.cosmeticLimit(l), R.creatureSlots(l), R.levelUpDna(l)]);
+for (const [n, cost, gains] of p.upgrades) same(`potenziamento ${n}`, [cost, gains], [R.upgradeCost(n), R.TRACKS.map((t) => Math.round(R.upgradeGain(t, n) * 1e4))]);
 for (const [t, daily, d, w] of p.missions) same(`missioni ${t}`, [daily, d, w], [R.dailyMissions(t * 1000), R.missionPeriod('daily', t * 1000), R.missionPeriod('weekly', t * 1000)]);
 console.log(`PARITY: ${n} confronti, ${bad} differenze`);
 process.exit(bad ? 1 : 0);

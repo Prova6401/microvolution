@@ -1,7 +1,7 @@
 // Registro centralizzato del DNA. Nessun altro modulo modifica accounts.dna o accounts.xp.
 import { randomUUID } from 'node:crypto';
 import { balance, missions, achievements, biomes } from './data.js';
-import { levelFromXp, levelUpDna, itemInfo, starterItems, missionPeriod, activeMissions } from './rules.js';
+import { levelFromXp, levelUpDna, itemInfo, starterItems, missionPeriod, activeMissions, TRACKS, PATHS, upgradeCost, onPath, validateBlueprint } from './rules.js';
 
 export class GameError extends Error {
   constructor(code, status = 400) { super(code); this.code = code; this.status = status; }
@@ -57,6 +57,39 @@ export function economy(db, clock = Date.now) {
         record(account, -info.cost, 'purchase', item, `item:${account}:${item}`);
         db.run('INSERT INTO inventory VALUES (?,?,?)', account, item, clock());
         bump(account, item.startsWith('spec:') ? 'specializations' : 'parts_unlocked', 1);
+      }
+    });
+  }
+
+  const upgrades = (account) => JSON.parse(db.get('SELECT upgrades FROM accounts WHERE id = ?', account)?.upgrades ?? '{}');
+
+  // Potenzia una famiglia di parti di n gradi, mai oltre il livello dell'account.
+  function upgrade(account, track, n = 1) {
+    if (!TRACKS.includes(track) || !Number.isInteger(n) || n < 1 || n > 1000) throw new GameError('ERR_ITEM');
+    db.tx(() => {
+      const have = upgrades(account);
+      const from = have[track] ?? 0;
+      if (from + n > level(account)) throw new GameError('ERR_UPGRADE_LEVEL', 403);
+      let total = 0;
+      for (let i = 1; i <= n; i++) total += upgradeCost(from + i);
+      if (!record(account, -total, 'upgrade', `${track}:${from + n}`, `upgrade:${account}:${track}:${from + n}`)) throw new GameError('ERR_ITEM', 409);
+      have[track] = from + n;
+      db.run('UPDATE accounts SET upgrades = ? WHERE id = ?', JSON.stringify(have), account);
+      bump(account, 'upgrades', n);
+    });
+  }
+
+  // Il percorso evolutivo si sceglie una volta sola e vale per tutte le creature dell'account.
+  function choosePath(account, path) {
+    if (!PATHS.includes(path)) throw new GameError('ERR_ITEM');
+    db.tx(() => {
+      if (db.get('SELECT path FROM accounts WHERE id = ?', account)?.path) throw new GameError('ERR_PATH_CHOSEN', 409);
+      db.run('UPDATE accounts SET path = ? WHERE id = ?', path, account);
+      db.run('INSERT OR IGNORE INTO inventory VALUES (?,?,?)', account, balance.diets[path].start, clock());
+      for (const c of db.all('SELECT id, blueprint FROM creatures WHERE account_id = ?', account)) {
+        const old = JSON.parse(c.blueprint);
+        const bp = onPath(old, path);
+        db.run('UPDATE creatures SET blueprint = ?, updated_at = ? WHERE id = ?', JSON.stringify(validateBlueprint(bp, owned(account), level(account)) ? { ...old, diet: path } : bp), clock(), c.id);
       }
     });
   }
@@ -150,5 +183,5 @@ export function economy(db, clock = Date.now) {
 
   const discovered = (account) => db.all("SELECT reason FROM ledger WHERE account_id = ? AND type = 'discovery'", account).map((r) => r.reason);
 
-  return { record, addXp, signupGrant, owned, level, buy, bump, missionList, claimMission, achievementList, claimAchievement, commitMatch, discovered };
+  return { record, addXp, signupGrant, owned, level, buy, upgrades, upgrade, choosePath, bump, missionList, claimMission, achievementList, claimAchievement, commitMatch, discovered };
 }

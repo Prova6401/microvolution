@@ -41,7 +41,7 @@ var _sandbox_box: Control
 
 var _cam := Vector2.ZERO
 var _zoom := 1.0
-var _sight := 800.0
+var _sight := 0.5                      ## campo visivo, come parte di mezzo schermo
 var _dark_now := 0.0
 var _shake := 0.0
 var _hurt := 0.0
@@ -473,6 +473,8 @@ func to_screen(p: Vector2) -> Vector2:
 func _target_zoom() -> float:
 	var half := client.world.view_half(client.my_mass)
 	half = minf(half * float(SettingsManager.read("zoom")), half + 190.0)
+	if client.my_stats:
+		half *= client.my_stats.lens()      # occhi molto potenziati: si vede più lontano
 	if _swell >= 0.0 and not _reveal:
 		half *= 1.0 + 0.3 * clampf(_swell / _swell_s, 0.0, 1.0)
 	return size.x * 0.5 / half
@@ -576,7 +578,12 @@ func _atmosphere(delta: float, alive: bool) -> void:
 	var want := clampf((1.0 - float(b.visibility) * murk) * 0.6 + (1.0 - light) * 0.3, 0.0, 0.45)      # il buio dà atmosfera, non nasconde chi ti attacca
 	_dark_now = lerpf(_dark_now, want if alive else want * 0.6, 1.0 - exp(-1.4 * delta))
 	if client.my_stats:
-		_sight = lerpf(_sight, client.my_stats.perception(light) * murk * client.world.sight_scale(client.my_mass) + 80.0, 1.0 - exp(-2.0 * delta))
+		_sight = lerpf(_sight, client.my_stats.field(light) * murk, 1.0 - exp(-2.0 * delta))
+	var full := Catalog.num("sight/full")
+	var blind := (1.0 - smoothstep(full * 0.88, full, _sight)) if alive else 0.0      # da morti si vede tutto
+	var reach := _sight * size.x * 0.5
+	overlay.sight = reach if blind > 0.05 else INF
+	overlay.feel = (client.my_stats.feel() * size.x * 0.5) if client.my_stats else reach
 	creatures.light = lerpf(0.85, 1.0, light)
 	_hurt = maxf(_hurt - delta * 1.5, 0.0)
 	var pulse := 0.0
@@ -585,11 +592,12 @@ func _atmosphere(delta: float, alive: bool) -> void:
 	var m: ShaderMaterial = _dark.material
 	m.set_shader_parameter("view", size)
 	m.set_shader_parameter("center", to_screen(client.render_pos))
-	m.set_shader_parameter("radius", _sight * _zoom)
+	m.set_shader_parameter("radius", reach)
+	m.set_shader_parameter("blind", 0.98 * blind)
 	m.set_shader_parameter("dark", _dark_now)
 	m.set_shader_parameter("hurt", clampf(maxf(_hurt, pulse), 0.0, 1.0))
 	m.set_shader_parameter("hurt_col", UI.bad())
-	_dark.visible = _dark_now > 0.01 or _hurt > 0.01 or pulse > 0.0
+	_dark.visible = blind > 0.01 or _dark_now > 0.01 or _hurt > 0.01 or pulse > 0.0
 
 
 ## Controlli che non servono a ogni fotogramma.
@@ -741,6 +749,12 @@ func open_panel(id: String) -> void:
 		"pause": _open("pause", WorldPanels.pause(self), 420 if not UI.touch() else 640)
 		"settings": _open("settings", WorldPanels.page("res://scripts/ui/pages/settings_page.gd", close_panel), 1160, true, 0.9)
 		"missions": _open("missions", WorldPanels.page("res://scripts/ui/pages/missions_page.gd", close_panel), 1160, true, 0.9)
+		"upgrades":
+			var page := WorldPanels.page("res://scripts/ui/pages/upgrades_page.gd", close_panel)
+			(page as MenuPage).args = {"done": func() -> void:
+				if client.phase == GameClient.Phase.PLAYING:
+					client.request({"r": "upgrade", "creature": _body_now()})}
+			_open("upgrades", page, 1160, true, 0.9)
 		"map": _open("map", WorldPanels.map(client, creatures, overlay, _waypoint, _pick_on_map, close_panel), 900 if not UI.touch() else 1400, true, 0.94)
 		"party":
 			_people_key = _people()
@@ -1055,6 +1069,12 @@ func respawn(with_party: bool) -> void:
 	_respawn_creature = ""
 
 
+## Corpo in gioco adesso: con lui il server rilegge i potenziamenti.
+func _body_now() -> String:
+	var me: GameClient.Entity = client.entities.get(client.my_id)
+	return str(me.blueprint.get("id", "")) if me else ""
+
+
 func leave() -> void:
 	if _leaving:
 		return
@@ -1143,12 +1163,22 @@ func _on_event(e: Dictionary) -> void:
 				_hud.count("evolutions")
 		"tier":
 			var b := creatures.body(int(e.id))
-			if b:
+			var grade := int(e.tier)
+			var fresh := grade == 0 or Progression.tier_id(grade) != Progression.tier_id(grade - 1)      # una specie nuova, non solo un grado in più
+			if b and fresh:
 				_fx.ring(b.entity.pos, b.radius, b.radius * 5.0, Color(UI.ACCENT_2, 0.8), 0.9, 6.0)
 			if int(e.id) == client.my_id:
-				AudioManager.sfx("tier")
-				controls.vibrate(0.4, 0.2)
-				_hud.banner(Progression.tier_name(int(e.tier)), tr("BANNER_TIER"), UI.ACCENT_2)
+				AudioManager.sfx("tier", 0.0 if fresh else -9.0)
+				if fresh:
+					controls.vibrate(0.4, 0.2)
+					_hud.banner(Progression.species_name(grade), tr("BANNER_SIZE") % Progression.size_text(maxf(client.shown_mass(), Progression.tier_min(grade))), UI.ACCENT_2)
+				else:
+					overlay.float_text(client.render_pos, Progression.tier_name(grade), UI.ACCENT_2, 18)
+		"raise":
+			var b := creatures.body(int(e.id))
+			if b:
+				_fx.ring(b.entity.pos, b.radius, b.radius * 3.0, Color(UI.DNA, 0.9), 0.7, 5.0)
+				_fx.burst(b.entity.pos, 18, UI.DNA, 140.0, 6.0, 0.9)
 		"ascend_begin":
 			if int(e.id) == client.my_id:
 				_begin_swell(float(e.s))
@@ -1297,29 +1327,44 @@ func _on_fx(e: Dictionary) -> void:
 	var s := to_screen(p)
 	match str(e.k):
 		"bite":
+			var style := Strikes.KINDS[clampi(int(e.get("s", 0)), 0, Strikes.KINDS.size() - 1)]
+			var heavy := int(e.get("c", 0)) & Strikes.How.HEAVY != 0
 			if b:
-				b.view.open_mouth(1.4)
+				if Catalog.attacks[style].from == "mouth":
+					b.view.open_mouth(1.9 if heavy else 1.4)
+				_fx.strike(b, style, heavy)
+			var tone := (0.8 if heavy else 1.0) * float({"crush": 0.75, "peck": 1.35, "slash": 1.5, "whip": 0.65, "volt": 1.9, "venom": 1.15, "drain": 0.9, "impale": 1.2}.get(style, 1.0))
 			if mine:
-				AudioManager.sfx("bite", -7.0)
+				AudioManager.sfx("bite", -7.0 if not heavy else -3.0, tone)
+				if heavy:
+					_shake = maxf(_shake, 0.18)
 			else:
 				AudioManager.at("bite", s, -9.0)
 		"hit":
 			if b:
 				b.view.hurt()
-			_fx.burst(p, 9, Color(UI.bad(), 0.9), 130.0, 5.0, 0.45)
-			if mine:
+			var how := int(e.get("c", 0))
+			var drip := str(e.get("d", ""))      # ferita aperta o veleno: numeri piccoli, niente scossa
+			var tint: Color = {"bleed": Color("ff6a5c"), "poison": Color("a6f25c")}.get(drip, UI.bad())
+			var shown := Progression.short(maxf(float(e.v), 0.1)) + ("!" if how & Strikes.How.CRIT else "")
+			_fx.burst(p, (9 if drip == "" else 4) + (12 if how & Strikes.How.HEAVY else 0), Color(tint, 0.9), 130.0 if how == 0 else 210.0, 5.0, 0.45)
+			if drip != "":
+				if mine or int(e.get("a", 0)) == client.my_id:
+					overlay.float_text(p, ("-" if mine else "") + shown, tint, 15)
+			elif mine:
 				_last_hit = client.server_time()
 				var bite := float(e.v) / maxf(client.my_stats.max_health(client.my_mass) if client.my_stats else 100.0, 1.0)
 				_hurt = clampf(_hurt + 0.35 + bite, 0.0, 1.0)
 				_shake = clampf(_shake + 0.35 + bite * 2.0, 0.0, 1.0)
 				AudioManager.sfx("hurt", -3.0)
 				controls.vibrate(0.6, 0.12)
-				overlay.float_text(p, "-%d" % int(e.v), UI.bad())
+				overlay.float_text(p, "-" + shown, UI.bad(), 20 if how == 0 else 27)
 			elif int(e.get("a", 0)) == client.my_id:
 				AudioManager.sfx("hit", -4.0)
 				_last_hit = client.server_time()
-				_shake = maxf(_shake, 0.22)
-				overlay.float_text(p, str(int(e.v)), UI.TEXT, 20)
+				_shake = maxf(_shake, 0.22 if how == 0 else 0.4)
+				controls.vibrate(0.25 if how == 0 else 0.5, 0.05)
+				overlay.float_text(p, shown, UI.TEXT if how == 0 else UI.WARN, 21 if how == 0 else 30)
 			else:
 				AudioManager.at("hit", s, -10.0)
 		"block":

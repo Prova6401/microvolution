@@ -1,7 +1,7 @@
 # Prossimi passi
 
 ## Subito
-1. Provare la 0.6.1 su telefoni veri, Android e iPhone: partita aperta con uno sui dati mobili, comandi, fluidità nella barriera e nell'oceano.
+1. Provare la 0.7.0 su telefoni veri, Android e iPhone: partita aperta con uno sui dati mobili, comandi, fluidità nella barriera e nell'oceano.
 2. Pubblicare il punto di appoggio (`relay/`): senza, due telefoni entrambi sui dati mobili non si collegano. Il gioco ne legge l'indirizzo dal database, quindi si accende senza una versione nuova.
 3. Avviare l'app su un Mac.
 

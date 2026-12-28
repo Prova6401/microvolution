@@ -1,0 +1,11 @@
+{
+  "bite": {"dmg": 1.0, "cooldown": 0.55, "window": 0.2, "lunge": 1.0, "reach": 0.62, "arc": 0.95, "from": "mouth"},
+  "peck": {"dmg": 0.9, "cooldown": 0.46, "window": 0.16, "lunge": 1.35, "reach": 0.78, "arc": 0.55, "from": "mouth", "pierce": 0.6},
+  "crush": {"dmg": 1.25, "cooldown": 0.72, "window": 0.22, "lunge": 0.9, "reach": 0.66, "arc": 1.0, "from": "mouth", "bleed": 0.45, "bleed_s": 3.0},
+  "drain": {"dmg": 0.8, "cooldown": 0.5, "window": 0.2, "lunge": 0.7, "reach": 0.95, "arc": 0.6, "from": "mouth", "drain": 0.3},
+  "impale": {"dmg": 1.35, "cooldown": 0.85, "window": 0.3, "lunge": 2.1, "reach": 1.15, "arc": 0.42, "from": "nose", "pierce": 0.3, "rush": 0.5, "knock": 160},
+  "slash": {"dmg": 0.85, "cooldown": 0.6, "window": 0.2, "lunge": 0.6, "reach": 1.45, "arc": 1.75, "from": "body", "all": 4, "bleed": 0.25, "bleed_s": 2.5},
+  "whip": {"dmg": 0.7, "cooldown": 0.65, "window": 0.24, "lunge": 0.3, "reach": 1.75, "arc": 3.2, "from": "body", "all": 5, "knock": 240, "slow": 0.3, "slow_s": 1.2},
+  "volt": {"dmg": 0.75, "cooldown": 0.8, "window": 0.18, "lunge": 0.2, "reach": 2.0, "arc": 3.2, "from": "body", "all": 4, "pierce": 1.0, "stun": 0.25},
+  "venom": {"dmg": 0.55, "cooldown": 0.6, "window": 0.2, "lunge": 0.9, "reach": 0.85, "arc": 0.8, "from": "mouth", "poison": 1.0, "poison_s": 4.0}
+}

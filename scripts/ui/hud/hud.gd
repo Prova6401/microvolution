@@ -94,7 +94,7 @@ func _scale() -> void:
 		map.custom_minimum_size = Vector2(s, s)
 		if _map_rim:
 			_map_rim.radius = s * 0.5
-			_map_rim.position = Vector2.ZERO
+			_map_rim.position = (map.size - _map_rim.size) * 0.5
 		_board_box.visible = board_open and (touch or not compact)
 		if _missions_box:
 			_missions_box.visible = not compact
@@ -116,10 +116,13 @@ func _build() -> void:
 	map.client = client
 	map.layer = _layer
 	map.overlay = _overlay
+	map.size_flags_vertical = Control.SIZE_SHRINK_BEGIN      # la colonna dei tasti accanto è più alta: senza, la mappa si allungava
+	map.size_flags_horizontal = Control.SIZE_SHRINK_END
 	map.picked.connect(func(_p: Vector2) -> void: action.emit("map"))
 	_map_rim = HudBubble.new(50.0, HudBubble.COLORS.glass)
 	_map_rim.hollow = 1.0
 	map.add_child(_map_rim)
+	map.resized.connect(func() -> void: _map_rim.position = (map.size - _map_rim.size) * 0.5)
 	_board_box = UI.vbox(3)
 	_board_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board_box.size_flags_horizontal = Control.SIZE_SHRINK_END

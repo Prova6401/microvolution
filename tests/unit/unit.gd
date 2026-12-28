@@ -394,7 +394,7 @@ func t_missions_and_levels() -> bool:
 	ok("periodo settimanale", MissionRules.period("weekly", now) != MissionRules.period("weekly", now + 7 * 86400.0))
 	for lv in range(1, 100):
 		ok("XP crescenti", Progression.xp_for_level(lv + 1) > Progression.xp_for_level(lv), lv)
-	ok("livello massimo 100", Progression.level_from_xp(2_000_000_000) == 100, Progression.level_from_xp(2_000_000_000))
+	ok("livello massimo dai dati", Progression.level_from_xp(2_000_000_000_000) == int(Catalog.balance.progression.max_level), Progression.level_from_xp(2_000_000_000))
 	var acc := LocalAccount.new()
 	acc.create("Nilo")
 	var id: String = MissionRules.active(Time.get_unix_time_from_system())[0]
@@ -1023,6 +1023,161 @@ func t_one_bite() -> bool:
 	return true
 
 
+## Razza scelta una volta sola e potenziamenti comprati con il DNA, mai oltre il livello.
+func t_path_and_upgrades() -> bool:
+	var acc := LocalAccount.new()
+	acc.create("Nilo")
+	acc.save_creature(Blueprint.default_creature("Prima"), true)
+	ok("razza inesistente rifiutata", acc.choose_path("drago").get("error", "") == "ERR_ITEM" and acc.profile().path == "")
+	ok("razza scelta", acc.choose_path("carn").get("error", "") == "" and acc.profile().path == "carn")
+	ok("la razza non si cambia più", acc.choose_path("herb").error == "ERR_PATH_CHOSEN" and acc.profile().path == "carn")
+	ok("le creature che c'erano seguono la razza", acc.d.creatures[0].blueprint.diet == "carn" and acc.d.creatures[0].blueprint.parts.any(func(p: Dictionary) -> bool: return p.id == "mouth_carn"))
+	var sly := Blueprint.default_creature("Furba")
+	sly.diet = "herb"
+	acc.save_creature(sly, true)
+	ok("una creatura non può avere un'altra razza", acc.d.creatures.all(func(c: Dictionary) -> bool: return c.blueprint.diet == "carn"))
+	# Al primo livello, anche con cento milioni di DNA, si arriva solo al grado 1.
+	acc.record(100_000_000, "test", "x", "x")
+	ok("si parte dal livello 1", acc.level() == 1)
+	var before := int(acc.d.dna)
+	ok("grado 1 comprato", acc.upgrade("attack").get("error", "") == "" and acc.d.upgrades.attack == 1 and acc.d.dna == before - Upgrades.cost(1))
+	ok("grado 2 negato al livello 1", acc.upgrade("attack").error == "ERR_UPGRADE_LEVEL" and acc.d.upgrades.attack == 1)
+	acc.d.dna = 3
+	ok("senza DNA niente", acc.upgrade("health").error == "ERR_DNA" and not acc.d.upgrades.has("health"))
+	acc.d.dna = before
+	ok("famiglia inventata o quantità assurde rifiutate", acc.upgrade("soldi").error == "ERR_ITEM" and acc.upgrade("health", -5).error == "ERR_ITEM" and acc.upgrade("health", 99999).error == "ERR_UPGRADE_LEVEL")
+	acc.d.xp = 60000
+	var lv := acc.level()
+	ok("più livello, più gradi", lv > 5 and acc.upgrade("sight", lv).get("error", "") == "" and acc.d.upgrades.sight == lv, lv)
+	for n in range(1, 60):
+		if Upgrades.cost(n + 1) <= Upgrades.cost(n) or Upgrades.gain("attack", n + 1) <= Upgrades.gain("attack", n):
+			ok("ogni grado costa di più e dà di più", false, n)
+	ok("gradi oltre il livello ripuliti", Upgrades.clean({"attack": 900, "health": -4, "x": 3, "armor": "7", "speed": NAN}, 12) == {"attack": 12})
+	acc.save_to_disk()
+	var again := LocalAccount.new()
+	ok("tutto resta dopo il riavvio", again.load_from_disk() and again.d.path == "carn" and again.d.upgrades.sight == lv)
+	return true
+
+
+## Le tre razze: crescita e attacco nei rapporti promessi, anche dopo i potenziamenti.
+func t_races() -> bool:
+	var st := {}
+	var grown := {}
+	for id: String in ["herb", "omni", "carn"]:
+		var sim := _sim()
+		var bp := Blueprint.default_creature("R", "omni")
+		bp.diet = id
+		var c := sim.add_player("a", "A", bp, 30, "", -1.0, {"attack": 20})
+		st[id] = c.stats
+		var raw := StatsCalculator.compute(bp)
+		ok("attacco %s prima dei potenziamenti" % id, is_equal_approx(c.stats.damage / raw.damage, Upgrades.gain("attack", 20)), [c.stats.damage, raw.damage])
+		var from := c.mass
+		sim.add_mass(c, 1.0)
+		grown[id] = c.mass - from
+		sim.dispose()
+	ok("il carnivoro ha il doppio dell'attacco, sempre", is_equal_approx(st.carn.damage, st.omni.damage * 2.0) and is_equal_approx(st.herb.damage, st.omni.damage), [st.herb.damage, st.omni.damage, st.carn.damage])
+	ok("l'erbivoro cresce il doppio, il carnivoro la metà", absf(grown.herb / grown.omni - 2.0) < 0.02 and absf(grown.carn / grown.omni - 0.5) < 0.02, grown)
+	ok("ognuno mangia il suo", st.herb.diet.meat <= 0.0 and st.carn.diet.plant <= 0.0 and st.omni.diet.plant >= 0.6 and st.omni.diet.meat >= 0.6, [st.herb.diet, st.omni.diet, st.carn.diet])
+	return true
+
+
+## Si colpisce solo quando si preme; tenere premuto carica; anche un piccolo ferisce un gigante.
+func t_strikes() -> bool:
+	var sim := SimWorld.new({"seed": 6, "stage": 1, "bots": 0, "fauna": 0, "food": 0, "events": false})
+	var bp := Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("A", "omni"), 1))
+	var c := sim.add_player("a", "A", bp, 5)
+	c.protect_until = 0.0
+	var foe := sim.spawn_custom(bp, c.mass * 6.0, c.pos() + Vector2.from_angle(c.motion.angle) * c.radius() * 3.2, SimCreature.Kind.FAUNA, AiBrain.Mode.DUMMY)
+	var full := foe.health
+	_run(sim, 1.5)
+	ok("senza premere non si colpisce", foe.health >= full - 0.01, [foe.health, full])
+	var swings := func(events: Array) -> Array: return events.filter(func(e: Dictionary) -> bool: return e.t == "fx" and e.k == "bite" and e.id == c.id)
+	var press := func(seconds: float) -> Array:
+		var got := []
+		for i in roundi(seconds / 0.05):
+			Strikes.hold(sim, c, true)
+			got += _run(sim, 0.05)
+		Strikes.hold(sim, c, false)
+		got += _run(sim, 0.4)
+		return got
+	c.motion.pos = foe.pos() - Vector2.from_angle(c.motion.angle) * (foe.radius() + c.radius() * 1.1)
+	var quick: Array = press.call(0.1)
+	ok("un tocco, un colpo", swings.call(quick).size() == 1 and swings.call(quick)[0].c == 0, swings.call(quick).size())
+	var light := full - foe.health
+	ok("un piccolo toglie vita a uno sei volte più grande", light > 0.0, light)
+	_run(sim, 1.5)
+	c.motion.pos = foe.pos() - Vector2.from_angle(c.motion.angle) * (foe.radius() + c.radius() * 1.1)
+	c.energy = c.stats.max_energy()
+	foe.health = full
+	var strong: Array = press.call(1.2)
+	var mine: Array = swings.call(strong)
+	ok("tenendo premuto: colpo subito e colpo potente al rilascio", mine.size() == 2 and mine[1].c == Strikes.How.HEAVY, mine.map(func(e: Dictionary) -> int: return e.c))
+	ok("il colpo potente toglie molto di più", full - foe.health > light * 2.2, [light, full - foe.health])
+	for id: String in Catalog.parts:
+		var hit := Catalog.part(id).hit
+		if hit != "":
+			ok("tipo di attacco esistente", Catalog.attacks.has(hit) and Strikes.KINDS.has(hit), [id, hit])
+	sim.dispose()
+	return true
+
+
+## Pressioni veloci: ogni nuova pressione arriva al server come tale, anche se il dito si è alzato e riabbassato tra due comandi.
+func t_fast_taps() -> bool:
+	var t := Strikes.Trigger.new()
+	var client := GameClient.new()
+	var strikes := 0
+	var held := []
+	for i in 40:      # venti comandi al secondo, una pressione e un rilascio prima di ognuno
+		client.input_attack = true
+		client.input_attack = false
+		held.append(client.next_press(false))
+		if t.update(i * 0.05, held[-1], false) > 0.0:
+			strikes += 1
+			t.fired()
+	ok("un colpo ogni due comandi, mai fusi in una pressione lunga", strikes == 20, strikes)
+	client.input_attack = true
+	client.next_press(false)
+	ok("tenere premuto resta una pressione sola", range(20).all(func(_i: int) -> bool: return client.next_press(false)))
+	client.input_attack = false
+	ok("al rilascio si smette", not client.next_press(false) and not client.next_press(false))
+	client.free()
+	return true
+
+
+## Campo visivo: stretto all'inizio, più largo con occhi e potenziamenti; il server non manda ciò che non si vede.
+func t_sight() -> bool:
+	var sim := _sim()
+	var c := sim.add_player("a", "A", Blueprint.default_creature("A", "herb"), 40)
+	var narrow := c.stats.field()
+	ok("da piccoli si vede poco", narrow < 0.6, narrow)
+	var near := GameServer._reach(sim, c)
+	ok("ciò che è nel buio non viene trasmesso", near < sim.world.view_half(c.mass) + Catalog.num("net/view_margin"), near)
+	var last := narrow
+	for n in [3, 10, 25, 40]:
+		c.upgrades = {"sight": n}
+		c.set_blueprint(c.blueprint)
+		ok("ogni grado di vista allarga il campo", c.stats.field() > last, [n, c.stats.field()])
+		last = c.stats.field()
+	ok("si arriva a vedere più che all'inizio", last > narrow * 1.6 and GameServer._reach(sim, c) > near, last)
+	sim.dispose()
+	return true
+
+
+## Grandezze vere e centinaia di gradi.
+func t_sizes() -> bool:
+	ok("si parte da un decimo di micron", Progression.size_text(10.0).contains("0,1 µm") or Progression.size_text(10.0).contains("0.1 µm"), Progression.size_text(10.0))
+	ok("il più grande misura trenta metri", absf(Progression.size_of(120_000_000.0) - 30.0) < 0.1 and Progression.size_of(9e12) <= 30.01, Progression.size_of(9e12))
+	var last := 0.0
+	var m := 10.0
+	while m < 1.2e8:
+		if Progression.size_of(m) < last:
+			ok("la grandezza cresce sempre", false, m)
+		last = Progression.size_of(m)
+		m *= 1.1
+	ok("centinaia di gradi", Progression.tier_of(120_000_000.0) >= 200, Progression.tier_of(120_000_000.0))
+	return true
+
+
 func t_starvation_and_death() -> bool:
 	var sim := _sim()
 	var c := sim.add_player("a", "A", Blueprint.default_creature("A"), 1)
@@ -1372,5 +1527,8 @@ func t_parity_export() -> bool:
 	for d in 40:
 		var t := 1_790_000_000.0 + d * 86400.0 * 1.37
 		out.missions.append([t, Array(MissionRules.daily(t)), MissionRules.period("daily", t), MissionRules.period("weekly", t)])
+	out["upgrades"] = []
+	for n in [1, 2, 3, 5, 10, 27, 50, 100, 250]:
+		out.upgrades.append([n, Upgrades.cost(n), Array(Upgrades.TRACKS).map(func(t: String) -> int: return roundi(Upgrades.gain(t, n) * 1e4))])
 	FileAccess.open("res://tests/output/parity.json", FileAccess.WRITE).store_string(JSON.stringify(out))
 	return true
