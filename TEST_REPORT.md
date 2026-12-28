@@ -6,7 +6,7 @@ Versione 0.9.0, 28/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui
 | Prova | Esito |
 |---|---|
 | Prove unitarie e della genetica, parità (1.876 confronti), traduzioni, backend, sicurezza, punto di appoggio, rete di base | 13 gruppi su 13 |
-| Primo avvio, profilo vecchio, partita, tocco, negozio, uscita, dalla goccia all'oceano, caratteri, chiusura | 9 su 11 al primo giro; `first_run` e `match` passati dopo la correzione descritta sotto |
+| Primo avvio, profilo vecchio, partita, tocco, negozio, uscita, dalla goccia all'oceano, caratteri, chiusura | 9 su 11 al primo giro; `first_run` passato dopo la correzione descritta sotto. `match` passato ripetuto: al rientro la massa era 12,8 invece di 12 al massimo, causa non accertata (probabile: un boccone preso appena rientrati) |
 | Account, partita aperta, amici, lista amici, amicizia in partita, amici in mondi diversi, reti che rifiutano il collegamento, server dedicato | 9 gruppi su 9, con i servizi locali |
 | Animali veri (`g_species`): ogni specie è adatta al suo mondo, si riconosce da sola, funziona come modello nell'editor | superata |
 | Simili (`g_kin`): non si attaccano e non si mangiano in nessuna direzione, il Cannibale sì, tra giocatori la regola non vale | superata |
