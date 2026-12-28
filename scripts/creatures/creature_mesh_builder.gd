@@ -6,7 +6,7 @@ extends RefCounted
 ##   CUSTOM1 = corpo: (offset laterale, n.x, n.y, largh. locale) | parti: (ancora.x, ancora.y, angolo, extra)
 ## extra = stile + 10 * variante + 0.9 * luminosità (per MANDIBLE: verso di rotazione)
 
-enum Kind { AURA, BODY, TUBE, FIN, SPIKE, EYE, PLATE, MANDIBLE, BULB, MOUTH, GEL, CILIA, SPOT, RING, BUMP, GLAND }
+enum Kind { AURA, BODY, TUBE, FIN, SPIKE, EYE, PLATE, MANDIBLE, BULB, MOUTH, GEL, CILIA, SPOT, RING, BUMP, GLAND, HIDE, BELT, JELLY, PINCER }
 
 const COLUMNS: PackedFloat32Array = [-1.0, -0.86, -0.6, -0.25, 0.25, 0.6, 0.86, 1.0]
 const VARIANT_LEN: PackedFloat32Array = [1.0, 1.28, 0.78, 1.0]
@@ -44,8 +44,9 @@ func _run(d: Dictionary, shape: BodyShape, detail: float, genes: PackedStringArr
 	for key: String in d.colors:
 		_colors[key] = Color(d.colors[key])
 	var parts := Blueprint.expand(d)
-	parts.sort_custom(func(a: PartInstance, b: PartInstance) -> bool:
-		return a.def.layer * 10 + a.depth * 11 < b.def.layer * 10 + b.depth * 11)
+	# under: carapaci e gusci stanno sul corpo ma sotto occhi e bocca. A parità resta l'ordine del progetto.
+	var rank := func(p: PartInstance) -> float: return p.def.layer * 10 + p.depth * 11 - p.def.p("under") + p.index * 0.01
+	parts.sort_custom(func(a: PartInstance, b: PartInstance) -> bool: return rank.call(a) < rank.call(b))
 	_aura()
 	GeneLooks.draw(self, genes, true)
 	var body_done := false
@@ -141,6 +142,9 @@ func _part(inst: PartInstance) -> void:
 	var curve := inst.curve * 1.6 + def.p("curve") + VARIANT_CURVE[v]
 	_extra = 10.0 * v + inst.glow * 0.9 + def.p("style")
 	var c := _part_color(inst)
+	if Anatomy.draws(def.shape):
+		Anatomy.draw(self, inst, def, sl, sw, curve, c)
+		return
 	match def.shape:
 		"flagellum", "tentacle":
 			var tentacle := def.shape == "tentacle"
@@ -246,6 +250,8 @@ func _part_color(inst: PartInstance) -> Color:
 	var c: Color
 	if inst.color.a > 0.0:
 		c = inst.color
+	elif inst.def.params.has("tone"):
+		c = _colors[inst.def.params.tone]
 	else:
 		match inst.def.shape:
 			"eye", "eye_cluster": c = _colors.eye

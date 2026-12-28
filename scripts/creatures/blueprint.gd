@@ -435,10 +435,19 @@ static func material_fits(id: String, era: int) -> bool:
 ## Ciò che lo stadio pretende e ancora manca: coda, abbozzi di pinne, branchie, corpo affusolato…
 static func lacks(d: Dictionary) -> Array:
 	var out := []
+	if has_plan(d):
+		return out
 	for need: Dictionary in Catalog.stage(int(d.get("era", 0))).needs:
 		if not meets(d, need):
 			out.append(need.id)
 	return out
+
+
+## Crostacei, molluschi, meduse, ricci e razze non sono pesci: chi ha un piano corporeo suo non deve averne coda, pinne e branchie.
+static func has_plan(d: Dictionary) -> bool:
+	return (d.parts as Array).any(func(p: Dictionary) -> bool:
+		var def := Catalog.part(p.id)
+		return def != null and def.plan)
 
 
 static func meets(d: Dictionary, need: Dictionary) -> bool:
@@ -487,7 +496,7 @@ static func recast(d: Dictionary, era: int, limit: int = 0) -> Dictionary:
 	var out := d.duplicate(true)
 	out["era"] = era
 	swap(out)
-	if era > 0 and out.get("body") is Dictionary and out.body.get("nodes") is Array and out.body.nodes.size() >= 3:
+	if era > 0 and not has_plan(out) and out.get("body") is Dictionary and out.body.get("nodes") is Array and out.body.nodes.size() >= 3:
 		sprout(out, "body")
 		for need in lacks(out):
 			sprout(out, need)

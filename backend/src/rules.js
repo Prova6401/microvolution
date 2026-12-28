@@ -111,7 +111,8 @@ function slenderness(nodes) {
   return length / (Math.max(1, ...nodes.map((n) => n.w)) * 2);
 }
 
-export const lacks = (bp) => stages[bp.era].needs
+// Chi ha un piano corporeo suo (guscio, campana, braccia…) non deve avere le parti di un pesce.
+export const lacks = (bp) => bp.parts.some((p) => parts[p.id].plan) ? [] : stages[bp.era].needs
   .filter((n) => (n.slender ? slenderness(bp.body.nodes) < n.slender - 0.001 : !bp.parts.some((p) => n.any.includes(p.id)))).map((n) => n.id);
 
 // Le forme di una stirpe nei vari stadi occupano un posto solo; di ogni stadio ce n'è una.

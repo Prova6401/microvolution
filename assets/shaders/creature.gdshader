@@ -71,7 +71,8 @@ void vertex() {
 			float wave = CUSTOM0.w * flag_amp * sin(flag_phase * speed + CUSTOM0.z);
 			rel += vec2(-sin(CUSTOM1.z), cos(CUSTOM1.z)) * wave;
 		}
-		if (k == 7) rel = turn(rel, CUSTOM1.w * (mouth_open * 0.55 - 0.1));
+		if (k == 7 || k == 19) rel = turn(rel, CUSTOM1.w * (mouth_open * 0.55 - 0.1));
+		if (k == 18) rel *= vec2(1.0 + 0.05 * sin(swim_phase * 0.6), 1.0 - 0.07 * sin(swim_phase * 0.6));
 		if (k == 9) rel *= 1.0 + mouth_open * 0.3;
 		if (k == 8) rel *= 1.0 + 0.06 * sin(clock * 2.3 + CUSTOM0.z);
 		p = anchor + turn(rel, ang);
@@ -162,6 +163,88 @@ float band(float x, float a, float b, float w) {
 	return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x));
 }
 
+// Livree di animali veri. Usano i colori della creatura (corpo, ombra, macchie, luce), così si possono ritingere.
+vec3 wild(vec2 rest, vec2 p, float t, float s, float a) {
+	vec3 P = col_p.rgb;
+	vec3 S = col_s.rgb;
+	vec3 T = col_t.rgb;
+	float as = abs(s);
+	if (pattern_id == 34) {            // pagliaccio: tre fasce bianche orlate di nero
+		float d = min(min(abs(t - 0.27 - 0.05 * (1.0 - as)), abs(t - 0.56 + 0.07 * (1.0 - as * 1.3))), abs(t - 0.86));
+		return mix(T, mix(S, P, smoothstep(0.062, 0.078, d)), smoothstep(0.036, 0.046, d));
+	}
+	if (pattern_id == 35) {            // chirurgo: tavolozza scura che lascia un occhio blu, coda chiara
+		float hook = 1.0 - smoothstep(0.30, 0.36, as + 0.10 * sin(t * 9.0));
+		hook = max(hook, band(t, 0.72, 0.84, 0.02) * 0.9);
+		hook *= band(t, 0.17, 0.84, 0.02);
+		hook *= 1.0 - (1.0 - smoothstep(0.55, 0.75, length(vec2((t - 0.5) * 5.6, s / 0.24))));
+		return mix(mix(P, S, hook), T, smoothstep(0.86, 0.9, t));
+	}
+	if (pattern_id == 36) {            // imperatore: righe sottili lungo il corpo e maschera scura
+		vec3 c = mix(P, T, smoothstep(0.1, 0.45, sin((s + 0.12 * sin(t * 5.0)) * 21.0)));
+		c = mix(c, S, band(t, 0.13, 0.2, 0.01));
+		c = mix(c, S, band(t, 0.27, 0.36, 0.015) * smoothstep(0.3, 0.45, as));
+		return mix(c, mix(T, vec3(1.0), 0.4), smoothstep(0.93, 0.96, t));
+	}
+	if (pattern_id == 37) {            // orca: nero, macchia dietro l'occhio, sella e ventre bianchi
+		float eye = 1.0 - smoothstep(0.8, 1.0, length(vec2((t - 0.25) / 0.065, (as - 0.62) / 0.17)));
+		float belly = smoothstep(0.86, 0.9, as) * band(t, 0.34, 0.82, 0.05);
+		float saddle = (1.0 - smoothstep(0.7, 1.0, length(vec2((t - 0.62) / 0.07, as / 0.42)))) * 0.45;
+		return mix(P, T, clamp(eye + belly + saddle, 0.0, 1.0));
+	}
+	if (pattern_id == 38) {            // squalo balena: punti in fila e linee chiare
+		vec2 g = vec2(t * a * 3.4, (s + 1.0) * 3.6);
+		vec2 f = fract(g) - 0.5;
+		float m = 1.0 - smoothstep(0.17, 0.24, length(f) * (0.8 + 0.5 * hash(floor(g) + 5.0)));
+		m = max(m, (1.0 - smoothstep(0.02, 0.05, abs(f.x - 0.5))) * 0.4);
+		return mix(mix(P, S, 0.55 * (1.0 - as)), T, m * 0.85 * smoothstep(0.02, 0.1, t));
+	}
+	if (pattern_id == 39) {            // idolo moresco e pesci farfalla: fasce larghe di tre colori
+		vec3 c = mix(T, S, band(t, 0.12, 0.33, 0.012));
+		c = mix(c, P, band(t, 0.42, 0.62, 0.05));
+		c = mix(c, S, band(t, 0.66, 0.84, 0.012));
+		return mix(c, P, smoothstep(0.88, 0.91, t));
+	}
+	if (pattern_id == 40) {            // squalo: dorso scuro, fianchi chiari, confine irregolare
+		float edge = as + 0.10 * (fbm(rest / 13.0) - 0.5) + 0.05 * sin(t * 14.0);
+		return mix(mix(S, P, smoothstep(0.0, 0.5, as)), T, smoothstep(0.60, 0.70, edge));
+	}
+	if (pattern_id == 41) {            // anelli blu elettrici
+		vec3 c = cells(rest / 15.0 + pat_b.z);
+		float m = (1.0 - smoothstep(0.05, 0.1, abs(c.x - 0.3))) * step(0.25, c.z);
+		vec3 base = mix(P, S, (1.0 - smoothstep(0.2, 0.34, c.x)) * 0.6);
+		return mix(base, col_glow.rgb * (0.85 + 0.35 * sin(clock * 3.0 + c.z * 9.0)), m);
+	}
+	if (pattern_id == 42) {            // scorpione: molte righe di spessore diverso
+		float x = t * a * 5.0 + 0.25 * sin(s * 5.0);
+		float m = smoothstep(-0.15, 0.1, sin(x * 3.3) + 0.45 * sin(x * 8.1 + 1.0));
+		return mix(T, mix(P, S, step(0.5, fract(x * 0.53)) * 0.55), m);
+	}
+	if (pattern_id == 43) {            // sgombro: onde scure sul dorso, ventre d'argento
+		float w = sin(t * a * 17.0 + 1.6 * sin(as * 7.0) + noise(rest / 7.0) * 2.0);
+		vec3 c = mix(P, S, smoothstep(0.0, 0.35, w) * (1.0 - smoothstep(0.5, 0.62, as)));
+		return mix(c, T, smoothstep(0.6, 0.82, as) * (0.85 + 0.15 * sin(clock + t * 9.0)));
+	}
+	if (pattern_id == 44) {            // leopardo: rosette
+		vec3 c = cells(rest / 11.5 + pat_b.z);
+		float rose = band(c.x, 0.22, 0.42, 0.04) * smoothstep(0.2, 0.5, noise(rest / 3.4) + 0.12);
+		return mix(mix(P, T, 0.28 * smoothstep(0.4, 1.0, as)), S, max(rose, (1.0 - smoothstep(0.05, 0.1, c.x)) * 0.5));
+	}
+	if (pattern_id == 45) {            // megattera: solchi della gola sui fianchi e macchie chiare
+		float side = smoothstep(0.62, 0.7, as);
+		float groove = smoothstep(-0.1, 0.35, sin(as * 62.0)) * (1.0 - smoothstep(0.52, 0.6, t));
+		vec3 c = mix(mix(P, S, 0.5 * (1.0 - as)), T, side * (0.25 + 0.75 * groove));
+		return mix(c, T, (1.0 - smoothstep(0.05, 0.12, cells(rest / 19.0).x)) * 0.7 * (1.0 - smoothstep(0.2, 0.3, t)));
+	}
+	if (pattern_id == 46) {            // mandarino: linee ondulate bicolori
+		float v = fbm(rest / 15.0 + pat_b.z) * 15.0 + s * 2.0;
+		float w = sin(v);
+		return mix(mix(P, S, smoothstep(0.25, 0.4, w)), T, 1.0 - smoothstep(0.08, 0.2, abs(w - 0.3)));
+	}
+	float n = fbm(rest / 24.0 + pat_b.z);                  // koi: chiazze grandi di due colori
+	return mix(mix(T, P, smoothstep(0.47, 0.5, n)), S, smoothstep(0.62, 0.65, fbm(rest / 15.0 + 9.0 + pat_b.z)));
+}
+
 // Skin: colori propri sul dorso, senza toccare la tavolozza. t: dalla testa alla coda, s: da un fianco all'altro (-1..1).
 vec3 livery(vec2 rest, float t, float s) {
 	float a = body_len / max(body_w, 1.0);
@@ -232,6 +315,7 @@ vec3 livery(vec2 rest, float t, float s) {
 		vec3 st = cells(rest / 6.5);
 		return c + (1.0 - smoothstep(0.03, 0.12, st.x)) * step(0.35, st.z) * (0.6 + 0.4 * sin(clock * 3.0 + st.z * 40.0));
 	}
+	if (pattern_id >= 34) return wild(rest, p, t, s, a);
 	vec3 cr = cells(rest / 11.0);
 	float hot = 1.0 - smoothstep(0.03, 0.16, cr.y);
 	return mix(vec3(0.11, 0.06, 0.055) * (0.8 + 0.6 * cr.z), mix(vec3(1.0, 0.25, 0.03), vec3(1.0, 0.85, 0.3), hot * (0.6 + 0.4 * sin(clock * 1.6 + cr.z * 9.0))), hot);
@@ -276,7 +360,18 @@ void fragment() {
 		float nuc = length(nc / vec2(1.25, 1.0)) / (body_w * 0.42);
 		col = mix(col, mix(col_s.rgb, col_glow.rgb, 0.25) * 0.75, (1.0 - smoothstep(0.75, 1.0, nuc)) * 0.6 * mat_b.z);
 		col += col_glow.rgb * exp(-nuc * nuc * 5.0) * 0.22 * mat_b.z;
-		if (mat_b.w > 0.5) {
+		if (mat_b.w > 4.5) {
+			// 5 corazza dei crostacei: granuli e chiazze. 6 pelle liscia di molluschi e cetacei: sfumata, con puntini.
+			float grain = noise(v_rest * 0.55);
+			if (mat_b.w < 5.5) {
+				col *= 0.88 + 0.24 * fbm(v_rest * 0.09 + pat_b.z);
+				col *= 1.0 - 0.2 * smoothstep(0.62, 0.8, grain);
+				col += 0.10 * smoothstep(0.3, 0.12, grain);
+			} else {
+				col *= 0.94 + 0.12 * fbm(v_rest * 0.05 + pat_b.z);
+				col = mix(col, col_s.rgb, 0.22 * smoothstep(0.7, 0.86, grain));
+			}
+		} else if (mat_b.w > 0.5) {
 			// 1 larve: fasci muscolari a V sotto la pelle. 2 protopesci: cuoio a placche. 3 pesci: dorso scuro, squame, linea laterale. 4 grandi pesci: controluce liscio e fasce tenui.
 			float along = t * body_len / max(body_w, 1.0);
 			float back = 1.0 - smoothstep(0.0, 0.62, abs(s));
@@ -389,7 +484,39 @@ void fragment() {
 		float d = length(UV);
 		float px = max(fwidth(d), 0.01);
 		vec3 n = vec3(UV, sqrt(max(1.0 - d * d, 0.0)));
-		float ridge = style == 1 ? abs(sin(atan(UV.y, UV.x + 0.9) * 9.0)) : abs(sin((UV.x + UV.y * UV.y * 0.35) * 6.5));
+		float ridge = 1.0;
+		if (style == 0) ridge = abs(sin((UV.x + UV.y * UV.y * 0.35) * 6.5));
+		else if (style == 1) ridge = abs(sin(atan(UV.y, UV.x + 0.9) * 9.0));
+		else if (style == 2) {             // guscio di tartaruga: scudi al centro, ai lati e lungo il bordo
+			float x = UV.x * 2.6;
+			float ay = abs(UV.y);
+			float mid = 0.30 + 0.05 * cos(x * 6.2832);
+			float seam = min(abs(ay - mid) * 1.3, abs(d - 0.84));
+			if (ay < mid) seam = min(seam, abs(fract(x + 0.5) - 0.5) * 0.42);
+			else if (d < 0.84) seam = min(seam, abs(fract(x + UV.x * ay * 0.8) - 0.5) * 0.42);
+			else seam = min(seam, abs(fract(atan(UV.y, UV.x) * 3.6) - 0.5) * 0.25);
+			col = mix(col * (0.85 + 0.35 * noise(UV * 9.0 + 4.0)), col_t.rgb, 0.16 * smoothstep(0.16, 0.02, seam));
+			col = mix(col, col_s.rgb * 0.6, 1.0 - smoothstep(0.012, 0.045, seam));
+		} else if (style == 3) {           // guscio a spirale con fiamme
+			float a = atan(UV.y, UV.x);
+			float turn_ = fract((log(max(d, 0.02)) * 1.55 - a / 6.2832));
+			float flame = smoothstep(0.15, 0.5, sin(a * 9.0 + d * 5.0) + 0.3 * sin(a * 17.0)) * smoothstep(0.25, 0.6, d);
+			col = mix(col, col_s.rgb, flame * 0.75);
+			col *= 0.72 + 0.42 * smoothstep(0.0, 0.5, turn_);
+			col *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.06, min(turn_, 1.0 - turn_)));
+		} else if (style == 4) {           // carapace: granuli, solco a H, bordo chiaro
+			float g = noise(v_rest * 0.6);
+			float groove = min(abs(abs(UV.y) - 0.27 - 0.1 * UV.x * UV.x), max(abs(UV.x + 0.08) - 0.0, abs(UV.y) - 0.27));
+			col *= 0.86 + 0.26 * fbm(v_rest * 0.11 + 3.0);
+			col += 0.12 * smoothstep(0.28, 0.1, g);
+			col *= 1.0 - 0.34 * (1.0 - smoothstep(0.0, 0.05, groove)) * (1.0 - smoothstep(0.55, 0.8, d));
+			if (pattern_id > 0 && pattern_id < 18) col = mix(col, col_t.rgb, pattern(v_rest, 0.5, UV.y) * 0.8);
+		} else if (style == 5) {           // stella: file di puntini lungo le braccia
+			float g = 1.0 - smoothstep(0.16, 0.24, length(fract(v_rest / 7.5) - 0.5));
+			col = mix(col * (0.86 + 0.2 * noise(v_rest * 0.16)), col_t.rgb, g * 0.6);
+		} else if (style == 6) {           // creste lungo il guscio
+			ridge = abs(sin(UV.y * 7.4));
+		}
 		col *= 0.72 + 0.32 * smoothstep(0.0, 0.35, ridge);
 		col *= 0.65 + 0.6 * clamp(dot(n, normalize(vec3(light, 0.7))), 0.0, 1.0);
 		col += pow(clamp(dot(n, normalize(vec3(light * 0.8, 0.8))), 0.0, 1.0), 26.0) * 0.5;
@@ -448,6 +575,72 @@ void fragment() {
 		col += pow(clamp(dot(n, normalize(vec3(light * 0.8, 0.8))), 0.0, 1.0), 18.0) * 0.4;
 		emit = glow;
 		alpha *= 1.0 - smoothstep(0.86, 1.0, d);
+	} else if (k == 16 || k == 19) {
+		// Pelle, arti ed esoscheletri: opachi, con il volume dato dalla luce.
+		float u = UV.x;
+		float v = UV.y;
+		if (k == 19) { style = 7; glow = 0.0; }
+		if (style == 1 && pattern_id > 0 && pattern_id < 18) col = mix(col, col_t.rgb, pattern(v_rest, 0.5, 0.35));
+		else if (style == 1 && pattern_id == 38) col = mix(col, col_t.rgb, (1.0 - smoothstep(0.16, 0.24, length(fract(v_rest / 9.0) - 0.5))) * 0.8);
+		else if (style == 2) {
+			float j = min(abs(v - 0.40), abs(v - 0.72));
+			col = mix(col, col_t.rgb, 0.45 * smoothstep(0.09, 0.03, j));
+			col *= 1.0 - 0.45 * smoothstep(0.022, 0.008, j);
+			col = mix(col, col * 0.5, smoothstep(0.86, 1.0, v));
+		} else if (style == 3) {
+			float r = abs(fract(v * 13.0 + u * u * 0.35) - 0.5) * 2.0;
+			col *= 0.72 + 0.4 * smoothstep(0.0, 0.5, r);
+			col = mix(col, col_t.rgb, 0.25 * smoothstep(0.75, 1.0, r));
+		} else if (style == 4) {
+			vec3 c = cells(v_rest / 6.5);
+			col = mix(mix(col, col_t.rgb, 0.6), col * (0.8 + 0.3 * c.z), smoothstep(0.04, 0.16, c.y));
+		} else if (style == 5) col = mix(col, col_t.rgb, smoothstep(-0.1, 0.15, sin(v * 34.0)));
+		else if (style == 7) col = mix(col, col_s.rgb * 0.35, smoothstep(0.45, 0.72, v));
+		else if (style == 8) {
+			col = mix(col, col_s.rgb, 0.35 * smoothstep(0.1, -0.9, u));
+			float suck = 1.0 - smoothstep(0.26, 0.36, length(vec2((u - 0.45) * 1.1, (fract(v * 15.0) - 0.5) * 1.0)));
+			col = mix(col, mix(col_t.rgb, vec3(1.0, 0.95, 0.92), 0.5), suck * 0.8 * (1.0 - smoothstep(0.85, 1.0, v)));
+		} else if (style == 9) col = mix(col, col_t.rgb, smoothstep(0.55, 0.85, v));
+		if (style == 6) alpha *= 0.75;
+		float round_ = sqrt(max(1.0 - u * u, 0.0));
+		if (style != 1) col *= 0.7 + 0.42 * round_;
+		else col *= 0.98 - 0.22 * v * v;
+		col += pow(max(1.0 - abs(u + 0.32 * sign(light.y + 0.0001) * -1.0), 0.0), 7.0) * (style == 1 ? 0.0 : 0.16);
+		emit = glow;
+		float px = clamp(fwidth(u) * 1.4, 0.01, 0.5);
+		alpha *= (1.0 - smoothstep(1.0 - px, 1.0, abs(u))) * (1.0 - smoothstep(0.985, 1.0, v) * (style == 1 ? 0.7 : 0.0));
+	} else if (k == 17) {
+		// Segmenti: ognuno chiaro davanti e in ombra dove copre il successivo.
+		float u = UV.x;
+		float v = UV.y;
+		if (style == 1 && pattern_id > 0 && pattern_id < 18) col = mix(col, col_t.rgb, pattern(v_rest, 0.5, u));
+		if (style == 2) col = mix(col, col_t.rgb, smoothstep(0.62, 0.72, v));
+		if (style == 3) col = mix(col, col * 0.55, (1.0 - smoothstep(0.0, 0.05, abs(abs(u) - 0.36))) * 0.8);
+		col *= 0.72 + 0.42 * sqrt(max(1.0 - u * u * 0.95, 0.0));
+		col *= 1.12 - 0.3 * v - 0.42 * smoothstep(0.86, 1.0, v);
+		col += 0.14 * band(v, 0.12, 0.3, 0.08) * (1.0 - u * u);
+		emit = glow;
+		float px = clamp(fwidth(u) * 1.4, 0.01, 0.5);
+		alpha *= 1.0 - smoothstep(1.0 - px, 1.0, abs(u));
+	} else if (k == 18) {
+		// Campana: trasparente al centro, bordo acceso, canali a raggiera.
+		float d = length(UV);
+		float a = atan(UV.y, UV.x);
+		float px = max(fwidth(d), 0.01);
+		float rim = smoothstep(0.7, 0.97, d);
+		float canal = pow(0.5 + 0.5 * cos(a * 16.0), 6.0) * smoothstep(0.25, 0.8, d);
+		vec3 base = mix(col, vec3(1.0), 0.18 * (1.0 - d));
+		if (style == 0) {                  // quattro anelli al centro
+			vec2 q = abs(turn(UV, 0.785)) - vec2(0.27, 0.0);
+			vec2 q2 = abs(turn(UV, 0.785)) - vec2(0.0, 0.27);
+			float ring = min(abs(length(q) - 0.15), abs(length(q2) - 0.15));
+			base = mix(base, col_t.rgb, 1.0 - smoothstep(0.02, 0.055, ring));
+			canal = max(canal * 0.5, 1.0 - smoothstep(0.02, 0.05, ring));
+		} else if (style == 1) base = mix(base, col_s.rgb, smoothstep(0.55, 0.75, 0.5 + 0.5 * cos(a * 12.0 + sin(d * 6.0) * 0.4)) * smoothstep(0.22, 0.4, d));
+		col = mix(base, col_t.rgb, 0.3 * canal + 0.4 * rim);
+		col += pow(clamp(dot(vec3(UV, sqrt(max(1.0 - d * d, 0.0))), normalize(vec3(light * 0.75, 0.85))), 0.0, 1.0), 14.0) * 0.45;
+		emit = max(glow, 0.3 * rim);
+		alpha *= (0.5 + 0.2 * canal + 0.32 * rim + (style == 1 ? 0.22 : 0.0)) * (1.0 - smoothstep(1.0 - px * 1.5, 1.0, d));
 	} else {
 		float d = length(UV);
 		float swirl = 0.5 + 0.5 * sin(atan(UV.y, UV.x) * 3.0 + d * 7.0 - clock * 1.6 + v_phase);

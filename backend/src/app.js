@@ -98,7 +98,7 @@ export function createApp(options = {}) {
 
   // --- rotte ---
   const open = {
-    'GET /health': () => ({ version: '0.8.0' }),
+    'GET /health': () => ({ version: '0.9.0' }),
     'POST /v1/auth/guest': (b, ip) => { limit('auth' + ip, limits.auth, 60000); if (b.secret === undefined) limit('signup' + ip, limits.signup, 3600000); return au.guest(b.secret, b.name); },
     'POST /v1/auth/login': (b, ip) => { limit('auth' + ip, limits.auth, 60000); limit('login' + String(b.username).toLowerCase(), 10, 300000); return au.login(b.username, b.password); },
     'POST /v1/auth/recover': (b, ip) => { limit('auth' + ip, limits.auth, 60000); limit('recover' + String(b.username).toLowerCase(), 5, 900000); return au.recover(b.username, b.code, b.password); },

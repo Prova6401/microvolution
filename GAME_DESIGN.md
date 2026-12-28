@@ -93,8 +93,15 @@ Nascono in un punto qualunque della mappa (`per_zone`, `count`), lontani tra lor
 ## Specie e grandezza
 52 specie con cinque gradi ciascuna, dal protobatterio alla creatura-oceano (`tiers` in `data/balance.json`). Accanto ai punti c'è la grandezza vera (`sizes`): 0,1 µm all'inizio, 0,5 mm all'uscita dalla goccia, 12 cm sulla costa, 1,2 m nella barriera, 25 m a 10 milioni di punti, 30 m al massimo.
 
+## Animali veri e simili (`data/species.json`, `species.gd`)
+- 98 animali disegnati a mano: 14 nella goccia, 18 nelle acque basse, 20 sulla costa, 20 nella barriera, 26 nell'oceano. Compaiono anche nei due mondi successivi, dove sono piccoli.
+- Chi nasce in un mondo è un animale vero sei volte su dieci (`species/real_share`), altrimenti una creatura inventata. La specie dipende da taglia, indole, ambiente e da ciò che mangia, con le stesse proporzioni di carnivori ed erbivori di prima.
+- Ogni esemplare varia un poco in tinta e proporzioni; il 12% ha la livrea di una specie vicina.
+- **Simili:** il 4% degli abitanti è della stirpe di un giocatore, e tre branchi stanno vicino a dove comincia. È simile anche chi appartiene allo stesso animale: un corpo passa per una specie quando le somiglia almeno all'80%, contando soprattutto le parti.
+- Tra simili non ci si attacca e non ci si mangia, in nessuna direzione. Chi ha il carattere Cannibale può farlo, e allora l'altro può difendersi. Tra due giocatori la regola non vale.
+
 ## Creatura
-Corpo da 3 a 10 segmenti, fino a 48 parti (128 disponibili, ognuna adatta a certi mondi), colori, motivi, materiali. Le parti cambiano le statistiche con rendimenti decrescenti; la complessità massima cresce con il livello del giocatore. Sei adattamenti fisiologici, più i quattro caratteri del genoma. Le skin (`skin` in `data/looks.json`) cambiano solo i colori.
+Corpo da 3 a 10 segmenti, fino a 48 parti (186 disponibili, ognuna adatta a certi mondi), colori, motivi, materiali. Le parti cambiano le statistiche con rendimenti decrescenti; la complessità massima cresce con il livello del giocatore. Sei adattamenti fisiologici, più i quattro caratteri del genoma. Le skin (`skin` in `data/looks.json`) cambiano solo i colori.
 
 ## Cibo
 36 tipi: alghe, plancton e detriti nella goccia; larve, vermi, uova, molluschi, crostacei, piante marine, pesciolini, meduse e carne nei mondi successivi. La dieta decide quanto rende ognuno; le etichette (`tags` in `data/foods.json`: alga, macroalga, erba, fitoplancton, particella, guscio, fondale, carcassa…) dicono su quali agiscono i caratteri genetici.

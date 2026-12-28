@@ -1,6 +1,35 @@
 # Rapporto delle prove
 
-Versione 0.8.0, 28/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito. **Nessuna prova della 0.8.0 su un telefono, un iPhone o un Mac veri.**
+Versione 0.9.0, 28/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui c'è solo ciò che è stato eseguito. **Nessuna prova della 0.9.0 su un telefono, un iPhone o un Mac veri.**
+
+## 0.9.0
+| Prova | Esito |
+|---|---|
+| Prove unitarie e della genetica, parità (1.876 confronti), traduzioni, backend, sicurezza, punto di appoggio, rete di base | 13 gruppi su 13 |
+| Primo avvio, profilo vecchio, partita, tocco, negozio, uscita, dalla goccia all'oceano, caratteri, chiusura | 9 su 11 al primo giro; `first_run` e `match` passati dopo la correzione descritta sotto |
+| Account, partita aperta, amici, lista amici, amicizia in partita, amici in mondi diversi, reti che rifiutano il collegamento, server dedicato | 9 gruppi su 9, con i servizi locali |
+| Animali veri (`g_species`): ogni specie è adatta al suo mondo, si riconosce da sola, funziona come modello nell'editor | superata |
+| Simili (`g_kin`): non si attaccano e non si mangiano in nessuna direzione, il Cannibale sì, tra giocatori la regola non vale | superata |
+| Abitanti (`g_dwellers`): nei cinque mondi nascono animali veri, ognuno nel suo ambiente, stessi risultati a parità di mondo | superata |
+| 98 specie disegnate | guardate una per una |
+| Editor con i modelli su PC e su iPhone simulato, un polpo tra i suoi simili, uno squalo bianco nell'oceano | immagini guardate |
+| Fotogrammi al secondo, qualità alta, 0.8 (una misura) → 0.9 (tre misure) | barriera 185 → 186–190, oceano 202 → 177–223: nessun calo riconoscibile |
+| Installer Windows: installazione in una cartella a parte, avvio, disinstallazione, con una copia che ha un altro identificativo | nessun errore, nessun file rimasto |
+| Pacchetti Mac (universale, firmato ad hoc), Linux e Android (`versionCode` 13, stessa firma della 0.8) | controllati come file, mai avviati |
+| Versione per il browser e iOS | non ancora preparate per la 0.9.0 |
+| Passo di simulazione in partita (limite 50 ms) | goccia 5,0 ms, barriera 3,4, oceano 3,9; picco 29 |
+
+**Difficoltà dei mondi.** Stessi abitanti, stessa taglia, prima solo inventati e poi con gli animali veri (media di 200 per gruppo):
+
+| Mondo | Solitari: vita | Solitari: attacco | Branchi: attacco |
+|---|---|---|---|
+| Goccia | 21,5 → 20,5 | 4,5 → 4,1 | 1,2 → 1,3 |
+| Acque basse | 44,7 → 45,0 | 9,6 → 7,5 | 2,5 → 2,4 |
+| Costa | 44,2 → 42,3 | 10,0 → 9,0 | 2,8 → 2,6 |
+| Barriera | 43,4 → 40,6 | 8,3 → 10,4 | 2,9 → 3,8 |
+| Oceano | 42,0 → 37,7 | 6,9 → 8,4 | 2,8 → 3,3 |
+
+**Difetti trovati e corretti.** Nel tutorial le prede più vicine potevano essere simili, che non si possono mordere: la freccia le indicava lo stesso e la lezione non andava avanti. Ora la freccia le salta e nel tutorial non nascono accanto a chi impara. I primi animali veri rendevano gli ultimi mondi più feroci (quasi due solitari su tre erano carnivori): aggiunti nove erbivori e riportata la dieta vicino alle proporzioni di prima.
 
 ## 0.8.0
 | Prova | Esito |

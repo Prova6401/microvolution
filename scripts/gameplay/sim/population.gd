@@ -21,6 +21,8 @@ class Soul:
 	var kind := ""
 	var pace := 1.0
 	var bp := {}
+	var folk := ""                      ## animale vero (vedi Species); "" = creatura inventata
+	var model := {}                     ## corpo del giocatore di cui è un simile; vuoto = nessuno
 	var genes := PackedStringArray()    ## caratteri genetici: dipendono dal seme, quindi tornano sempre uguali
 	# concorrente
 	var name := ""
@@ -118,6 +120,8 @@ func _birth(s: Soul, first: bool = false) -> void:
 	s.seed = rng.randi()
 	s.bp = {}
 	s.genes = PackedStringArray()
+	s.folk = ""
+	s.model = {}
 	s.live = 0
 	s.rival_of = 0
 	s.pos = _place(first)
@@ -157,6 +161,81 @@ func _birth(s: Soul, first: bool = false) -> void:
 		s.limit = maxf(float(st.bot_max) * pow(place, -_rarity), float(st.start) * 0.7) * grown
 		s.mass = clampf(grown * float(group.mass[0]) * exp(absf(rng.randfn(0.0, float(group.mass[1]) * (1.0 if first else 0.6)))), 1.5, s.limit)
 	s.goal = s.pos      # la meta si sceglie al primo passo
+	var people := _sim._people
+	var own := RandomNumberGenerator.new()      # chi è lo decide il suo seme: il resto del mondo non se ne accorge
+	own.seed = s.seed
+	if not people.is_empty() and own.randf() < Catalog.num("species/kin_share"):
+		_follow(s, people[own.randi() % people.size()])
+	elif own.randf() < Catalog.num("species/real_share"):
+		s.folk = Species.pick(own, _sim.world.stage, s.era, "hunter" if s.fierce else s.kind, s.mass, _sim.world.biome_at(s.pos), _diet(own, s))
+		if s.herd and s.folk != "":
+			s.full = clampi(roundi(s.full * float(Catalog.species[s.folk].herd)), 1, 16)
+			s.n = s.full
+
+
+## Che cosa mangia chi nasce: le proporzioni sono quelle delle creature inventate, così i mondi non diventano più feroci.
+func _diet(rng: RandomNumberGenerator, s: Soul) -> String:
+	var mix: Dictionary = Catalog.balance.species.herd_diets if s.herd or not s.fierce else Catalog.balance.species.diets
+	var roll := rng.randf()
+	for id: String in mix:
+		roll -= float(mix[id])
+		if roll <= 0.0:
+			return id
+	return "omni"
+
+
+## Diventa un simile di chi gioca: stessa stirpe, stessa razza, taglia non troppo lontana.
+func _follow(s: Soul, c: SimCreature) -> void:
+	s.model = c.blueprint
+	s.folk = c.folk
+	s.era = c.era()
+	s.bp = {}
+	s.stats = null
+	s.genes = PackedStringArray()
+	if s.herd:
+		var range_: Array = Catalog.balance.species.kin_mass
+		s.mass = c.mass * _sim.rng.randf_range(range_[0], range_[1])
+		s.full = _sim.rng.randi_range(2, 4)
+		s.n = s.full
+
+
+## Arriva qualcuno: qualche branco nei dintorni è della sua stirpe, gli altri sono sparsi per la mappa.
+func greet(c: SimCreature) -> void:
+	var free := herds.filter(func(s: Soul) -> bool: return s.live == 0 and not s.queued and s.model.is_empty())
+	var want := mini(_sim.kin_near, free.size())
+	var near := PackedFloat32Array()
+	for s: Soul in free:
+		near.append(s.pos.distance_squared_to(c.pos()))
+	var by := range(free.size())
+	by.sort_custom(func(a: int, b: int) -> bool: return near[a] < near[b])
+	for i in want:
+		var s: Soul = free[by[i]]
+		_follow(s, c)
+		var far := _sim.bubble(c.mass) * 0.7      # fuori dallo schermo, ma non lontano
+		if near[by[i]] > far * far:
+			s.pos = _sim._around(c.pos(), _sim.world.view_half(c.mass) * 1.4, far, 60.0)
+			s.goal = s.pos
+	for i in int(free.size() * Catalog.num("species/kin_share")):
+		_follow(free[_sim.rng.randi() % free.size()], c)
+
+
+## Il corpo di questo abitante: un simile di chi gioca, un animale vero o una creatura inventata.
+func _body_of(s: Soul) -> Dictionary:
+	if not s.model.is_empty():
+		return Species.relative(s.model, s.seed)
+	if s.folk != "":
+		return Species.individual(s.folk, s.seed)
+	return CreatureGenerator.random(s.seed, s.level, s.kind, {}, s.era)
+
+
+## Chi è un simile di chi gioca non è mai cannibale: con lui la pace vale da entrambe le parti.
+func _genes_of(s: Soul, bp: Dictionary, kind: SimCreature.Kind) -> PackedStringArray:
+	var out := _sim._inborn(bp, s.pos, kind, s.seed)
+	if not s.model.is_empty():
+		for i in range(out.size() - 1, -1, -1):
+			if out[i] == "carn_cannibal":
+				out.remove_at(i)
+	return out
 
 
 ## Metà della vita si raccoglie attorno ai luoghi ricchi, il resto è sparso: tra un posto e l'altro c'è mare vuoto.
@@ -313,10 +392,11 @@ func _embody(s: Soul) -> void:
 	c.level = s.level
 	c.upgrades = _sim.wild
 	c.habitat = _sim.world.stage
-	var bp := s.bp if not s.bp.is_empty() else CreatureGenerator.random(s.seed, s.level, s.kind, {}, s.era)
+	var bp := s.bp if not s.bp.is_empty() else _body_of(s)
 	if s.genes.is_empty():
-		s.genes = _sim._inborn(bp, s.pos, SimCreature.Kind.BOT, s.seed)
+		s.genes = _genes_of(s, bp, SimCreature.Kind.BOT)
 	c.genes = s.genes
+	c.folk = s.folk
 	c.set_blueprint(bp)
 	c.name = s.name
 	c.blueprint["name"] = s.name
@@ -352,15 +432,16 @@ func _join(s: Soul) -> bool:
 	if p == Vector2.INF:
 		return false
 	if s.stats == null:
-		s.bp = CreatureGenerator.random(s.seed, s.level, s.kind, {}, s.era)
+		s.bp = _body_of(s)
 		s.stats = StatsCalculator.compute(s.bp)
-		s.genes = _sim._inborn(s.bp, s.pos, SimCreature.Kind.FAUNA, s.seed)
+		s.genes = _genes_of(s, s.bp, SimCreature.Kind.FAUNA)
 	var c := SimCreature.new()
 	c.kind = SimCreature.Kind.FAUNA
 	c.party = "herd_%d" % s.get_instance_id()
 	c.upgrades = _sim.wild
 	c.habitat = _sim.world.stage
 	c.genes = s.genes
+	c.folk = s.folk
 	c.set_blueprint(s.bp, s.stats)
 	c.name = s.bp.name
 	c.pace = s.pace

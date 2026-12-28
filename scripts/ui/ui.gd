@@ -12,6 +12,7 @@ const DNA := Color("8df5a6")
 const WARN := Color("ffc56b")
 const DANGER := Color("ff7f8a")
 const INK := Color("04202b")
+const KIN := Color("ff9fd6")        ## i propri simili
 const HUMAN := Color("2f8bff")      ## giocatori veri: stesso blu su mappa e classifica
 const DEEP := Color("04141f")
 

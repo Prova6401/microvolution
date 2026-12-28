@@ -1244,6 +1244,12 @@ func _on_event(e: Dictionary) -> void:
 			_last_hit = -20.0
 			AudioManager.sfx("respawn")
 			_await_body()
+		"kin":
+			var b := creatures.body(int(e.o))
+			if b:
+				overlay.float_text(b.entity.pos, tr("KIN_NO"), UI.KIN, 16)
+				AudioManager.ui("error")
+			_hint("kin", tr("KIN"), tr("HINT_KIN"), UI.KIN)
 		"evolve":
 			var b := creatures.body(int(e.id))
 			if b and b.on_screen:

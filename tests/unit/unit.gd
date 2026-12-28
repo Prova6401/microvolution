@@ -1117,7 +1117,7 @@ func t_strikes() -> bool:
 	var bp := Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("A", "omni"), 1))
 	var c := sim.add_player("a", "A", bp, 5)
 	c.protect_until = 0.0
-	var foe := sim.spawn_custom(bp, c.mass * 6.0, c.pos() + Vector2.from_angle(c.motion.angle) * c.radius() * 3.2, SimCreature.Kind.FAUNA, AiBrain.Mode.DUMMY)
+	var foe := sim.spawn_custom(Blueprint.sanitize(Blueprint.recast(Blueprint.default_creature("B", "omni"), 1)), c.mass * 6.0, c.pos() + Vector2.from_angle(c.motion.angle) * c.radius() * 3.2, SimCreature.Kind.FAUNA, AiBrain.Mode.DUMMY)
 	var full := foe.health
 	_run(sim, 1.5)
 	ok("senza premere non si colpisce", foe.health >= full - 0.01, [foe.health, full])

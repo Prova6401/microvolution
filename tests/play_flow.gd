@@ -348,7 +348,7 @@ func run_first_run() -> bool:
 	var meet := func() -> void:
 		var prey: SimCreature
 		for o: SimCreature in NetworkManager.server.sim.creatures.values():
-			if o != me() and o.mass < me().mass and (prey == null or o.motion.pos.distance_to(me().motion.pos) < prey.motion.pos.distance_to(me().motion.pos)):
+			if o != me() and o.mass < me().mass and not NetworkManager.server.sim.akin(me(), o) and (prey == null or o.motion.pos.distance_to(me().motion.pos) < prey.motion.pos.distance_to(me().motion.pos)):
 				prey = o
 		if prey:
 			me().motion.pos = prey.motion.pos + Vector2(60, 0)
@@ -371,7 +371,7 @@ func run_first_run() -> bool:
 		var near := INF
 		var dir := Vector2.ZERO
 		for id: int in c.entities:
-			if id != c.my_id:
+			if id != c.my_id and not c.kin(c.entities[id]):
 				var d: Vector2 = c.entities[id].pos - c.render_pos
 				if d.length() < near:
 					near = d.length()
@@ -808,7 +808,7 @@ func run_sea() -> bool:
 		var dir := Vector2.ZERO
 		for id: int in c.entities:
 			var e: GameClient.Entity = c.entities[id]
-			if id != c.my_id and e.mass * float(Catalog.stage(1).swallow_ratio) < c.my_mass * 0.95:
+			if id != c.my_id and not c.kin(e) and e.mass * float(Catalog.stage(1).swallow_ratio) < c.my_mass * 0.95:
 				var d: Vector2 = e.pos + Vector2.from_angle(e.angle) * e.speed * 0.3 - c.render_pos
 				if d.length() < near:
 					near = d.length()

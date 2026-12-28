@@ -167,7 +167,7 @@ func _update_guide() -> void:
 			icon_name = "ab_bite"
 			for id: int in client.entities:
 				var e: GameClient.Entity = client.entities[id]
-				if id != client.my_id and e.mass < client.my_mass * 1.3:
+				if id != client.my_id and e.mass < client.my_mass * 1.3 and not client.kin(e):
 					var d := me.distance_squared_to(e.pos)
 					if d < best:
 						best = d

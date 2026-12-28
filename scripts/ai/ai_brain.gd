@@ -128,6 +128,11 @@ func _think(sim: SimWorld, c: SimCreature) -> void:
 			if o.brain and o.brain.goal == Goal.HUNT:
 				mates_prey = o.brain.target_id
 			continue
+		if sim.akin(c, o) and not sim.cannibal(o) and not sim.cannibal(c):
+			if mode == Mode.FAUNA and o.kind == SimCreature.Kind.PLAYER and d < friend_d:
+				friend_d = d      # i simili di chi gioca gli stanno volentieri vicino
+				friend = o
+			continue
 		var near := 1.0 - d / maxf(sight, 1.0)
 		var ratio := o.mass / c.mass
 		if leech and d < host_d and ratio > float(Catalog.genetics.parasite.ratio) and Biology.hostable(sim, c, o):

@@ -297,7 +297,7 @@ func _step_race(v: VBoxContainer) -> void:
 	var text := "body" if not UI.touch() else "small"
 	v.add_child(UI.hbox(UI.S3, [UI.icon("path_" + _race, 38 if not UI.touch() else 28, PATH_COLORS[_race]), UI.expand(UI.label("DIET_" + _race.to_upper(), "title" if not UI.touch() else "heading"))]))
 	var chips := UI.flow(8, [UI.chip("%s ×%s" % [tr("PATH_GROWTH"), Progression.short(float(def.growth))], "arrow_up", UI.good() if float(def.growth) > 1.0 else (UI.WARN if float(def.growth) < 1.0 else UI.MUTED)),
-		UI.chip("%s ×%s" % [tr("PATH_ATTACK"), Progression.short(float(def.damage))], "ab_bite", UI.good() if float(def.damage) > 1.0 else UI.MUTED),
+		UI.chip("%s ×%s" % [tr("PATH_ATTACK"), str(def.damage).trim_suffix(".0").replace(".", "," if TranslationServer.get_locale().begins_with("it") else ".")], "ab_bite", UI.good() if float(def.damage) > 1.0 else UI.MUTED),
 		UI.chip(key + "_FOOD", "path_" + _race, UI.ACCENT)])
 	v.add_child(chips)
 	for side: Array in [["pro", "check", UI.good()], ["con", "minus", UI.bad()]]:

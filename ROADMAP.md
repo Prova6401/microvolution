@@ -11,6 +11,7 @@
 - Chiave di firma definitiva e scheda del negozio. L'informativa sulla privacy è in `site/privacy.html`.
 
 ## Gioco
+- Guardare nelle partite vere se gli animali veri rendono Barriera e Oceano più duri: i solitari hanno un attacco del 25% più alto e circa il 10% di vita in meno rispetto alle creature inventate.
 - Bilanciare i 48 caratteri sulle partite vere: ora sono misurati solo con giocatori automatici. I primi da guardare nell'Oceano sono Necrofago opportunista (+30%) e il genoma "luce" dell'erbivoro (+37%).
 - Tarare sulle partite vere quanto dura ogni mondo e quanto cibo c'è: ora è misurato solo con giocatori automatici.
 - Inviare meno dati con 16 giocatori nella stessa zona.

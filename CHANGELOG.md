@@ -1,5 +1,16 @@
 # Registro delle modifiche
 
+## 0.9.0 — 28/12/2026
+- **98 animali veri** disegnati a mano vivono nei cinque mondi, insieme alle creature inventate: dal tardigrado e dal paramecio al polpo, al granchio, all'aragosta, al pesce pagliaccio, alla manta, allo squalo martello, all'orca, alla megattera. Circa sei abitanti su dieci sono animali veri. Ognuno sta nel suo ambiente, ha i suoi branchi e un cartellino con il nome. Due esemplari non sono mai identici, e qualcuno ha la livrea di una specie vicina.
+- **I tuoi simili.** In ogni mondo c'è chi è della tua stirpe, quasi uguale a te: due archi rosa intorno e la scritta "Un tuo simile". Alcuni ti seguono. Chi ha il corpo di un animale vero è simile a tutti quelli della sua specie.
+- **I simili non si attaccano e non si mangiano**, e loro non attaccano te. L'unica eccezione è il carattere Cannibale. Tra giocatori la regola non vale.
+- **58 parti nuove**, 7 gratuite: braccia di polpo e di calamaro, chele di granchio, astice e gambero, zampe da crostaceo e da tritone, clave da canocchia, gusci di granchio, tartaruga, nautilo, limulo e capasanta, campane di medusa, ali da razza e da manta, pinne da delfino e da balena, pinna falcata da squalo, testa a martello, rostro da pesce sega, zanna da narvalo, muso da cavalluccio e altre. Funzionano come le altre: si comprano con il DNA e cambiano le statistiche.
+- Le parti che danno una forma diversa dal pesce (braccia, gusci, campane, ali) bastano da sole a soddisfare le richieste della metamorfosi: un polpo non deve avere la coda.
+- **Animali veri nell'editor.** Una pagina nuova con modelli pronti: si sceglie l'animale e poi si cambia tutto. Si paga solo ciò che manca. La razza dell'essere non cambia; se la bocca dell'animale non è adatta, viene sostituita.
+- **14 livree** (pesce pagliaccio, chirurgo, imperatore, orca, squalo balena, polpo dagli anelli blu, pesce scorpione, carpa koi e altre) e **3 materiali**: guscio, pelle liscia, gelatina.
+- Corretto: nella scelta della razza l'attacco dell'erbivoro era scritto ×0,8 invece di ×0,85.
+- Protocollo di rete 11: per giocare insieme serve la 0.9.
+
 ## 0.8.0 — 28/12/2026
 - **Genoma.** A ogni metamorfosi si sceglie per sempre un carattere tra quattro, diversi per erbivori, onnivori e carnivori: 48 in tutto, quattro per essere. Non costano niente e non si perdono morendo. Cambiano come conviene giocare: chi vive di luce la cerca, chi tende agguati aspetta tra le piante, chi migra si sposta da una regione all'altra.
 - **Schermata di scelta** durante la metamorfosi, con pregi, difetti e l'aspetto che avrà la creatura. Se si chiude il gioco a metà si riprende da lì.

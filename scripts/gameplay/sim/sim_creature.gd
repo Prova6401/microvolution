@@ -20,6 +20,8 @@ var blueprint: Dictionary = {}
 var bp_version := 0
 var upgrades := {}          ## gradi comprati con il DNA (vedi Upgrades); per gli abitanti del mondo, quelli dello stadio
 var genes := PackedStringArray()      ## caratteri genetici permanenti della stirpe, uno per metamorfosi (vedi Genetics)
+var clan := ""              ## stirpe: chi ha la stessa è un simile (vedi SimWorld.akin)
+var folk := ""              ## animale vero a cui appartiene o somiglia (vedi Species)
 var habitat := 0            ## mondo in cui vive: decide quali caratteri valgono
 var grade := 1.0            ## scala del mondo
 var stats: CreatureStats
@@ -62,6 +64,7 @@ var limit := 0.0                  ## massa oltre la quale un concorrente quasi n
 var rival_of := 0                 ## giocatore di cui è rivale: ne segue la crescita
 var rival_ratio := 1.0
 var last_combat := -100.0
+var kin_told := -100.0            ## quando si è ricordato che un simile non si mangia
 var last_activity := -100.0
 var damagers := {}          ## id creatura -> [danno, tempo]
 var cover := 0.0
@@ -114,6 +117,9 @@ func radius() -> float:
 ## ready: statistiche già calcolate per lo stesso progetto (i membri di un branco le condividono).
 func set_blueprint(d: Dictionary, ready: CreatureStats = null) -> void:
 	blueprint = d
+	clan = str(d.get("line", ""))
+	if kind == Kind.PLAYER:
+		folk = Species.like(d)
 	stats = ready if ready else StatsCalculator.compute(d)
 	stats.grade = grade
 	Upgrades.apply(stats, upgrades, kind)

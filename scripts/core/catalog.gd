@@ -21,6 +21,7 @@ static var achievements: Dictionary = {}
 static var tree: Dictionary = {}
 static var shop: Dictionary = {}
 static var stages: Array = []             ## stadi del mondo, dalla goccia al mare
+static var species: Dictionary = {}       ## animali veri disegnati a mano (vedi Species)
 static var genetics: Dictionary = {}      ## caratteri genetici permanenti (vedi Genetics)
 static var food_radius := PackedFloat32Array()   ## per indice di tipo
 static var food_reach := 0.0
@@ -68,6 +69,7 @@ static func load_all() -> void:
 	shop = _read("shop")
 	stages = _read("stages").get("list", [])
 	genetics = _read("genetics")
+	species = _read("species")
 
 
 static func _read(file: String) -> Dictionary:

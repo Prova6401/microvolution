@@ -8,8 +8,8 @@ extends Control
 signal closed(saved_id: String)
 signal quit                            ## metamorfosi: il giocatore preferisce lasciare la partita
 
-const CATEGORIES := ["body", "mouth", "eye", "propulsion", "defense", "attack", "sensory", "support", "deco", "colors", "pattern", "material", "diet"]
-const TOUCH_TABS := [["body", "CAT_BODY", "body", ["body"]], ["parts", "ED_TAB_PARTS", "creature", ["mouth", "eye", "propulsion", "defense", "attack", "sensory", "support", "deco"]],
+const CATEGORIES := ["body", "models", "mouth", "eye", "propulsion", "defense", "attack", "sensory", "support", "deco", "colors", "pattern", "material", "diet"]
+const TOUCH_TABS := [["body", "CAT_BODY", "body", ["body", "models"]], ["parts", "ED_TAB_PARTS", "creature", ["mouth", "eye", "propulsion", "defense", "attack", "sensory", "support", "deco"]],
 	["look", "ED_TAB_LOOK", "colors", ["colors", "pattern", "material"]], ["life", "CAT_DIET", "diet", ["diet"]]]
 const COLOR_ROLES := ["p", "s", "t", "app", "eye", "mem", "glow"]
 
@@ -494,7 +494,7 @@ func _build_inventory() -> Control:
 	var rail_box := UI.vbox(3)
 	var group := ButtonGroup.new()
 	for cat: String in CATEGORIES:
-		rail_box.add_child(_rail_button(cat, group, 44))
+		rail_box.add_child(_rail_button(cat, group, 41))
 	var rail := UI.panel(UI.Glass.DEEP, 7, 29)
 	rail.add_child(rail_box)
 	rail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -586,6 +586,7 @@ func _show_category(cat: String) -> void:
 		_content.add_child(UI.label("CAT_" + cat.to_upper(), "heading"))
 	match cat:
 		"body": _body_page()
+		"models": _models_page()
 		"colors": _colors_page()
 		"pattern": _pattern_page()
 		"material": _material_page()
@@ -770,6 +771,35 @@ func _body_page() -> void:
 		box.add_child(b)
 	if not compact:
 		_content.add_child(UI.label("ED_BODY_HINT", "small", UI.MUTED, true))
+
+
+## Animali veri da cui partire: si paga solo ciò che manca, e poi si cambia tutto come si vuole.
+func _models_page() -> void:
+	if not compact and not touch:
+		_content.add_child(UI.label("ED_MODELS_HINT", "small", UI.MUTED, true))
+	var box := _page_box()
+	var list := []
+	for id: String in Species.models(model.era()):
+		var price := model.model_price(id)
+		list.append([int(price.level) > model.level, -int(Catalog.species[id].era), int(price.level), int(price.cost), id])
+	list.sort()
+	for row: Array in list:
+		var id: String = row[4]
+		var name_label := UI.label(Species.title(id), "caption")
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_label.custom_minimum_size.x = _card_w() - 12.0
+		var v := UI.vbox(3, [CreatureDisplay.make(Species.model(id, model.era(), model.race), Vector2(88 if not touch else 78, 56), false), name_label,
+			_price_row(row[3] == 0, row[0], row[3], row[2])])
+		var b := GlassButton.new()
+		b.setup("")
+		b.set_content(v, Vector4(6, 6, 6, 7))
+		b.min_size(_card_w())
+		b.tooltip_text = Species.title(id)
+		b.pressed.connect(func() -> void:
+			model.apply_model(id)
+			AudioManager.ui("confirm"))
+		box.add_child(b)
 
 
 func _colors_page() -> void:
@@ -964,7 +994,7 @@ func _update_side() -> void:
 		_pattern_props()
 	elif _category == "material":
 		_material_props()
-	elif _category == "body":
+	elif _category in ["body", "models"]:
 		_body_props()
 	elif not model.selection.is_empty():
 		_part_props()

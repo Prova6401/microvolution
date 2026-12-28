@@ -21,6 +21,8 @@ extends Resource
 @export var hit: String           ## tipo di attacco che dà (data/attacks.json)
 @export var stage: int            ## primo stadio evolutivo in cui si può avere (0 microrganismo, 1 protopesce, 2 pesce)
 @export var last_stage: int       ## ultimo stadio in cui si può avere
+@export var at: Array              ## dove la mette l'editor: [t, s, simmetria]; vuoto = secondo la zona
+@export var plan: bool            ## dà un piano corporeo diverso dal pesce (guscio, campana, braccia…): vedi Blueprint.lacks
 
 
 static func from_dict(p_id: String, d: Dictionary) -> PartDef:
@@ -44,6 +46,8 @@ static func from_dict(p_id: String, d: Dictionary) -> PartDef:
 	def.hit = d.get("hit", "")
 	def.stage = int(d.get("st", 0))
 	def.last_stage = int(d.get("end", 99))
+	def.plan = d.get("plan", false)
+	def.at = d.get("at", [])
 	return def
 
 

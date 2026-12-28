@@ -1,5 +1,5 @@
 extends Node2D
-## Foglio di verifica visiva: genera un PNG con creature diverse. Argomenti: niente | era1…era4 | parts N | recast1…recast4 | foods | genes carn|omni|herb
+## Foglio di verifica visiva: genera un PNG con creature diverse. Argomenti: niente | era1…era4 | parts N | recast1…recast4 | anatomy N (parti che imitano animali veri) | foods | genes carn|omni|herb
 
 
 func _ready() -> void:
@@ -11,6 +11,12 @@ func _ready() -> void:
 		return
 	if set_name == "genes":
 		await _genes((Array(OS.get_cmdline_user_args()) + ["", "carn"])[1])
+		return
+	if set_name == "species":
+		await _species(int((Array(OS.get_cmdline_user_args()) + ["", "0"])[1]))
+		return
+	if set_name == "anatomy":
+		await _anatomy(int((Array(OS.get_cmdline_user_args()) + ["", "0"])[1]))
 		return
 	for i in 12:
 		var d := Blueprint.default_creature() if i == 0 else CreatureGenerator.random(i * 97 + 5, 4 + i * 3)
@@ -77,6 +83,73 @@ func _genes(diet: String) -> void:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://tests/output/creatures_genes_%s.png" % diet)
+	get_tree().quit()
+
+
+## Ogni parte di Anatomy da sola su un corpo semplice, con il nome.
+func _anatomy(page: int) -> void:
+	var ids := Catalog.parts.keys().filter(func(id: String) -> bool: return Anatomy.draws(Catalog.part(id).shape))
+	var views: Array[CreatureView] = []
+	for i in 20:
+		if i + page * 20 >= ids.size():
+			break
+		var def := Catalog.part(ids[i + page * 20])
+		var d := Blueprint.default_creature()
+		d.era = clampi(def.stage, 1, 4)
+		d.material.look = 6
+		d.body.nodes = [[14, 0], [24, 24], [28, 26], [20, 26], [10, 24]].map(func(r: Array) -> Dictionary: return {"g": float(r[1]), "w": float(r[0]), "y": 0.0, "a": 0.0})
+		d.colors = {"p": "#d9704a", "s": "#7a2f2a", "t": "#ffe2b8", "app": "#e58a5a", "eye": "#1d1a22", "mem": "#ffc58a", "glow": "#ffd9a0"}
+		var spot := EditorModel.spot_for(def)
+		d.parts = [Blueprint.new_part(def.id, spot.t, spot.s, spot.sym)]
+		if def.category != "eye":
+			d.parts.append(Blueprint.new_part("eye_fish", 0.14, 0.72, Blueprint.SYM_BILATERAL))
+		var v := CreatureView.new()
+		add_child(v)
+		v.set_blueprint(d)
+		v.position = Vector2(170 + (i % 5) * 316, 105 + (i / 5) * 222)
+		v.scale = Vector2.ONE * 0.85
+		views.append(v)
+		var l := Label.new()
+		l.text = def.id
+		l.position = v.position + Vector2(-60, 88)
+		add_child(l)
+	for f in 40:
+		for v in views:
+			v.animate(1.0 / 60.0, -0.1, 0.8)
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://tests/output/creatures_anatomy%d.png" % page)
+	get_tree().quit()
+
+
+## Gli animali veri, venti per pagina, con il nome; accanto a ciascuno la specie riconosciuta se non è la sua.
+func _species(page: int) -> void:
+	var ids: Array = Catalog.species.keys().slice(page * 20, page * 20 + 20)
+	var views: Array[CreatureView] = []
+	for i in ids.size():
+		var d := Species.blueprint(ids[i])
+		var v := CreatureView.new()
+		add_child(v)
+		v.set_blueprint(d)
+		v.position = Vector2(170 + (i % 5) * 316, 105 + (i / 5) * 222)
+		v.scale = Vector2.ONE * minf(1.5, 118.0 / v.shape.bound)
+		views.append(v)
+		var l := Label.new()
+		l.text = "%s · %d · %s" % [ids[i], d.era, Species.title(ids[i])]
+		l.position = v.position + Vector2(-110, 88)
+		add_child(l)
+		if page == 0 and i == 0:
+			for era in 5:
+				print("modelli ", era, ": ", Species.models(era).size(), "/", Catalog.species.values().filter(func(s: Dictionary) -> bool: return int(s.era) == era).size())
+		var seen := Species.like(d)
+		if seen != ids[i] or not Blueprint.misfits(d).is_empty() or not Blueprint.lacks(d).is_empty() or d.parts.size() != Catalog.species[ids[i]].parts.size():
+			print(ids[i], " vista come ", seen, " fuori ", Blueprint.misfits(d), " manca ", Blueprint.lacks(d), " parti ", d.parts.size(), "/", Catalog.species[ids[i]].parts.size())
+	for f in 40:
+		for v in views:
+			v.animate(1.0 / 60.0, -0.1, 0.8)
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://tests/output/creatures_species%d.png" % page)
 	get_tree().quit()
 
 

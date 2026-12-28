@@ -272,10 +272,11 @@ static func _allowed(item: String, level: int, owned: Dictionary) -> bool:
 	return int(Catalog.item_info(item).get("level", 999)) <= level and (owned.is_empty() or owned.has(item))
 
 
+## Le parti che danno un piano corporeo (gusci, campane, braccia) restano agli animali disegnati a mano e a chi gioca.
 static func _pick(rng: RandomNumberGenerator, category: String, level: int, owned: Dictionary, fallback: String, zones: Array = []) -> String:
 	var pool := []
 	for def: PartDef in Catalog.parts.values():
-		if def.category == category and _allowed(def.id, level, owned) and (zones.is_empty() or def.zone in zones):
+		if def.category == category and not def.plan and _allowed(def.id, level, owned) and (zones.is_empty() or def.zone in zones):
 			pool.append(def.id)
 	return fallback if pool.is_empty() else pool[rng.randi() % pool.size()]
 

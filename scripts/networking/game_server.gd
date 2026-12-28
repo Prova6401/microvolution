@@ -59,6 +59,7 @@ func _world_config(stage: int) -> Dictionary:
 		c["biome"] = def.main
 	elif float(config.get("plenty", 1.0)) > 1.0:      # tutorial: mare ricco, per provare tutto senza cercare a lungo
 		c["food"] = float(Catalog.stage(0).food) * float(config.plenty)
+		c["kin_near"] = 0      # niente simili accanto a chi sta imparando a mordere
 	return c
 
 
@@ -841,7 +842,7 @@ func _broadcast(sim: SimWorld) -> void:
 		for row: Array in strangers.slice(0, 6):
 			var c: SimCreature = row[1]
 			s.known[c.id] = c.bp_version
-			transport.send(s.peer, Protocol.pack_json(Protocol.INFO, {"id": c.id, "v": c.bp_version, "n": c.name, "k": c.kind, "l": c.level, "u": c.upgrades if c.kind == SimCreature.Kind.PLAYER else {}, "p": c != s.creature and s.party != "" and c.party == s.party, "g": Genetics.pack(c.stats.genes), "b": c.blueprint}), true)
+			transport.send(s.peer, Protocol.pack_json(Protocol.INFO, {"id": c.id, "v": c.bp_version, "n": c.name, "k": c.kind, "l": c.level, "u": c.upgrades if c.kind == SimCreature.Kind.PLAYER else {}, "p": c != s.creature and s.party != "" and c.party == s.party, "g": Genetics.pack(c.stats.genes), "s": c.folk, "b": c.blueprint}), true)
 		s.snap_seq = (s.snap_seq + 1) % 0xFFFF
 		var base := s.ack_snap if s.history.has(s.ack_snap) else Protocol.NO_BASE
 		transport.send(s.peer, SnapshotCodec.encode(s.snap_seq, base, sim.time, s.last_seq, _self_state(s), visible, s.history.get(base, {})), false)

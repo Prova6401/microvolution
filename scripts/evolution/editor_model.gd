@@ -164,11 +164,15 @@ func primary() -> Dictionary:
 
 ## Punto naturale per una parte aggiunta con un solo tocco.
 func default_spot(def: PartDef) -> Dictionary:
-	var used := 0
-	for p: Dictionary in bp.parts:
-		if p.id == def.id:
-			used += 1
+	return spot_for(def, bp.parts.filter(func(p: Dictionary) -> bool: return p.id == def.id).size())
+
+
+## used: quante ce ne sono già; le copie in più si spostano verso la coda.
+static func spot_for(def: PartDef, used: int = 0) -> Dictionary:
 	var shift := fmod(used * 0.17, 0.5)
+	if not def.at.is_empty():
+		var t := float(def.at[0])
+		return {"t": clampf(t + shift, 0.0, 0.95) if def.zone in ["edge", "any"] and t > 0.0 and t < 1.0 else t, "s": float(def.at[1]), "sym": int(def.at[2])}
 	match def.zone:
 		"head": return {"t": 0.04, "s": 0.0, "sym": Blueprint.SYM_NONE}
 		"tail": return {"t": 1.0, "s": 0.0, "sym": Blueprint.SYM_NONE}
@@ -316,6 +320,27 @@ func apply_shape(id: String) -> void:
 			nodes.append({"g": float(row[1]), "w": float(row[0]), "y": 9.0 * sin(i * 1.1) if id == "bean" else 0.0, "a": 0.0})
 		bp.body.nodes = nodes)
 	select_node(-1)
+
+
+## Parte da un animale vero: corpo, parti e livrea suoi; nome, razza e specializzazione restano quelli dell'essere.
+func apply_model(id: String) -> void:
+	edit(func() -> void:
+		var d := Species.model(id, era(), race)
+		for key: String in ["body", "parts", "colors", "pattern", "material"]:
+			bp[key] = d[key])
+	select(-1)
+	select_node(-1)
+
+
+## Quanto DNA e quale livello servono per avere quell'animale.
+func model_price(id: String) -> Dictionary:
+	var d := Species.model(id, era(), race)
+	var lvl := 1
+	for item in Blueprint.required_items(d):
+		lvl = maxi(lvl, int(Catalog.item_info(item).level))
+	while lvl < 100 and (Blueprint.complexity(d) > Progression.complexity_limit(lvl) or Blueprint.cosmetic_slots(d) > Progression.cosmetic_limit(lvl)):
+		lvl += 1
+	return {"cost": Blueprint.missing_cost(d, owned), "level": lvl}
 
 
 # --- aspetto e biologia ---------------------------------------------------------------

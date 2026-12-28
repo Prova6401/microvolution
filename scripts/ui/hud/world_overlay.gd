@@ -8,6 +8,7 @@ var to_screen: Callable
 var guides: Array[Dictionary] = []      ## {p, icon, color, text, always} indicatori di direzione
 var home := Vector2.INF                 ## centro del proprio territorio, per chi ne ha uno
 var sight := INF                        ## raggio del campo visivo in pixel: ciò che è oltre resta nascosto
+var _named := {}                        ## creatura -> animale da scrivere (vedi _choose_named)
 var feel := INF                         ## fin dove si avverte una presenza nel buio
 var giants: DistantGiants               ## sagome sullo sfondo: chi è un giocatore vero porta il nome
 var _floats: Array[Dictionary] = []
@@ -231,11 +232,41 @@ func _bar(c: Color) -> StyleBoxFlat:
 	return _pill
 
 
+## Che animale è: un solo cartellino per specie, su quello più vicino, così un branco non riempie lo schermo di scritte.
+func _choose_named(show_names: bool) -> void:
+	var before := _named
+	_named = {}
+	if not show_names:
+		return
+	var me: Vector2 = client.render_pos
+	var best := {}      # specie -> [distanza, id]
+	for id: int in layer.bodies:
+		var b: CreatureLayer.Body = layer.bodies[id]
+		var e := b.entity
+		if id == client.my_id or not b.on_screen or e.health <= 0.0 or b.mass < client.my_mass * 0.02:
+			continue
+		var kin := client.kin(e)
+		if e.folk == "" and not kin or e.kind == SimCreature.Kind.PLAYER:
+			continue
+		var text := Species.title(e.folk)
+		if kin:
+			text = tr("KIN") if text == "" else "%s · %s" % [tr("KIN"), text]
+		if e.kind == SimCreature.Kind.BOT:
+			_named[id] = text
+			continue
+		var d := e.pos.distance_to(me) * (0.7 if before.has(id) else 1.0)      # chi ha già il cartellino lo tiene, se resta vicino
+		if not best.has(text) or d < best[text][0]:
+			best[text] = [d, id]
+	for text: String in best:
+		_named[best[text][1]] = text
+
+
 func _names() -> void:
 	var show_names: bool = SettingsManager.read("show_names")
 	var font := UI.font("medium")
 	var fs := UI.text_size("caption")
 	var zoom: float = (to_screen.call(Vector2(1, 0)) - to_screen.call(Vector2.ZERO)).x
+	_choose_named(show_names)
 	for id: int in layer.bodies:
 		var b: CreatureLayer.Body = layer.bodies[id]
 		var e := b.entity
@@ -257,6 +288,11 @@ func _names() -> void:
 			draw_arc(to_screen.call(e.pos), r * 1.5, 0, TAU, 40, Color(UI.ACCENT, 0.32 * a), 2.0, true)
 		if e.kind == SimCreature.Kind.BOSS:
 			tag = true
+		var kin := not mine and client.kin(e)
+		if kin:      # due archi intorno: è un simile, non si mangia
+			for side: float in [0.0, PI]:
+				draw_arc(spot, r * 1.4, side - 0.5, side + 0.5, 12, Color(UI.KIN, 0.6 * a), 2.0, true)
+		var folk: String = _named.get(id, "")
 		# Vita e attacco in numeri, accanto alla barra. Le prede minuscole restano pulite finché non sono ferite.
 		if e.health < 0.97 or (not mine and e.stats and (e.kind != SimCreature.Kind.FAUNA or b.mass > client.my_mass * 0.12)):
 			var w := clampf(r * 2.0, 46.0, 130.0)
@@ -271,15 +307,19 @@ func _names() -> void:
 			draw_style_box(_bar(Color(0, 0.05, 0.08, 0.6 * a)), Rect2(at.x - w * 0.5 - 1.5, at.y - 4.5, w + 3.0, 8))
 			draw_style_box(_bar(Color(UI.good() if e.health > 0.35 else UI.bad(), 0.95 * a)), Rect2(at.x - w * 0.5, at.y - 3, maxf(w * e.health, 5.0), 5))
 			at.y -= 11.0 + (fs + 2.0 if e.stats else 0.0)
-		if tag:
-			var c := UI.TEXT
-			if e.mate:
+		if tag or folk != "":
+			var c := UI.TEXT if tag else UI.MUTED
+			if kin:
+				c = UI.KIN
+			elif e.mate:
 				c = UI.ACCENT
 			elif b.mass > client.my_mass * 1.6:
 				c = UI.bad()
 			elif b.mass < client.my_mass * 0.6:
 				c = UI.good()
-			var text := e.name if e.kind != SimCreature.Kind.BOSS else tr("BOSS_NAME")
+			var text := tr("BOSS_NAME") if e.kind == SimCreature.Kind.BOSS else (e.name if tag else folk)
+			if tag and folk != "" and e.kind == SimCreature.Kind.BOT:
+				text += " · " + folk
 			if e.kind == SimCreature.Kind.PLAYER:
 				var half_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5
 				draw_circle(at - Vector2(half_w + 9.0, 4.5), 4.5, Color(1, 1, 1, 0.9 * a))

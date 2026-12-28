@@ -33,7 +33,21 @@
     "rainbow": {"i":30, "lvl":1, "cost":4000, "skin":["#ff6fa8", "#5a6bff", "#ffe45a", "#4ce0c0", "#2a1c4a", "#ffffff", "#ffffff"]},
     "gold": {"i":31, "lvl":1, "cost":5000, "skin":["#ffcf4a", "#9a6410", "#fff3b8", "#ffb91f", "#3a2508", "#fff0b0", "#ffe27a"]},
     "galaxy": {"i":32, "lvl":1, "cost":5000, "skin":["#6a4be0", "#150b3a", "#ff9af0", "#8f6bff", "#0a0620", "#d9c8ff", "#b89aff"]},
-    "lava": {"i":33, "lvl":1, "cost":6000, "skin":["#3a2320", "#1a0d0c", "#ff7a1f", "#ff5a1a", "#120605", "#ffb070", "#ff8a2a"]}
+    "lava": {"i":33, "lvl":1, "cost":6000, "skin":["#3a2320", "#1a0d0c", "#ff7a1f", "#ff5a1a", "#120605", "#ffb070", "#ff8a2a"]},
+    "anemonefish": {"i":34, "lvl":1, "cost":900, "skin":["#ff7a1c","#1a0f0a","#ffffff","#ff8a2c","#0c0c0c","#ffa04c","#ffd0a0"]},
+    "surgeonfish": {"i":35, "lvl":1, "cost":1100, "skin":["#1f5ae8","#0a0f2a","#ffd81c","#ffd81c","#0c0c0c","#ffe04c","#a0c8ff"]},
+    "emperor": {"i":36, "lvl":1, "cost":1400, "skin":["#2c4fd0","#0f1a4a","#ffd83c","#2f58e0","#0c0c0c","#ffd84c","#c0d8ff"]},
+    "orca": {"i":37, "lvl":1, "cost":1600, "skin":["#14181e","#080a0e","#ffffff","#14181e","#0c0c0c","#2c343e","#e0f0ff"]},
+    "whaleshark": {"i":38, "lvl":1, "cost":1500, "skin":["#4a6478","#1c2c3a","#f4fbff","#42596c","#040404","#88a0b0","#d8f0ff"]},
+    "bannerfish": {"i":39, "lvl":1, "cost":1000, "skin":["#fff4d8","#14100c","#ffd83c","#14100c","#0c0c0c","#fff0c0","#fff0c8"]},
+    "shark": {"i":40, "lvl":1, "cost":900, "skin":["#6f7c84","#2f383e","#f8fbfb","#64717a","#040404","#a8b4bc","#e0ecf4"]},
+    "bluerings": {"i":41, "lvl":1, "cost":2200, "skin":["#f0c83c","#8a5a1c","#fff0b0","#f0d060","#140c08","#ffe890","#2c8aff"]},
+    "lionfish": {"i":42, "lvl":1, "cost":1300, "skin":["#a83a24","#4a120c","#fff0e0","#d8704c","#0c0c0c","#ffd8c0","#ffd0b8"]},
+    "mackerel": {"i":43, "lvl":1, "cost":700, "skin":["#3c9a9a","#0f3038","#f4ffff","#6ab0b0","#0c0c0c","#b8e0e0","#d0ffff"]},
+    "leopard": {"i":44, "lvl":1, "cost":1200, "skin":["#c89a3c","#4a2c10","#f8e8a8","#a87c30","#0c0c0c","#e0c070","#f0d890"]},
+    "humpback": {"i":45, "lvl":1, "cost":1500, "skin":["#3a4a5c","#141c28","#e8f0f4","#33414f","#0c0c0c","#788a9c","#d8ecff"]},
+    "mandarin": {"i":46, "lvl":1, "cost":1800, "skin":["#1f6ae0","#ff7a1c","#3cd8c0","#ff8a2c","#c83c1c","#ffa04c","#a0f0ff"]},
+    "koi": {"i":47, "lvl":1, "cost":1300, "skin":["#ff5a2c","#1c1c22","#ffffff","#fff0e8","#0c0c0c","#ffd8c8","#ffe0d0"]}
   },
   "materials": {
     "membrane":   {"i":0, "end":0, "lvl":1, "cost":0,   "alpha":0.80, "gloss":0.55, "iri":0.10, "sss":0.7},
@@ -47,7 +61,10 @@
     "skin":       {"i":8, "st":1, "end":2, "lvl":1, "cost":0,  "alpha":0.95, "gloss":0.45, "iri":0.10, "sss":0.28},
     "sleek":      {"i":9, "st":3, "lvl":1, "cost":0,  "alpha":1.0,  "gloss":0.85, "iri":0.30, "sss":0.04},
     "hide":       {"i":10, "st":2, "end":3, "lvl":1, "cost":0,  "alpha":1.0,  "gloss":0.22, "iri":0.04, "sss":0.12},
-    "pelagic":    {"i":11, "st":4, "lvl":1, "cost":0,  "alpha":1.0,  "gloss":0.85, "iri":0.14, "sss":0.02}
+    "pelagic":    {"i":11, "st":4, "lvl":1, "cost":0,  "alpha":1.0,  "gloss":0.85, "iri":0.14, "sss":0.02},
+    "shell":    {"i":12, "st":1, "look":5, "lvl":1, "cost":0, "alpha":1.0, "gloss":0.6, "iri":0.05, "sss":0.05},
+    "smooth":   {"i":13, "st":1, "look":6, "lvl":1, "cost":0, "alpha":1.0, "gloss":0.7, "iri":0.08, "sss":0.16},
+    "jelly":    {"i":14, "st":1, "look":6, "lvl":1, "cost":0, "alpha":0.62, "gloss":0.8, "iri":0.25, "sss":1.0}
   },
   "palettes": {
     "lagoon":  ["#1fb8b0", "#0a5f86", "#c9fff2", "#4fe0c8", "#0d2b3a", "#9ff5ff", "#5ffff0"],

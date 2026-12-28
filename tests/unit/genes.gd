@@ -1047,7 +1047,7 @@ func g_network() -> bool:
 	q2[8] = 0x81
 	var delta := SnapshotCodec.encode(2, 1, 1.05, 0, [], {7: q2}, {7: q})
 	ok("solo se cambiano", SnapshotCodec.decode(delta, {1: first.state}).state[7] == q2 and SnapshotCodec.encode(3, 1, 1.1, 0, [], {7: q}, {7: q}).size() < delta.size())
-	ok("versione del formato aggiornata", Protocol.VERSION == 10 and int(Catalog.num("net/protocol")) == Protocol.VERSION, [Protocol.VERSION, Catalog.num("net/protocol")])
+	ok("versione del formato aggiornata", Protocol.VERSION == 11 and int(Catalog.num("net/protocol")) == Protocol.VERSION, [Protocol.VERSION, Catalog.num("net/protocol")])
 	# Il server è l'unico a decidere: genoma di un'altra razza o mancante, niente ingresso nei mondi avanzati.
 	var hub := {"n": 0}
 	for row: Array in [[{}, 2, false], [{"1": "carn_cannibal", "2": "carn_pursuer"}, 2, false], [{"1": "herb_colonial"}, 2, false], [{"1": "herb_colonial", "2": "herb_grazer"}, 2, true], [{}, 0, true]]:
@@ -1136,4 +1136,112 @@ func g_cost() -> bool:
 		sim.dispose()
 	print("INFO  costo di un passo nell'oceano: senza caratteri %.2f ms, con %.2f ms" % [ms[false], ms[true]])
 	ok("entro il tempo di un passo", ms[true] < 25.0, ms)
+	return true
+
+
+# --- animali veri e simili ----------------------------------------------------
+
+func g_species() -> bool:
+	ok("almeno cinquanta animali veri", Catalog.species.size() >= 50, Catalog.species.size())
+	var stamps := {}
+	for id: String in Catalog.species:
+		var sp: Dictionary = Catalog.species[id]
+		var d := Species.blueprint(id)
+		ok("ha un nome", Species.title(id) != "SPECIES_" + id.to_upper(), id)
+		ok("adatto alla sua era", Blueprint.misfits(d).is_empty() and Blueprint.lacks(d).is_empty(), [id, Blueprint.misfits(d), Blueprint.lacks(d)])
+		ok("nessuna parte persa", d.parts.size() == sp.parts.size() and d.pattern.id == sp.pattern.id and d.material.id == sp.material.id, id)
+		ok("ha bocca e propulsione", not Blueprint.validate(d, {}, 200) in ["ERR_BP_MOUTH", "ERR_BP_DRIVE", "ERR_BP_SIZE", "ERR_BP_PART"], [id, Blueprint.validate(d, {}, 200)])
+		ok("riconosciuto per quello che è", Species.like(d) == id, [id, Species.like(d)])
+		stamps[JSON.stringify([d.body, d.parts, d.colors, d.pattern.id])] = true
+		var a := Species.individual(id, 5)
+		var b := Species.individual(id, 6)
+		ok("due esemplari non identici, ma della stessa forma", JSON.stringify(a.colors) + JSON.stringify(a.body) != JSON.stringify(b.colors) + JSON.stringify(b.body) and a.parts.size() == b.parts.size() and Species.individual(id, 5).colors == a.colors, id)
+		ok("identificativo valido in rete", Blueprint.sanitize(a).line == a.line, a.line)
+		for biome: String in sp.get("in", []):
+			ok("ambiente esistente", Catalog.biomes.has(biome), [id, biome])
+	ok("tutti diversi tra loro", stamps.size() == Catalog.species.size())
+	for era in Catalog.stages.size():
+		ok("modelli in ogni mondo", Species.models(era).size() >= 14, [era, Species.models(era).size()])
+		for race: String in ["herb", "omni", "carn"]:
+			for id: String in Species.models(era):
+				var st := StatsCalculator.compute(Species.model(id, era, race))
+				ok("il modello sa nutrire la sua razza", maxf(float(st.diet.plant), float(st.diet.meat)) >= 0.6, [id, race, st.diet])
+	var ed := EditorModel.new()
+	var mine := _body("omni", 2)
+	ed.load_blueprint(mine)
+	var before := JSON.stringify(ed.bp)
+	ed.apply_model("octopus")
+	ok("un modello cambia corpo e parti, non l'identità", ed.bp.line == mine.line and ed.bp.id == mine.id and ed.bp.name == mine.name and ed.bp.diet == ed.race and ed.bp.parts.any(func(p: Dictionary) -> bool: return p.id == "arms_octopus"))
+	ok("il prezzo è quello di ciò che manca", ed.model_price("octopus").cost == ed.cost(), [ed.model_price("octopus"), ed.cost()])
+	ed.undo()
+	ok("e si annulla in un passo", JSON.stringify(ed.bp) == before)
+	var plain := 0
+	for i in 60:
+		if Species.like(CreatureGenerator.random(i * 13 + 1, 8, "hunter", {}, i % 5)) != "":
+			plain += 1
+	ok("le creature inventate non passano per animali veri", plain <= 3, plain)
+	return true
+
+
+## I simili non si mangiano, a meno di essere cannibali; tra giocatori la regola non vale.
+func g_kin() -> bool:
+	var sim := _sim(2)
+	var p := _one(sim, "carn", [], 400.0)
+	p.motion.angle = 0.0
+	var same := sim.spawn_custom(Species.relative(p.blueprint, 3), 40.0, p.pos() + Vector2(300, 0), SimCreature.Kind.FAUNA, AiBrain.Mode.DUMMY)
+	var other := _dummy(sim, "omni", 40.0, p.pos() + Vector2(300, 300), SimCreature.Kind.FAUNA)
+	same.protect_until = 0.0
+	ok("stessa stirpe", same.clan == p.clan and sim.akin(p, same) and not sim.akin(p, other))
+	ok("un simile non si attacca, gli altri sì", not sim.hostile(p, same) and not sim.hostile(same, p) and sim.hostile(p, other))
+	var bite := func(o: SimCreature) -> Array:
+		var start := o.health
+		var ev := _run(sim, 2.5, func() -> void:
+			if o.alive:
+				_front(p, o, 0.1)
+			Strikes.hold(sim, p, true)
+			p.motion.vel = Vector2.ZERO)
+		return [o.alive and o.health >= start - 0.01, ev.filter(func(e: Dictionary) -> bool: return e.t == "kin").size()]
+	var tried: Array = bite.call(same)
+	ok("morderlo non gli fa niente", tried[0], same.health)
+	ok("chi gioca viene avvisato, senza insistere", tried[1] == 1, tried[1])
+	ok("un estraneo invece si mangia", not bite.call(other)[0])
+	p.genes = PackedStringArray(["carn_cannibal"])
+	p.set_blueprint(p.blueprint)
+	ok("con Cannibale si può", sim.hostile(p, same))
+	ok("e lo si mangia davvero", not bite.call(same)[0])
+	# Lo stesso animale, anche se di stirpe diversa.
+	var sq := sim.add_player("squid", "S", Species.model("octopus", 2, "carn"), 60, "", 400.0, {}, PackedStringArray())
+	sq.protect_until = 0.0
+	var wild := sim.spawn_custom(Species.individual("octopus", 9), 60.0, sq.pos() + Vector2(300, 0), SimCreature.Kind.BOT, AiBrain.Mode.DUMMY)
+	wild.folk = "octopus"
+	wild.protect_until = 0.0
+	ok("chi si fa polpo è un polpo", sq.folk == "octopus" and sim.akin(sq, wild) and not sim.hostile(sq, wild), sq.folk)
+	var twin := sim.add_player("squid2", "T", Species.model("octopus", 2, "carn"), 60, "", 400.0, {}, PackedStringArray())
+	twin.protect_until = 0.0
+	ok("tra giocatori resta la sfida", sim.hostile(sq, twin))
+	sim.dispose()
+	return true
+
+
+## Chi abita i mondi: animali veri, simili di chi gioca, creature inventate.
+func g_dwellers() -> bool:
+	for stage in Catalog.stages.size():
+		var sim := SimWorld.new({"seed": 7, "stage": stage, "food": 0, "events": false})
+		while sim.souls.busy():
+			sim.souls.populate(200)
+		var p := _one(sim, "omni")
+		var all := sim.souls.bots + sim.souls.herds
+		var real := all.filter(func(s: Population.Soul) -> bool: return s.folk != "" and s.model.is_empty())
+		var kinds := {}
+		for s: Population.Soul in real:
+			kinds[s.folk] = true
+		var mine := all.filter(func(s: Population.Soul) -> bool: return s.model.get("line", "") == p.clan)
+		var here: int = Catalog.species.values().filter(func(sp: Dictionary) -> bool: return int(sp.era) == stage).size()
+		ok("circa metà sono animali veri", real.size() > all.size() * 0.3 and real.size() < all.size() * 0.8, [stage, real.size(), all.size()])
+		ok("si vedono quasi tutte le specie del mondo", kinds.size() >= here * 0.8, [stage, kinds.size(), here])
+		ok("qualche branco è della stirpe di chi gioca", mine.size() >= 3 and mine.size() < all.size() * 0.12, [stage, mine.size()])
+		_run(sim, 3.0)
+		var kin := sim.creatures.values().filter(func(c: SimCreature) -> bool: return c != p and sim.akin(p, c))
+		ok("e qualcuno è già nei dintorni", not kin.is_empty() and kin.all(func(c: SimCreature) -> bool: return not c.genes.has("carn_cannibal") or c.clan != p.clan), [stage, kin.size()])
+		sim.dispose()
 	return true

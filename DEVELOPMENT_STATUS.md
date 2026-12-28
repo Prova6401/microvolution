@@ -1,10 +1,11 @@
 # Stato dello sviluppo
 
-Versione 0.8.0 (28/12/2026). Giocabile da soli, con chiunque prema "Gioca" e tra amici, in cinque mondi.
+Versione 0.9.0 (28/12/2026). Giocabile da soli, con chiunque prema "Gioca" e tra amici, in cinque mondi.
 
 Account, classifiche, partite aperte e lista amici sono **attivi** sul progetto Supabase dal 26/12/2026.
 
 ## Completato e provato
+- **Animali veri e simili (0.9):** 98 specie, 58 parti, 14 livree, modelli nell'editor, regola dei simili e del Cannibale. Prove `g_species`, `g_kin`, `g_dwellers`; tutte le specie guardate una per una.
 - **Genetica (0.8):** 48 caratteri permanenti, scelta nella metamorfosi, recupero delle scelte per i profili della 0.7, pagina Genoma, indicatori, mutazioni visibili, ambiente, carcasse, nutrienti, filtrazione, fotosintesi, concorrenti con un genoma. Dettagli, valori e misure in [GENETIC_EVOLUTION_UPDATE_REPORT.md](GENETIC_EVOLUTION_UPDATE_REPORT.md).
 - Razze, attacco e vita in numeri, colpo potente, potenziamenti legati al livello, campo visivo, grandezza vera, skin (prove unitarie, `play_flow -- first_run` e `match`, immagini guardate su schermo da telefono e da PC).
 - Primo avvio, editor, partita contro il computer, evoluzione in partita, morte e rientro, missioni, salvataggi: prove automatiche che usano la vera interfaccia.

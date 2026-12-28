@@ -25,6 +25,7 @@ class Entity:
 	var mate := false
 	var blueprint: Dictionary = {}
 	var stats: CreatureStats
+	var folk := ""                    ## animale vero a cui appartiene o somiglia (vedi Species)
 	var genes := PackedStringArray()  ## caratteri genetici attivi in questo mondo
 	var version := -1
 	var seen := 0.0
@@ -510,6 +511,9 @@ func _apply_info(e: Entity, d: Dictionary) -> void:
 	e.level = int(d.l)
 	e.mate = d.p
 	e.blueprint = Blueprint.sanitize(d.b)
+	e.folk = str(d.get("s", ""))
+	if not Species.has(e.folk):
+		e.folk = ""
 	e.stats = StatsCalculator.compute(e.blueprint)
 	e.stats.grade = world.scale if world else 1.0
 	Upgrades.apply(e.stats, Upgrades.clean(d.get("u"), int(Catalog.balance.progression.max_level)) if e.kind == SimCreature.Kind.PLAYER else Upgrades.wild(stage), e.kind as SimCreature.Kind)
@@ -593,6 +597,14 @@ static func _clean_above(raw: Variant) -> Array:
 ## Una prova da superare (minigioco o guardiano), non un tesoro o un fenomeno del mare.
 static func is_challenge(e: Dictionary) -> bool:
 	return str(e.get("type", "")) == "predator" or Catalog.events.types.get(str(e.get("type", "")), {}).get("game", false)
+
+
+## Un mio simile: stessa stirpe, o lo stesso animale. Come SimWorld.akin: tra giocatori non vale.
+func kin(e: Entity) -> bool:
+	var me: Entity = entities.get(my_id)
+	if me == null or e == me or e.kind == SimCreature.Kind.PLAYER or e.blueprint.is_empty() or me.blueprint.is_empty():
+		return false
+	return str(e.blueprint.line) == str(me.blueprint.line) or (e.folk != "" and e.folk == me.folk)
 
 
 ## Un evento cominciato e abbastanza vicino da riguardarmi.

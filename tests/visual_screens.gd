@@ -111,7 +111,7 @@ func shot_editor(cat: String) -> void:
 
 
 ## Un ambiente di uno stadio, con un corpo adatto. Arg: stadio,bioma[,massa mostrata], per esempio "3,coralgarden,20000".
-func shot_sea(arg: String) -> void:
+func shot_sea(arg: String, stay: bool = false) -> void:
 	var parts := arg.split(",")
 	var stage := int(parts[0])
 	SceneManager._busy = false
@@ -145,10 +145,34 @@ func shot_sea(arg: String) -> void:
 	me.motion.pos = spot
 	me.mass = maxf(me.mass, sea.world.start_mass)
 	await snap("stage%d_%s" % [stage, parts[1]], 7.0)
-	await NetworkManager.stop()
+	if not stay:
+		await NetworkManager.stop()
 
 
 ## Editor con una metamorfosi da completare. Arg: stadio da raggiungere.
+## Chi gioca nei panni di un animale vero, accanto a un suo simile e ad altre specie. Arg: stadio,bioma,specie
+func shot_folk(arg: String) -> void:
+	var parts := arg.split(",")
+	var stage := int(parts[0])
+	await shot_sea("%s,%s" % [parts[0], parts[1]], true)
+	var sim: SimWorld = NetworkManager.server.world_at(stage)
+	var me: SimCreature = NetworkManager.server.sessions.values()[0].creature
+	var d := Species.model(parts[2], stage, str(me.blueprint.diet))
+	d.id = me.blueprint.id
+	d.line = me.blueprint.line
+	d.name = me.blueprint.name
+	me.set_blueprint(d)
+	me.bp_version += 1
+	var around := Catalog.species.keys().filter(func(id: String) -> bool: return int(Catalog.species[id].era) == stage and id != parts[2])
+	for i in 9:
+		var id: String = parts[2] if i < 2 else around[(i * 5) % around.size()]
+		var c := sim.spawn_custom(Species.individual(id, i + 3), me.mass * [0.5, 0.35, 0.8, 0.4, 1.2, 0.3, 0.6, 0.9, 0.5][i], me.pos() + Vector2.from_angle(TAU * i / 9.0) * me.radius() * (4.5 + i % 3), SimCreature.Kind.FAUNA, AiBrain.Mode.DUMMY)
+		c.folk = id
+	me.protect_until = INF
+	await snap("folk_%s" % parts[2], 1.6)
+	await NetworkManager.stop()
+
+
 func shot_morph(arg: String) -> void:
 	SceneManager._busy = false
 	SceneManager.go("editor", {"blueprint": AccountManager.active_creature().blueprint, "morph": int(arg)})

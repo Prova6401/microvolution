@@ -61,6 +61,9 @@ Alcune reti mobili, VPN e reti d'ufficio rifiutano ogni collegamento diretto, e 
 - `ask` chiede amicizia o party a una persona, `answer` risponde. Il server consegna solo risposte a domande davvero fatte, valide 45 secondi, e fa aspettare 20 secondi prima di ripetere la stessa.
 - Il party ha un identificativo casuale (`Protocol.team_id`): dopo un cambio di host ognuno riporta il proprio e ci si ritrova insieme. L'amicizia passa dal codice amico e vale solo tra chi ha un account.
 
+### Specie in rete (protocollo 11)
+`INFO` porta `s`, l'animale vero a cui la creatura appartiene o somiglia ("" se nessuno). Chi sono i simili lo ricava il client da stirpe e specie; se si può colpirli lo decide solo il server. Se un giocatore colpisce un simile riceve l'evento `kin`.
+
 ### Genoma in rete (protocollo 10)
 - I caratteri di ogni creatura viaggiano una volta sola, con il suo aspetto (`genes`, un numero per passaggio). Lo stato del momento è un campo di segni (`signs`): avvelenato, agganciato, mimetizzato, in filtrazione…
 - Chi gioca riceve i propri effetti del momento con l'evento `bio`, solo quando cambiano: servono a prevedere bene velocità e virata e a mostrare gli indicatori.

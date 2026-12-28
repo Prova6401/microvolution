@@ -17,6 +17,7 @@ var eaten := {}                         ## id cibo -> id creatura (per l'animazi
 var clouds: Array[Dictionary] = []      ## {pos, r, until, slow, owner}
 var wild := {}                          ## potenziamenti di chi abita questo mondo
 var widest := 0.0                       ## ingombro della creatura più grande presente
+var kin_near := 0                       ## branchi di simili messi vicino a chi arriva
 var souls: Population                   ## chi vive nel mondo, anche dove nessuno guarda
 var pastures: Pastures                  ## il cibo, che appartiene ai luoghi
 var _every := 5                          ## ogni quanti tick si muove chi è lontano da tutti (sul telefono il doppio)
@@ -45,6 +46,7 @@ func _init(config: Dictionary = {}) -> void:
 		world = WorldDef.generate(int(config.get("seed", 1)), str(config.get("biome", rules.main)), float(config.get("radius", rules.radius)), stage)
 	_every = maxi(1, roundi(float(rules.lod) * float(config.get("lod", 2.0 if OS.has_feature("mobile") or OS.has_feature("web") else 1.0))))
 	rewards_enabled = bool(config.get("rewards", true))
+	kin_near = int(config.get("kin_near", Catalog.num("species/kin_near")))
 	friendly_fire = bool(config.get("friendly_fire", false))
 	difficulty = float(config.get("difficulty", 1.0))
 	carcasses = Carcasses.new(self)
@@ -114,7 +116,7 @@ func neighbours(c: SimCreature) -> Array:
 	var near := []
 	for o: SimCreature in grid.query(c.pos(), world.view_half(c.mass)):
 		if o.alive and o.kind in [SimCreature.Kind.BOT, SimCreature.Kind.FAUNA] and o.mass < c.mass * 0.75:
-			near.append({"bp": o.blueprint, "m": shown(o), "at": (o.pos() - c.pos()) / c.radius(), "a": o.motion.angle, "p": o.party})
+			near.append({"bp": o.blueprint, "f": o.folk, "m": shown(o), "at": (o.pos() - c.pos()) / c.radius(), "a": o.motion.angle, "p": o.party})
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.length_squared() < b.at.length_squared())
 	return near.slice(0, 12)
 
@@ -137,6 +139,7 @@ func adopt(old: SimCreature, from: SimWorld, near: Array = []) -> SimCreature:
 	for n: Dictionary in near:
 		var o := spawn_custom(n.bp, maxf(float(n.m) / world.scale, 1.2), c.pos() + (n.at as Vector2) * c.radius(), SimCreature.Kind.FAUNA, AiBrain.Mode.FAUNA, "near_%d_%s" % [c.id, n.p])
 		o.motion.angle = n.a
+		o.folk = n.f
 		o.pace *= 0.7
 	return c
 
@@ -164,6 +167,7 @@ func add_player(account: String, display: String, bp: Dictionary, level: int, pa
 	while pastures.busy():      # chi arriva trova il cibo già al suo posto
 		pastures.open_next()
 	pastures.welcome(c)
+	souls.greet(c)
 	return c
 
 
@@ -685,7 +689,21 @@ func hostile(a: SimCreature, b: SimCreature) -> bool:
 		return friendly_fire
 	if (a.mark | b.mark) & SimCreature.MARK_GOLD and a.kind != SimCreature.Kind.PLAYER and b.kind != SimCreature.Kind.PLAYER:
 		return false      # il pesce d'oro è in palio solo per chi gioca
+	if akin(a, b) and not (cannibal(a) or cannibal(b)):
+		return false
 	return time >= a.protect_until and time >= b.protect_until
+
+
+## Simili: stessa stirpe, oppure lo stesso animale. Tra due giocatori non vale mai: chi gioca può sempre sfidare chi gioca.
+func akin(a: SimCreature, b: SimCreature) -> bool:
+	if a.kind == SimCreature.Kind.PLAYER and b.kind == SimCreature.Kind.PLAYER:
+		return false
+	return (a.clan != "" and a.clan == b.clan) or (a.folk != "" and a.folk == b.folk)
+
+
+## Solo il carattere Cannibale permette di attaccare e mangiare un proprio simile. Chi viene attaccato può difendersi.
+func cannibal(c: SimCreature) -> bool:
+	return c.stats.gene.has("kin_food")
 
 
 ## Un colpo semplice. I giocatori passano da Strikes.hold, che distingue anche la carica.
@@ -1148,7 +1166,7 @@ func _vitals(c: SimCreature, dt: float) -> void:
 			if kin:
 				return      # solo più grande: la specie è la stessa
 			c.level += 1
-			c.set_blueprint(CreatureGenerator.evolve(c.blueprint, rng, c.level))
+			c.set_blueprint(CreatureGenerator.evolve(c.blueprint, rng, c.level) if c.folk == "" else c.blueprint)      # un animale vero resta com'è
 			out.append({"t": "evolve", "id": c.id, "p": c.pos()})
 
 

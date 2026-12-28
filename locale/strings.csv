@@ -225,6 +225,7 @@ CAT_DEFENSE,Difesa,Defense
 CAT_DIET,Biologia,Biology
 CAT_EYE,Occhi,Eyes
 CAT_MATERIAL,Materiali,Materials
+CAT_MODELS,Animali veri,Real animals
 CAT_MOUTH,Bocche,Mouths
 CAT_PATTERN,Motivi,Patterns
 CAT_PROPULSION,Propulsione,Propulsion
@@ -340,6 +341,7 @@ ED_LENGTH,Lunghezza,Length
 ED_LOCKED,Si sblocca al livello %d,Unlocks at level %d
 ED_LUCKY,Sorprendimi,Surprise me
 ED_MIRROR,Specchia (M),Mirror (M)
+ED_MODELS_HINT,Scegli un animale vero come punto di partenza: poi puoi cambiare tutto. Paghi solo le parti che non hai.,Pick a real animal as a starting point: then change anything you like. You only pay for the parts you don't own.
 ED_MY_PALETTE,La mia %d,Mine %d
 ED_NAME,Nome della specie,Species name
 ED_NODE_HINT,"Tocca un punto del corpo per regolarne larghezza, curva e asimmetria.","Tap a body point to adjust its width, curve and asymmetry."
@@ -638,8 +640,8 @@ GENE_CARN_CAMOUFLAGED,Mimetico,Camouflaged
 GENE_CARN_CAMOUFLAGED_D,Tra la vegetazione gli abitanti si accorgono tardi di lui. Gli altri giocatori lo vedono sempre.,"Among vegetation, creatures notice it late. Other players always see it."
 GENE_CARN_CAMOUFLAGED_P,Resta nel verde e lascia che la preda si avvicini.,Stay in the green and let your prey come closer.
 GENE_CARN_CANNIBAL,Cannibale,Cannibal
-GENE_CARN_CANNIBAL_D,"Digerisce benissimo la carne di chi ha la sua stessa razza, un po' meno quella degli altri.","Digests flesh of its own race superbly, and that of others a little worse."
-GENE_CARN_CANNIBAL_P,"Caccia gli altri carnivori, chiunque li abbia creati.","Hunt other carnivores, whoever made them."
+GENE_CARN_CANNIBAL_D,"È l'unico modo per attaccare e mangiare i propri simili. Digerisce benissimo la carne della sua stessa razza, un po' meno quella degli altri.","The only way to attack and eat your own kin. Digests flesh of its own race superbly, and that of others a little worse."
+GENE_CARN_CANNIBAL_P,Caccia gli altri carnivori. Sei l'unico che può mangiare anche i propri simili.,Hunt other carnivores. You alone can eat your own kin as well.
 GENE_CARN_CONSTRICTOR,Costrittore,Constrictor
 GENE_CARN_CONSTRICTOR_D,Il suo morso stringe e rallenta la preda per due secondi.,Its bite squeezes and slows the prey for two seconds.
 GENE_CARN_CONSTRICTOR_P,Basta raggiungerla una volta: poi non scappa più.,Reach it just once: after that it cannot run.
@@ -874,6 +876,7 @@ GV_TO_CHOOSE,Da scegliere,To be chosen
 GV_WHEN_BAD,Svantaggi in certe condizioni,Weaknesses under certain conditions
 GV_WHEN_GOOD,Vantaggi in certe condizioni,Strengths under certain conditions
 HINT_CARRION,"I corpi non spariscono: chi li trova si nutre, e col tempo si decompongono arricchendo l'acqua.","Bodies don't vanish: whoever finds them feeds, and over time they decompose and enrich the water."
+HINT_KIN,"I tuoi simili hanno due archi rosa intorno. Non puoi attaccarli né mangiarli, a meno che tu non abbia il carattere Cannibale.",Your kin have two pink arcs around them. You can't attack or eat them unless you have the Cannibal trait.
 HISTORY,Storia evolutiva,Evolutionary history
 HISTORY_OPEN,Apri nell'editor,Open in the editor
 HISTORY_TEXT,Apri una generazione passata per riportarla in vita nell'editor.,Open a past generation to bring it back in the editor.
@@ -883,6 +886,8 @@ JOIN,Entra,Join
 JOY_DYNAMIC,Sotto il dito,Under finger
 JOY_FIXED,Fisso,Fixed
 KILLS_N,%d vittorie,%d kills
+KIN,Un tuo simile,One of your kin
+KIN_NO,È un tuo simile,One of your kin
 LEAVE_MATCH,Abbandona partita,Leave match
 LEAVE_TEXT,"DNA, esperienza e taglia restano tuoi: la prossima volta riparti da qui. Se ti stanno attaccando, però, uscire costa quanto morire.","DNA, experience and size stay yours: next time you start from here. But if you are under attack, leaving costs as much as dying."
 LEAVE_TITLE,Lasciare la partita?,Leave the match?
@@ -977,12 +982,15 @@ MATERIAL_CHITIN,Chitina,Chitin
 MATERIAL_GELATIN,Gelatina,Gelatin
 MATERIAL_GLASS,Vetro,Glass
 MATERIAL_HIDE,Cuoio,Hide
+MATERIAL_JELLY,Gelatina marina,Sea jelly
 MATERIAL_MEMBRANE,Membrana,Membrane
 MATERIAL_OPAL,Opale,Opal
 MATERIAL_PEARL,Perla,Pearl
 MATERIAL_PELAGIC,Pelle oceanica,Ocean skin
+MATERIAL_SHELL,Corazza,Armour shell
 MATERIAL_SKIN,Pelle,Skin
 MATERIAL_SLEEK,Pelle lucida,Sleek skin
+MATERIAL_SMOOTH,Pelle liscia,Smooth skin
 MATERIAL_VELVET,Velluto,Velvet
 MAT_AMT,Intensità,Amount
 MAT_GLOSS,Lucentezza,Gloss
@@ -1181,13 +1189,28 @@ PARTY_PLAY,Gioca insieme,Play together
 PARTY_PROMOTE,Nomina leader,Make leader
 PARTY_SIZE,%d membri,%d members
 PART_ANTENNA,Antenna,Antenna
+PART_ANTENNAE_BRANCH,Antenne piumate,Feathered antennae
+PART_ANTENNAE_LONG,Antenne da aragosta,Lobster antennae
 PART_ARMOR_PLATE,Placca,Armor plate
+PART_ARMS_OCTOPUS,Braccia di polpo,Octopus arms
+PART_ARMS_SQUID,Braccia di calamaro,Squid arms
+PART_ARMS_STAR,Braccia di stella marina,Starfish arms
 PART_BARBELS,Barbigli,Barbels
+PART_BELTS_FULL,Corazza a segmenti,Segmented armour
+PART_BELTS_TAIL,Addome a segmenti,Segmented abdomen
+PART_BILL_SAW,Rostro a sega,Saw rostrum
 PART_BLADE_FINS,Pinne a lama,Blade fins
+PART_BLOWHOLE,Sfiatatoio,Blowhole
 PART_BLUBBER,Strato di grasso,Blubber
 PART_CAMO_SKIN,Pelle a impulsi,Pulse skin
+PART_CERATA,Papille da nudibranco,Nudibranch cerata
+PART_CILIA_CROWN,Corona di ciglia,Ciliary crown
 PART_CILIA_ROW,Fila di ciglia,Cilia row
+PART_CLAW_CRAB,Chela da granchio,Crab claw
+PART_CLAW_LOBSTER,Chela da astice,Lobster claw
 PART_CLAW_PINCERS,Chele,Pincers
+PART_CLAW_SHRIMP,Pinza sottile,Slender pincer
+PART_CLUB_MANTIS,Mazza da canocchia,Mantis club
 PART_CONTACT_BLADES,Lame,Blades
 PART_CREST,Cresta,Crest
 PART_CRYSTAL_SCALES,Squame di cristallo,Crystal scales
@@ -1203,20 +1226,25 @@ PART_EYE_CLUSTER,Grappolo di occhi,Eye cluster
 PART_EYE_COMPOUND,Occhio composto,Compound eye
 PART_EYE_DARK,Occhio notturno,Night eye
 PART_EYE_FISH,Occhio di pesce,Fish eye
+PART_EYE_HAMMER,Testa a martello,Hammerhead
 PART_EYE_HAWK,Occhio di falco,Hawk eye
 PART_EYE_LIGHT,Occhio luminoso,Glowing eye
 PART_EYE_ORNATE,Occhio ornato,Ornate eye
 PART_EYE_SIMPLE,Occhio semplice,Simple eye
+PART_EYE_STALK,Occhi su peduncolo,Stalked eyes
 PART_EYE_SUNKEN,Occhio infossato,Sunken eye
 PART_FANG_SIDE,Zanna laterale,Side fang
 PART_FEELER,Tentacolo sensibile,Feeler
 PART_FILAMENTS,Filamenti,Filaments
+PART_FINS_MANTLE,Pinne del mantello,Mantle fins
 PART_FIN_BUD,Abbozzo di pinna,Fin bud
 PART_FIN_CAUDAL,Pinna caudale,Tail fin
 PART_FIN_DORSAL,Pinna dorsale,Dorsal fin
+PART_FIN_FALCATE,Pinna falcata,Falcate fin
 PART_FIN_FOLD,Plica natatoria,Swimming fold
 PART_FIN_FRINGE,Pinna a frangia,Fringe fin
 PART_FIN_HIGH,Pinna dorsale alta,High dorsal fin
+PART_FIN_LION,Raggi da pesce scorpione,Lionfish rays
 PART_FIN_LOBE,Pinna carnosa,Lobed fin
 PART_FIN_LUNATE,Coda a falce,Crescent tail
 PART_FIN_PECTORAL,Pinna pettorale,Pectoral fin
@@ -1224,6 +1252,7 @@ PART_FIN_RAY,Pinna a raggi,Rayed fin
 PART_FIN_RIBBON,Pinna a nastro,Ribbon fin
 PART_FIN_SICKLE,Pinna a falce,Sickle fin
 PART_FIN_SIDE,Pinna laterale,Side fin
+PART_FIN_SKIRT,Orlo ondulante,Rippling hem
 PART_FIN_SPINY,Dorsale spinosa,Spiny dorsal fin
 PART_FIN_TURBO,Pinna a getto,Jet fin
 PART_FIN_WING,Pinna ad ala,Wing fin
@@ -1232,6 +1261,10 @@ PART_FLAG_DOUBLE,Doppio flagello,Twin flagella
 PART_FLAG_LONG,Flagello lungo,Long flagellum
 PART_FLAG_SHORT,Flagello corto,Short flagellum
 PART_FLAG_SIMPLE,Flagello,Flagellum
+PART_FLIPPER_LONG,Pinna da megattera,Humpback flipper
+PART_FLIPPER_TURTLE,Pinna da tartaruga,Turtle flipper
+PART_FLIPPER_WHALE,Pinna da cetaceo,Whale flipper
+PART_FRONDS_LEAF,Fronde da drago marino,Seadragon fronds
 PART_GEL_LAYER,Strato gelatinoso,Gel layer
 PART_GILL_ARCHES,Branchie,Gills
 PART_GILL_COVER,Opercolo,Gill cover
@@ -1243,8 +1276,15 @@ PART_GUARD_ARMS,Bracci difensivi,Guard arms
 PART_HEAD_SHIELD,Scudo osseo,Bony head shield
 PART_HIDE_THICK,Pelle spessa,Thick hide
 PART_HORN_DECO,Cornetti,Hornlets
+PART_JELLY_BELL,Campana da medusa,Jellyfish bell
+PART_JELLY_BOX,Campana a cubo,Box bell
 PART_JET_SIPHON,Sifone a getto,Jet siphon
 PART_LATERAL_LINE,Linea laterale,Lateral line
+PART_LEGS_CRAB,Zampe da granchio,Crab legs
+PART_LEGS_NEWT,Zampe da anfibio,Amphibian legs
+PART_LEGS_SHRIMP,Zampette natatorie,Swimming legs
+PART_LEGS_SPIDER,Zampe da granseola,Spider crab legs
+PART_LEGS_STUB,Zampette tozze,Stubby legs
 PART_LEG_PADDLE,Zampa a remo,Paddle leg
 PART_LIGHT_SENSOR,Sensore di luce,Light sensor
 PART_LURE_LIGHT,Esca luminosa,Light lure
@@ -1269,45 +1309,71 @@ PART_MOUTH_MAW,Fauci,Maw
 PART_MOUTH_OMNI,Bocca onnivora,Omnivore mouth
 PART_MOUTH_PARASITE,Bocca parassita,Parasite mouth
 PART_MOUTH_PROBOSCIS,Proboscide,Proboscis
+PART_MOUTH_ROSTRUM,Becco da delfino,Dolphin beak
 PART_MOUTH_SAW,Mascella a sega,Saw jaw
 PART_MOUTH_SCRAPER,Raschiatore,Scraper
 PART_MOUTH_SEGMENT,Bocca segmentata,Segmented mouth
 PART_MOUTH_SHEAR,Lame ossee,Bone shears
+PART_MOUTH_SIPHON,Becco da cefalopode,Cephalopod beak
 PART_MOUTH_SLIT,Bocca a fessura,Slit mouth
+PART_MOUTH_SNOUT,Muso a pipetta,Pipette snout
 PART_MOUTH_SUCKER,Bocca a ventosa dentata,Toothed sucker mouth
 PART_MOUTH_SUCTION,Ventosa,Suction mouth
 PART_NODULES,Noduli,Nodules
 PART_NOTOCHORD,Corda dorsale,Notochord
+PART_ORAL_ARMS,Braccia orali,Oral arms
 PART_PHOTOPHORES,Fotofori,Photophores
+PART_PLUME_FEATHER,Piume da giglio di mare,Feather star plumes
 PART_PROXIMITY_RING,Anello sensore,Proximity ring
+PART_PSEUDOPODS,Pseudopodi,Pseudopods
 PART_RECEPTOR,Recettori,Receptors
 PART_RING_DECO,Anelli,Rings
 PART_SAIL_CREST,Vela dorsale,Dorsal sail
 PART_SCALE_PLATES,Scaglie dure,Hard scales
 PART_SCUTES,Scudetti ossei,Bony scutes
+PART_SHELL_CONE,Conchiglia a cono,Cone shell
+PART_SHELL_CRAB,Carapace da granchio,Crab carapace
 PART_SHELL_DOME,Guscio,Shell
+PART_SHELL_FAN,Valva a ventaglio,Scallop valve
+PART_SHELL_LEATHER,Guscio di liuto,Leatherback shell
+PART_SHELL_LIMULUS,Scudo da limulo,Horseshoe shield
+PART_SHELL_SPINY,Carapace spinoso,Spiny carapace
+PART_SHELL_SPIRAL,Conchiglia di nautilo,Nautilus shell
+PART_SHELL_TURTLE,Guscio da tartaruga,Turtle shell
 PART_SLOW_APPARATUS,Filamenti collosi,Sticky filaments
 PART_SONAR_ORGAN,Organo sonar,Sonar organ
 PART_SPEAR_HORN,Corno a lancia,Spear horn
 PART_SPIKE_QUILL,Aculei,Quills
 PART_SPIKE_SHORT,Spina corta,Short spike
+PART_SPINES_FINE,Raggi di radiolario,Radiolarian rays
+PART_SPINES_RING,Aculei da riccio,Urchin spines
 PART_SPOTS,Macchie,Spots
 PART_STINGER,Pungiglione,Stinger
+PART_STING_FRINGE,Filamenti urticanti,Stinging fringe
 PART_STORM_CELLS,Cellule tempesta,Storm cells
 PART_STRIPE_BAND,Fascia,Stripe band
 PART_SWIM_BLADDER,Vescica natatoria,Swim bladder
 PART_SWORD_BILL,Rostro,Sword bill
 PART_SYMBIONT_POD,Simbionte,Symbiont pod
 PART_TAIL_CLUB,Coda a mazza,Club tail
+PART_TAIL_CURL,Coda da cavalluccio,Seahorse tail
 PART_TAIL_FALCATE,Coda a mezzaluna,Crescent tail
 PART_TAIL_FAN,Coda a ventaglio,Fan tail
+PART_TAIL_FLUKE,Coda da cetaceo,Whale fluke
 PART_TAIL_LARVAL,Coda larvale,Larval tail
 PART_TAIL_LOBE,Coda carnosa,Lobed tail
+PART_TAIL_THRESHER,Coda da squalo volpe,Thresher tail
+PART_TAIL_UROPOD,Ventaglio da crostaceo,Crustacean tail fan
+PART_TAIL_VEIL,Coda a velo,Veil tail
+PART_TAIL_WHIP,Coda a frusta,Whip tail
 PART_TENTACLE_CROWN,Corona di tentacoli,Tentacle crown
 PART_TENTACLE_DECO,Tentacoli decorativi,Decorative tentacles
+PART_TUSK_SPIRAL,Dente di narvalo,Narwhal tusk
 PART_VEIL,Velo,Veil
 PART_VERTEBRAE,Vertebre,Vertebrae
 PART_VIBRATION_ORGAN,Organo vibratorio,Vibration organ
+PART_WINGS_MANTA,Ali da manta,Manta wings
+PART_WINGS_RAY,Ali da razza,Ray wings
 PASS_B,Regioni esplorate,Regions explored
 PASS_B_D,Tocca una regione che manca per segnarla sulla mappa.,Tap a missing region to mark it on the map.
 PASS_D,"Prima di andare oltre bisogna conoscere questo mondo fino in fondo. Ciò che hai esplorato e vinto resta tuo, anche se muori o esci.","Before moving on, you have to know this world inside out. What you explored and won stays yours, even if you die or leave."
@@ -1356,14 +1422,18 @@ PATH_OMNI_S,Via di mezzo: mangia di tutto,The middle way: eats everything
 PATH_OTHERS,Guarda le altre,See the others
 PATH_TITLE,Quale razza vuoi essere?,Which race do you want to be?
 PATH_YOURS,È già di: %s,Already: %s
+PATTERN_ANEMONEFISH,Livrea pagliaccio,Clownfish livery
 PATTERN_ASYMMETRIC,Asimmetrico,Asymmetric
+PATTERN_BANNERFISH,Livrea idolo moresco,Moorish idol livery
 PATTERN_BEE,Ape,Bee
+PATTERN_BLUERINGS,Anelli blu,Blue rings
 PATTERN_CAMO,A chiazze,Blotched
 PATTERN_CELLULAR,Cellulare,Cellular
 PATTERN_CHEVRONS,Frecce,Chevrons
 PATTERN_CLOWN,Pagliaccio,Clown
 PATTERN_CONSTELLATION,Costellazione,Constellation
 PATTERN_DOTTED,Punteggiato,Dotted
+PATTERN_EMPEROR,Livrea imperatore,Emperor livery
 PATTERN_FLAG_BRAZIL,Brasile,Brazil
 PATTERN_FLAG_FRANCE,Francia,France
 PATTERN_FLAG_GERMANY,Germania,Germany
@@ -1374,22 +1444,32 @@ PATTERN_FLAG_UK,Regno Unito,United Kingdom
 PATTERN_FLAG_USA,Stati Uniti,United States
 PATTERN_GALAXY,Galassia,Galaxy
 PATTERN_GOLD,Oro,Gold
+PATTERN_HUMPBACK,Livrea megattera,Humpback livery
+PATTERN_KOI,Koi,Koi
 PATTERN_LABYRINTH,Labirinto,Labyrinth
 PATTERN_LAVA,Lava,Lava
+PATTERN_LEOPARD,Leopardo,Leopard
+PATTERN_LIONFISH,Livrea scorpione,Lionfish livery
+PATTERN_MACKEREL,Livrea sgombro,Mackerel livery
+PATTERN_MANDARIN,Livrea mandarino,Mandarinfish livery
 PATTERN_MARBLED,Marmorizzato,Marbled
 PATTERN_NONE,Nessuno,None
+PATTERN_ORCA,Livrea orca,Orca livery
 PATTERN_RADIAL,Radiale,Radial
 PATTERN_RAINBOW,Arcobaleno,Rainbow
 PATTERN_RETICULAR,Reticolato,Reticular
 PATTERN_RINGS,Anelli,Rings
 PATTERN_SCALES,Scaglie,Scales
 PATTERN_SEGMENTED,Segmentato,Segmented
+PATTERN_SHARK,Livrea squalo,Shark livery
 PATTERN_SPOTTED,Maculato,Spotted
 PATTERN_STRIPED,Striato,Striped
+PATTERN_SURGEONFISH,Livrea chirurgo,Surgeonfish livery
 PATTERN_TIGER,Tigre,Tiger
 PATTERN_VEINS,Venature,Veins
 PATTERN_WATERMELON,Anguria,Watermelon
 PATTERN_WAVY,Ondulato,Wavy
+PATTERN_WHALESHARK,Livrea squalo balena,Whale shark livery
 PAT_CONTRAST,Contrasto,Contrast
 PAT_DENSITY,Densità,Density
 PAT_DIST,Copertura,Coverage
@@ -1641,10 +1721,108 @@ SLOT_FREE_D,"Crea un altro essere, con il suo nome e la sua razza.","Create anot
 SLOT_NO_RACE,Razza da scegliere,Race not chosen yet
 SMELL_CARCASS,Odore di carcassa,Scent of carrion
 SMELL_PLANT,Odore di piante,Scent of plants
+SPECIES_AMOEBA,Ameba,Amoeba
+SPECIES_ANCHOVY,Acciuga,Anchovy
+SPECIES_ANGLERFISH,Pesce lanterna abissale,Deep-sea anglerfish
+SPECIES_AXOLOTL,Assolotto,Axolotl
+SPECIES_BARRACUDA,Barracuda,Barracuda
+SPECIES_BLUEFIN_TUNA,Tonno rosso,Bluefin tuna
+SPECIES_BLUE_RINGED_OCTOPUS,Polpo dagli anelli blu,Blue-ringed octopus
+SPECIES_BLUE_TANG,Pesce chirurgo blu,Blue tang
+SPECIES_BOXFISH,Pesce scatola,Yellow boxfish
+SPECIES_BOX_JELLY,Cubomedusa,Box jellyfish
+SPECIES_CLOWNFISH,Pesce pagliaccio,Clownfish
+SPECIES_COELACANTH,Celacanto,Coelacanth
+SPECIES_COPEPOD,Copepode,Copepod
+SPECIES_CRAB,Granchio,Crab
+SPECIES_CRAYFISH,Gambero di fiume,Crayfish
+SPECIES_CROCODILE,Coccodrillo marino,Saltwater crocodile
+SPECIES_CUTTLEFISH,Seppia,Cuttlefish
+SPECIES_DAPHNIA,Pulce d'acqua,Water flea
+SPECIES_DIATOM,Diatomea navicella,Boat diatom
+SPECIES_DOLPHIN,Delfino,Dolphin
+SPECIES_DUGONG,Dugongo,Dugong
+SPECIES_DUNKLEOSTEUS,Dunkleosteo,Dunkleosteus
+SPECIES_EMPEROR_ANGELFISH,Pesce angelo imperatore,Emperor angelfish
+SPECIES_EUGLENA,Euglena,Euglena
+SPECIES_FIDDLER_CRAB,Granchio violinista,Fiddler crab
+SPECIES_FLATWORM,Verme piatto,Flatworm
+SPECIES_FLYING_FISH,Pesce volante,Flying fish
+SPECIES_GIANT_SQUID,Calamaro gigante,Giant squid
+SPECIES_GILTHEAD,Orata,Gilthead bream
+SPECIES_GREAT_WHITE,Squalo bianco,Great white shark
+SPECIES_GREEN_TURTLE,Tartaruga verde,Green sea turtle
+SPECIES_GROUPER,Cernia bruna,Dusky grouper
+SPECIES_HAMMERHEAD,Squalo martello,Hammerhead shark
+SPECIES_HERMIT_CRAB,Paguro,Hermit crab
+SPECIES_HORSESHOE_CRAB,Limulo,Horseshoe crab
+SPECIES_HUMPBACK,Megattera,Humpback whale
+SPECIES_HYDRA,Idra,Hydra
+SPECIES_KRILL,Krill antartico,Antarctic krill
+SPECIES_LEATHERBACK,Tartaruga liuto,Leatherback turtle
+SPECIES_LIONFISH,Pesce scorpione,Lionfish
+SPECIES_LION_MANE_JELLY,Medusa criniera di leone,Lion's mane jellyfish
+SPECIES_LOBSTER,Astice,Lobster
+SPECIES_MACKEREL,Sgombro,Mackerel
+SPECIES_MAHI_MAHI,Lampuga,Mahi-mahi
+SPECIES_MANATEE,Lamantino,Manatee
+SPECIES_MANDARINFISH,Pesce mandarino,Mandarinfish
+SPECIES_MANTA,Manta gigante,Giant manta
+SPECIES_MANTIS_SHRIMP,Canocchia pavone,Peacock mantis shrimp
+SPECIES_MARINE_IGUANA,Iguana marina,Marine iguana
+SPECIES_MENHADEN,Menhaden,Atlantic menhaden
+SPECIES_MOON_JELLY,Medusa quadrifoglio,Moon jellyfish
+SPECIES_MOORISH_IDOL,Idolo moresco,Moorish idol
+SPECIES_MORAY,Murena,Moray eel
+SPECIES_MULLET,Cefalo,Grey mullet
 SPECIES_NAME,Nome della specie,Species name
+SPECIES_NARWHAL,Narvalo,Narwhal
+SPECIES_NAUTILUS,Nautilo,Nautilus
+SPECIES_NOCTILUCA,Nottiluca,Sea sparkle
+SPECIES_NUDIBRANCH,Nudibranco,Sea slug
+SPECIES_OCTOPUS,Polpo,Octopus
+SPECIES_ORCA,Orca,Orca
+SPECIES_PARAMECIUM,Paramecio,Paramecium
+SPECIES_PARROTFISH,Pesce pappagallo,Parrotfish
+SPECIES_PENGUIN,Pinguino imperatore,Emperor penguin
+SPECIES_PIPEFISH,Pesce ago,Pipefish
+SPECIES_PUFFERFISH,Pesce palla,Pufferfish
+SPECIES_RABBITFISH,Pesce coniglio,Foxface rabbitfish
+SPECIES_RADIOLARIAN,Radiolare,Radiolarian
 SPECIES_RANDOM,Un altro nome,Another name
+SPECIES_ROTIFER,Rotifero,Rotifer
+SPECIES_SAILFISH,Pesce vela,Sailfish
+SPECIES_SAWFISH,Pesce sega,Sawfish
+SPECIES_SCALLOP,Capasanta,Scallop
+SPECIES_SEADRAGON,Drago marino foglia,Leafy seadragon
+SPECIES_SEAHORSE,Cavalluccio marino,Seahorse
+SPECIES_SEAL,Foca,Seal
+SPECIES_SEA_HARE,Lepre di mare,Sea hare
+SPECIES_SEA_SNAIL,Chiocciola di mare,Sea snail
+SPECIES_SEA_SNAKE,Serpente di mare,Banded sea snake
+SPECIES_SEA_URCHIN,Riccio di mare,Sea urchin
+SPECIES_SHRIMP,Gamberetto,Shrimp
+SPECIES_SPERM_WHALE,Capodoglio,Sperm whale
+SPECIES_SPIDER_CRAB,Granseola,Spider crab
+SPECIES_SPINY_LOBSTER,Aragosta,Spiny lobster
+SPECIES_SQUID,Calamaro,Squid
+SPECIES_STARFISH,Stella marina,Starfish
+SPECIES_STELLER_SEA_COW,Ritina di Steller,Steller's sea cow
+SPECIES_STENTOR,Stentore,Trumpet ciliate
+SPECIES_STINGRAY,Trigone,Stingray
+SPECIES_STURGEON,Storione,Sturgeon
+SPECIES_SUNFISH,Pesce luna,Ocean sunfish
+SPECIES_SWORDFISH,Pesce spada,Swordfish
+SPECIES_TADPOLE,Girino,Tadpole
+SPECIES_TARDIGRADE,Tardigrado,Water bear
 SPECIES_TEXT,È il nome di questo essere. Il tuo nome da giocatore resta %s.,This is the name of this creature. Your player name is still %s.
+SPECIES_THRESHER_SHARK,Squalo volpe,Thresher shark
 SPECIES_TITLE,Dai un nome alla specie,Name your species
+SPECIES_TORPEDO_RAY,Torpedine,Marbled electric ray
+SPECIES_TRILOBITE,Trilobite,Trilobite
+SPECIES_VOLVOX,Volvox,Volvox
+SPECIES_VORTICELLA,Vorticella,Vorticella
+SPECIES_WHALE_SHARK,Squalo balena,Whale shark
 SPEC_DETRITIVORE,Detritivoro,Detritivore
 SPEC_DETRITIVORE_D,Rende molto dai detriti e resiste all'ambiente.,Thrives on detritus and resists the environment.
 SPEC_FILTER,Filtratore,Filter feeder

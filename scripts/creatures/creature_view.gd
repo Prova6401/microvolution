@@ -32,6 +32,7 @@ var _dissolve := 0.0
 var _dissolving := false
 var _shimmer := 0.0
 var _fade := 1.0
+var _supple := 1.0                 ## quanto ondeggia il corpo: poco sotto un guscio o un carapace
 
 
 func _init() -> void:
@@ -47,6 +48,9 @@ func set_blueprint(d: Dictionary, p_shape: BodyShape = null) -> void:
 	if not genes.is_empty():
 		Genetics.apply(stats, genes, Genetics.STEPS)
 	_mesh.mesh = CreatureMeshBuilder.build(d, shape, detail, genes)
+	_supple = 1.0
+	for p: Dictionary in d.parts:
+		_supple = minf(_supple, Catalog.part(p.id).p("supple", 1.0))
 	_apply_look()
 
 
@@ -69,7 +73,7 @@ func _apply_look() -> void:
 	_u("pat_a", Vector4(p.scale, p.density, deg_to_rad(p.rot), p.contrast))
 	_u("pat_b", Vector4(p.dist, p.intensity, p.seed, p.warp))
 	_u("mat_a", Vector4(m.grad, m.amt, maxf(float(mat.alpha) * float(m.alpha), SOLID), clampf(float(mat.iri) + float(m.iri), 0.0, 1.0)))
-	_u("mat_b", Vector4(clampf(float(mat.gloss) * 0.5 + float(m.gloss) * 0.6, 0.0, 1.0), m.glow, mat.sss, float(blueprint.get("era", 0))))
+	_u("mat_b", Vector4(clampf(float(mat.gloss) * 0.5 + float(m.gloss) * 0.6, 0.0, 1.0), m.glow, mat.sss, float(mat.get("look", blueprint.get("era", 0)))))
 	_u("body_len", shape.length)
 	_u("body_w", shape.max_width)
 
@@ -131,10 +135,10 @@ func animate(delta: float, angle: float, speed_ratio: float, reduced: bool = fal
 	rotation = angle
 	_u("clock", _clock)
 	_u("swim_phase", _swim)
-	_u("swim_amp", shape.max_width * (0.05 + 0.13 * minf(_speed, 1.6)) * motion)
+	_u("swim_amp", shape.max_width * (0.05 + 0.13 * minf(_speed, 1.6)) * motion * _supple)
 	_u("flag_phase", _flag)
 	_u("flag_amp", (0.55 + 0.6 * minf(_speed, 1.5)) * motion)
-	_u("bend", _bend * motion)
+	_u("bend", _bend * motion * lerpf(0.25, 1.0, _supple))
 	_u("stretch", _stretch * motion)
 	_u("mouth_open", _mouth)
 	_u("look", _look)

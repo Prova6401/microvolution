@@ -115,7 +115,12 @@ static func resolve(sim: SimWorld, c: SimCreature) -> void:
 	var found := []
 	for o: SimCreature in sim.grid.query(from, reach + sim.widest):
 		var gap := reach + o.girth
-		if o.pos().distance_squared_to(from) > gap * gap or c.swing_hits.has(o.id) or not sim.hostile(c, o):
+		if o.pos().distance_squared_to(from) > gap * gap or c.swing_hits.has(o.id):
+			continue
+		if not sim.hostile(c, o):
+			if c.kind == SimCreature.Kind.PLAYER and sim.time > c.kin_told and o.alive and sim.akin(c, o) and sim.nearest(from, o).z < reach:
+				c.kin_told = sim.time + 5.0
+				sim.out.append({"t": "kin", "id": c.id, "o": o.id})
 			continue
 		var near := sim.nearest(from, o)
 		if near.z > reach:

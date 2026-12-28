@@ -26,9 +26,9 @@
     "blend": 1700.0, "swallow_ratio": 3.2, "boss": 1100.0, "herd": [40.0, 80.0], "shoal": [14.0, 34.0], "rare": "roe",
     "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet", "plankton": "phyto"},
     "needs": [
-      {"id": "tail", "any": ["tail_larval"]},
-      {"id": "limbs", "any": ["fin_bud", "fin_side", "leg_paddle"]},
-      {"id": "breath", "any": ["gill_slits"]},
+      {"id": "tail", "any": ["tail_larval", "tail_uropod", "tail_fluke", "tail_curl", "tail_whip", "tail_veil", "tail_thresher"]},
+      {"id": "limbs", "any": ["fin_bud", "fin_side", "leg_paddle", "flipper_turtle", "flipper_whale", "flipper_long", "legs_crab", "legs_spider", "legs_shrimp", "fins_mantle", "fin_skirt", "fin_lion", "legs_newt"]},
+      {"id": "breath", "any": ["gill_slits", "blowhole"]},
       {"id": "body", "slender": 2.1}
     ],
     "crowd": [
@@ -54,10 +54,10 @@
     "blend": 2400.0, "swallow_ratio": 2.8, "boss": 1200.0, "herd": [70.0, 130.0], "shoal": [16.0, 40.0], "rare": "roe",
     "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet", "plankton": "phyto"},
     "needs": [
-      {"id": "tail", "any": ["tail_lobe", "fin_caudal"]},
-      {"id": "limbs", "any": ["fin_lobe", "fin_side", "fin_pectoral", "fin_fringe"]},
+      {"id": "tail", "any": ["tail_lobe", "fin_caudal", "tail_uropod", "tail_fluke", "tail_curl", "tail_whip", "tail_veil", "tail_thresher"]},
+      {"id": "limbs", "any": ["fin_lobe", "fin_side", "fin_pectoral", "fin_fringe", "flipper_turtle", "flipper_whale", "flipper_long", "legs_crab", "legs_spider", "legs_shrimp", "fins_mantle", "fin_skirt", "fin_lion", "legs_newt"]},
       {"id": "spine", "any": ["vertebrae"]},
-      {"id": "breath", "any": ["gill_pouches", "gill_arches"]},
+      {"id": "breath", "any": ["gill_pouches", "gill_arches", "blowhole"]},
       {"id": "body", "slender": 1.95}
     ],
     "crowd": [
@@ -83,10 +83,10 @@
     "blend": 2600.0, "swallow_ratio": 2.7, "boss": 1200.0, "herd": [70.0, 130.0], "shoal": [14.0, 36.0], "rare": "pearl",
     "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet", "plankton": "phyto"},
     "needs": [
-      {"id": "tail", "any": ["tail_fan", "fin_caudal", "fin_lunate"]},
-      {"id": "limbs", "any": ["fin_ray", "fin_side", "fin_pectoral", "fin_wing"]},
-      {"id": "back", "any": ["fin_dorsal", "fin_spiny", "sail_crest"]},
-      {"id": "breath", "any": ["gill_cover", "gill_arches"]},
+      {"id": "tail", "any": ["tail_fan", "fin_caudal", "fin_lunate", "tail_uropod", "tail_fluke", "tail_curl", "tail_whip", "tail_veil", "tail_thresher"]},
+      {"id": "limbs", "any": ["fin_ray", "fin_side", "fin_pectoral", "fin_wing", "flipper_turtle", "flipper_whale", "flipper_long", "legs_crab", "legs_spider", "legs_shrimp", "fins_mantle", "fin_skirt", "fin_lion", "legs_newt"]},
+      {"id": "back", "any": ["fin_dorsal", "fin_spiny", "sail_crest", "fin_falcate", "fin_skirt", "plume_feather"]},
+      {"id": "breath", "any": ["gill_cover", "gill_arches", "blowhole"]},
       {"id": "body", "slender": 1.6}
     ],
     "crowd": [
@@ -112,10 +112,10 @@
     "blend": 3200.0, "swallow_ratio": 2.6, "boss": 560.0, "herd": [70.0, 130.0], "shoal": [12.0, 30.0], "rare": "pearl",
     "swap": {"algae": "seagrass", "spore": "seafruit", "remains": "fillet", "plankton": "phyto"},
     "needs": [
-      {"id": "tail", "any": ["tail_falcate", "fin_lunate"]},
-      {"id": "limbs", "any": ["fin_sickle", "fin_pectoral", "fin_wing"]},
-      {"id": "back", "any": ["fin_high", "sail_crest"]},
-      {"id": "breath", "any": ["gill_cover", "gill_arches"]},
+      {"id": "tail", "any": ["tail_falcate", "fin_lunate", "tail_uropod", "tail_fluke", "tail_curl", "tail_whip", "tail_veil", "tail_thresher"]},
+      {"id": "limbs", "any": ["fin_sickle", "fin_pectoral", "fin_wing", "flipper_turtle", "flipper_whale", "flipper_long", "legs_crab", "legs_spider", "legs_shrimp", "fins_mantle", "fin_skirt", "fin_lion", "legs_newt"]},
+      {"id": "back", "any": ["fin_high", "sail_crest", "fin_falcate", "fin_skirt", "plume_feather"]},
+      {"id": "breath", "any": ["gill_cover", "gill_arches", "blowhole"]},
       {"id": "body", "slender": 1.8}
     ],
     "crowd": [
