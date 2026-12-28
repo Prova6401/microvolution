@@ -18,7 +18,7 @@ Versione 0.8.0, 28/12/2026. Windows 11, Ryzen 5 1600, GTX 1080, Godot 4.7.2. Qui
 | Versione per il browser (motore Chromium, schermo 844×390): primo avvio, nome, razza, partita | superata |
 | Fotogrammi al secondo, qualità alta, 0.7 → 0.8 (una misura ciascuno) | barriera 207 → 185, oceano 214 → 202 |
 | Passo di simulazione in un minuto, 0.7 → 0.8 (limite 50 ms) | goccia 4,4 → 3,8 ms, picco 19; oceano 5,5 → 6,8 ms, picco 29 |
-| Chi resta fermo cinque minuti (`builds.py idle`) | cresce al massimo del 3%, con o senza luce e nutrienti |
+| Chi resta fermo cinque minuti (`builds.py idle`) | cresce dell'8% al massimo e di solito muore, con o senza luce e nutrienti |
 
 ## 0.7.0
 | Prova | Esito |

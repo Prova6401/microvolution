@@ -11,7 +11,7 @@
 - Chiave di firma definitiva e scheda del negozio. L'informativa sulla privacy è in `site/privacy.html`.
 
 ## Gioco
-- Bilanciare i 48 caratteri sulle partite vere: ora sono misurati solo con giocatori automatici.
+- Bilanciare i 48 caratteri sulle partite vere: ora sono misurati solo con giocatori automatici. I primi da guardare nell'Oceano sono Necrofago opportunista (+30%) e il genoma "luce" dell'erbivoro (+37%).
 - Tarare sulle partite vere quanto dura ogni mondo e quanto cibo c'è: ora è misurato solo con giocatori automatici.
 - Inviare meno dati con 16 giocatori nella stessa zona.
 
